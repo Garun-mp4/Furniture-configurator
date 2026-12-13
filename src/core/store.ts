@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { example } from './examples'
 import { load, save } from './storage'
 import { demo, make, normalize, catalog } from './catalog'
 import { extent, lockedError, scaleRoom } from './outline'
@@ -48,14 +49,21 @@ type State = {
   full: boolean
   restoreError: boolean
 }
+// A room launched from the landing page is a new editable example. Its first
+// change starts a separate draft, restored by this tab and listed in «Мои проекты».
+const sample = typeof window !== 'undefined' ? example(new URLSearchParams(location.search)) : undefined
+let draftKey =
+  sample && /^d\d+$/.test(window.history.state?.formaDraft)
+    ? String(window.history.state.formaDraft)
+    : undefined
 let initial: Project | undefined,
   error = false
 try {
-  initial = load()
+  initial = sample && !draftKey ? undefined : load(draftKey)
 } catch {
   error = true
 }
-const p = initial || demo()
+const p = initial || sample || demo()
 const mobile = typeof matchMedia !== 'undefined' && matchMedia('(max-width: 1000px)').matches
 export const useStore = create<State>(() => ({
   p,
@@ -81,7 +89,7 @@ export const useStore = create<State>(() => ({
   future: [],
   warning: '',
   info: error ? 'Не удалось прочитать сохранение. Проверьте доступ к хранилищу.' : '',
-  saved: initial ? 'Сохранено' : '',
+  saved: initial ? 'Сохранено' : sample ? 'Пример' : '',
   action: { name: '' },
   mobile,
   sheet: false,
@@ -263,12 +271,17 @@ export function replace(p: Project, isDemo = false) {
   })
 }
 // Closing an unchanged catalog preview must not overwrite edits saved by a newer tab.
-let persisted: Project | undefined
+let persisted: Project | undefined = initial
 export function persist() {
   const { before, p, restoreError } = get()
   if (before || restoreError) return
   try {
-    if (p !== persisted) save(p)
+    if (sample && p === sample && !draftKey) return
+    if (sample && !draftKey) {
+      draftKey = 'd' + Date.now()
+      window.history.replaceState({ ...window.history.state, formaDraft: draftKey }, '')
+    }
+    if (p !== persisted) save(p, draftKey)
     persisted = p
     set({ saved: 'Сохранено' })
   } catch {

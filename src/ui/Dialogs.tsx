@@ -128,7 +128,10 @@ function Saved() {
           <div key={k} className="row">
             <button disabled={!project} onClick={() => project && replace(project)}>
               {p?.name || 'Не удалось прочитать'}
-              <small>{new Date(+k.slice(1)).toLocaleString('ru-RU')}</small>
+              <small>
+                {k.startsWith('d') ? 'Черновик · ' : ''}
+                {new Date(+k.slice(1)).toLocaleString('ru-RU')}
+              </small>
             </button>
             <button
               title="Удалить копию"

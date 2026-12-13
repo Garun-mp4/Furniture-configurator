@@ -71,7 +71,7 @@ h2 {
   font-size: clamp(36px, 3.55vw, 56px);
 }
 .wrap {
-  width: min(86%, 1440px);
+  width: min(88%, 1440px);
   margin-inline: auto;
 }
 .section {
@@ -79,10 +79,14 @@ h2 {
 }
 header {
   height: var(--header);
-  background: #fffffff2;
+  background: white;
   position: sticky;
   top: 0;
   z-index: 5;
+  transition: background 0.2s;
+}
+header.solid {
+  background: #ffffffeb;
   backdrop-filter: saturate(170%) blur(20px);
 }
 .mast,
@@ -143,124 +147,20 @@ nav a:hover,
   border-radius: 99px;
   background: var(--ink);
   padding: 0 20px;
-  height: 42px;
+  height: 44px;
 }
 .contact svg {
   width: 17px;
 }
-.contact:hover,
-.views button[aria-pressed='false']:hover {
+.contact:hover {
   background: #39393c;
   color: white;
 }
 .menu {
   display: none;
 }
-.hero {
-  isolation: isolate;
-  position: relative;
-  overflow: hidden;
-  height: 49vw;
-  display: flex;
-  align-items: center;
-  background: #ece9e2;
-}
-.scene {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-}
-.frame {
-  height: 100%;
-  aspect-ratio: 1881/836;
-  position: relative;
-}
-.frame > img {
-  width: 100%;
-  height: 100%;
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  transition: opacity 0.65s ease;
-}
-.frame .current {
-  opacity: 1;
-}
-.pin {
-  position: absolute;
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: #ffffff43;
-  backdrop-filter: blur(7px);
-  animation: appear 0.5s both;
-}
-.pin svg {
-  width: 30px;
-  height: 30px;
-  padding: 5px;
-  border-radius: 50%;
-  background: #fffc;
-  transition: transform 0.28s;
-}
-.pin:hover svg,
-.pin:focus-visible svg {
-  transform: scale(1.12);
-  background: white;
-}
-.pin span {
-  opacity: 0;
-  transform: translateY(6px);
-  transition:
-    opacity 0.2s,
-    transform 0.2s;
-  position: absolute;
-  bottom: calc(100% + 9px);
-  background: #fffe;
-  border-radius: 14px;
-  font-size: 14px;
-  font-weight: 550;
-  padding: 9px 16px;
-  white-space: nowrap;
-  pointer-events: none;
-}
-.pin:is(:hover, :focus-visible) span {
-  opacity: 1;
-  transform: none;
-}
-.pitch {
-  pointer-events: none;
-  padding-bottom: 2vw;
-  position: relative;
-}
-.pitch > * {
-  width: fit-content;
-  pointer-events: auto;
-}
-h1 {
-  font-size: 4.15vw;
-  line-height: 1.04;
-  font-weight: 635;
-}
-.pitch p {
-  font-size: 1.42vw;
-  line-height: 1.46;
-  color: #393838;
-  letter-spacing: -0.024em;
-  text-wrap: balance;
-  max-width: 29vw;
-  margin: 1.6vw 0 2.45vw;
-}
-.actions {
-  gap: 2vw;
-  font-size: max(15px, 1.15vw);
-  letter-spacing: -0.02em;
-}
 .primary {
-  height: max(48px, 3.65vw);
+  height: clamp(48px, 3.8vw, 60px);
   font-size: inherit;
   gap: 0.6em;
   letter-spacing: -0.022em;
@@ -285,18 +185,178 @@ h1 {
 .more:hover svg {
   transform: translateX(3px);
 }
-.actions .more {
-  color: var(--ink);
+
+.hero {
+  isolation: isolate;
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-height: max(555px, clamp(46vw, calc(92svh - var(--header)), 54vw));
+  background: #24150e;
+  color: white;
 }
-.actions .more:hover svg {
-  transform: translateY(3px);
-}
-.control {
+.cinema,
+.film,
+.film img,
+.film video {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 3.1vw;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.film {
+  overflow: hidden;
+  z-index: -1;
+}
+.film img,
+.film video {
+  object-fit: cover;
+  object-position: left center;
+  opacity: 0;
+}
+.film:has(.on) img {
+  visibility: hidden;
+}
+.film img {
+  transition: opacity 0.32s ease;
+}
+.film .current,
+.film .on {
+  opacity: 1;
+}
+.pitch {
+  padding-block: 80px 110px;
+  position: relative;
+  z-index: 1;
   pointer-events: none;
+}
+.pitch > * {
+  pointer-events: auto;
+  width: fit-content;
+}
+h1 {
+  font-size: clamp(40px, 3.88vw, 80px);
+  letter-spacing: -0.057em;
+  font-weight: 600;
+  line-height: 1.04;
+}
+.pitch p {
+  color: #ffffffe6;
+  max-width: 19em;
+  font-size: clamp(17px, 1.44vw, 26px);
+  line-height: 1.42;
+  letter-spacing: -0.023em;
+  margin: 1.15em 0 1.65em;
+  text-wrap: pretty;
+}
+.actions {
+  gap: 2.1vw;
+  font-size: clamp(15px, 1.2vw, 21px);
+}
+.actions .more {
+  color: white;
+}
+.hero :focus-visible {
+  outline-color: white;
+}
+.controls,
+.materials,
+.samples {
+  display: flex;
+  align-items: center;
+}
+.controls {
+  position: absolute;
+  bottom: clamp(36px, 3.3vw, 64px);
+  inset-inline: 0;
+  justify-content: space-between;
+}
+.samples {
+  gap: clamp(6px, 0.65vw, 13px);
+  margin-left: -5px;
+}
+.samples button {
+  height: clamp(46px, 3.5vw, 60px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  padding: 3px;
+  transition:
+    border-color 0.25s,
+    transform 0.25s;
+}
+.samples button[aria-pressed='true'] {
+  border-color: white;
+}
+.samples button:hover {
+  transform: scale(1.07);
+}
+.samples button span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 1px solid #fff4;
+  background-position: 47% 20%;
+  background-size: 2100%;
+}
+.walnut {
+  background: #89532e url(/interiors/forma-walnut.webp);
+}
+.ash {
+  background: #e2c29a url(/interiors/forma-ash.webp);
+}
+.sand {
+  background: #d7c6b1;
+}
+.graphite {
+  background: #454443;
+}
+.choice {
+  display: grid;
+  font-weight: 540;
+  line-height: 1.3;
+  gap: 3px;
+  margin-left: clamp(14px, 1.4vw, 25px);
+  padding-left: clamp(18px, 1.7vw, 32px);
+  border-left: 1px solid #ffffff50;
+  font-size: clamp(16px, 1.2vw, 22px);
+}
+.choice span {
+  animation: appear 0.38s;
+}
+.choice small {
+  color: #fffc;
+  font-size: 0.79em;
+  font-weight: 420;
+}
+.play {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 1px solid #fff7;
+  background: #19130d66;
+  backdrop-filter: blur(16px);
+}
+.play:hover {
+  background: #1d1d1f99;
+}
+.play svg:not(.progress) {
+  width: 18px;
+  height: 18px;
+}
+.progress {
+  position: absolute;
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  stroke: white;
+  stroke-width: 2;
+  fill: none;
+  transform: rotate(-90deg);
 }
 .arrows {
   gap: 9px;
@@ -313,13 +373,13 @@ h1 {
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: #ffffffcb;
+  background: #ededf0;
   backdrop-filter: blur(15px);
   justify-content: center;
 }
 .arrows button:hover,
 .screen:hover span {
-  background: white;
+  background: #e3e3e7;
   transform: scale(1.06);
 }
 .arrows svg {
@@ -374,6 +434,7 @@ h1 {
   aspect-ratio: 1;
 }
 .collection img {
+  height: auto;
   width: 100%;
   transition: transform 0.55s;
 }
@@ -389,33 +450,41 @@ h1 {
   transition: transform 0.3s;
 }
 .collection button:hover svg {
-  transform: translate(1px, -2px);
+  transform: translateX(3px);
 }
 .collection button:hover img {
   transform: scale(1.04);
 }
+
 .studio {
-  text-align: center;
   background: var(--fog);
-  overflow: hidden;
+}
+.studio-grid {
+  display: grid;
+  grid-template-columns: 36% 58%;
+  justify-content: space-between;
+  row-gap: 32px;
+}
+.studio-copy {
+  align-self: end;
 }
 .studio h2 {
-  font-size: clamp(42px, 4.7vw, 74px);
+  font-size: clamp(35px, 3.35vw, 55px);
 }
-.studio .wrap > p {
-  font-size: clamp(18px, 1.45vw, 22px);
-  max-width: 27em;
-  margin: 20px auto 28px;
+.studio-copy p {
+  font-size: clamp(17px, 1.38vw, 22px);
   color: var(--gray);
-  letter-spacing: -0.027em;
+  max-width: 23em;
+  margin-top: 1.15em;
+  text-wrap: pretty;
 }
 .studio .primary {
-  display: inline-flex;
-  height: 52px;
+  justify-self: start;
+  align-self: start;
 }
 .showcase {
-  margin: 54px auto 0;
-  max-width: 1100px;
+  text-align: center;
+  grid-area: 1/2/3/3;
 }
 .screen {
   position: relative;
@@ -424,7 +493,7 @@ h1 {
   width: 100%;
   overflow: hidden;
   cursor: zoom-in;
-  box-shadow: 0 10px 40px #0e162a12;
+  box-shadow: 0 6px 30px #0e162a0c;
 }
 .screen img {
   width: 100%;
@@ -445,13 +514,17 @@ h1 {
   padding: 4px;
   width: fit-content;
   border-radius: 30px;
-  margin: 36px auto 18px;
+  margin: 30px auto 16px;
   font-size: 15px;
   font-weight: 510;
 }
 .views button {
   border-radius: 30px;
-  padding: 11px 22px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 18px;
 }
 .views button[aria-pressed='true'] {
   background: var(--ink);
@@ -459,6 +532,120 @@ h1 {
 }
 .showcase p {
   color: var(--gray);
+}
+
+.views button:not([aria-pressed='true']):hover {
+  background: #ffffff85;
+}
+.showcase p {
+  max-width: 31em;
+  margin: auto;
+  min-height: 3em;
+  text-wrap: balance;
+}
+.interior {
+  background: var(--fog);
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+}
+.scene {
+  touch-action: pan-y pinch-zoom;
+}
+.frame {
+  position: relative;
+  aspect-ratio: 1881/836;
+}
+.frame > img {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.frame > img.current {
+  opacity: 1;
+}
+.scene-caption {
+  position: absolute;
+  left: 5%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 31%;
+  animation: appear 0.45s;
+}
+.scene-caption small {
+  font-weight: 550;
+  color: #56514c;
+  font-size: clamp(14px, 1vw, 17px);
+}
+.scene-caption h3 {
+  margin: 12px 0 0;
+  font-size: clamp(32px, 3.25vw, 52px);
+  font-weight: 610;
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+}
+.scene-caption p {
+  margin: 20px 0;
+  font-size: clamp(16px, 1.3vw, 22px);
+  max-width: 19em;
+  line-height: 1.42;
+  color: #464343;
+  text-wrap: pretty;
+}
+.scene-caption a {
+  width: fit-content;
+  color: var(--ink);
+}
+.scene-caption a:hover {
+  color: var(--blue);
+}
+.pin {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #ffffff43;
+  backdrop-filter: blur(7px);
+  animation: appear 0.5s both;
+}
+.pin svg {
+  width: 30px;
+  height: 30px;
+  padding: 5px;
+  border-radius: 50%;
+  background: #fffc;
+  transition: transform 0.28s;
+}
+.pin:hover svg,
+.pin:focus-visible svg {
+  transform: scale(1.12);
+  background: white;
+}
+.pin span {
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+  position: absolute;
+  bottom: calc(100% + 9px);
+  background: #fffe;
+  border-radius: 14px;
+  font-size: 14px;
+  font-weight: 550;
+  padding: 9px 16px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.pin:is(:hover, :focus-visible) span {
+  opacity: 1;
+  transform: none;
 }
 .split {
   display: grid;
@@ -516,41 +703,6 @@ details p {
 }
 #process details p {
   padding-left: 40px;
-}
-.reviews {
-  text-align: center;
-  background: var(--fog);
-}
-.reviews h2 {
-  color: var(--gray);
-  font-size: 18px;
-  font-weight: 500;
-  letter-spacing: -0.025em;
-}
-figure {
-  margin: 32px auto;
-  max-width: 956px;
-  animation: appear 0.32s ease;
-}
-blockquote {
-  font-size: clamp(26px, 2.54vw, 43px);
-  line-height: 1.25;
-  letter-spacing: -0.04em;
-  text-wrap: balance;
-  font-weight: 540;
-  min-height: 5em;
-  display: grid;
-  align-content: center;
-}
-figcaption {
-  margin-top: 32px;
-  color: var(--gray);
-}
-figcaption span {
-  padding-inline: 7px;
-}
-.reviews .arrows {
-  margin: auto;
 }
 #faq {
   align-items: flex-start;
@@ -698,9 +850,23 @@ dialog::backdrop {
     opacity: 1;
   }
 }
-@media (min-width: 1675px) {
-  .hero .wrap {
-    width: 86%;
+#process {
+  padding-top: 0;
+  border-bottom: 1px solid #dcdce1;
+}
+.bottom p {
+  color: #ccc;
+  margin-top: 18px;
+}
+.sizes {
+  display: block;
+  color: var(--gray);
+  margin-bottom: 10px;
+}
+@media (min-width: 1637px) {
+  .hero .wrap,
+  .mast {
+    width: 88%;
   }
 }
 @media (max-width: 1100px) {
@@ -717,14 +883,23 @@ dialog::backdrop {
     gap: 18px;
   }
   h1 {
-    font-size: 4.55vw;
+    font-size: 4vw;
   }
   .pitch p {
     font-size: max(16px, 1.62vw);
     max-width: 35vw;
   }
-  .pitch {
-    padding-bottom: 3vw;
+  .views button {
+    padding: 0 12px;
+  }
+  .views {
+    font-size: 14px;
+  }
+  .studio-grid {
+    grid-template-columns: 38% 58%;
+  }
+  .studio h2 {
+    font-size: 3.58vw;
   }
   .actions {
     gap: 18px;
@@ -783,26 +958,53 @@ dialog::backdrop {
     box-shadow: 0 20px 30px #0001;
     font-size: 18px;
   }
+
   .hero {
-    height: 56vw;
-  }
-  h1 {
-    font-size: 4.88vw;
+    min-height: 520px;
   }
   .pitch p {
-    margin: 18px 0 22px;
-    max-width: 38vw;
+    max-width: 37vw;
+    margin: 16px 0 22px;
   }
-  .arrows button {
-    width: 40px;
-    height: 40px;
+  h1 {
+    font-size: 4.5vw;
   }
   .actions {
-    font-size: 14px;
     gap: 14px;
+    font-size: 14px;
   }
   .primary {
-    padding: 0 17px;
+    padding: 0 16px;
+  }
+  .controls {
+    bottom: 30px;
+  }
+  .studio-grid {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 28px;
+  }
+  .studio h2 {
+    font-size: 36px;
+  }
+  .studio h2 br {
+    display: none;
+  }
+  .studio-copy p {
+    margin: 16px auto 0;
+    max-width: 28em;
+  }
+  .studio .primary,
+  .studio-copy {
+    align-self: center;
+  }
+  .scene-caption {
+    width: 34%;
+  }
+  .scene-caption p {
+    margin-block: 12px;
   }
   .collection {
     grid-template-columns: repeat(2, 1fr);
@@ -829,74 +1031,124 @@ dialog::backdrop {
   .wrap {
     width: 89%;
   }
+
   .hero {
-    height: auto;
-    flex-direction: column;
+    min-height: auto;
+    display: block;
     text-align: center;
-    background: #f6f4f1;
+    color: var(--ink);
+    background: var(--fog);
+  }
+  .hero :focus-visible {
+    outline-color: var(--blue);
   }
   .pitch {
-    padding: 46px 0 34px;
+    padding: clamp(36px, 10vw, 62px) 0 clamp(32px, 9vw, 54px);
   }
   .pitch > * {
     margin-inline: auto;
   }
   h1 {
-    font-size: clamp(34px, 9.82vw, 56px);
-    line-height: 1.06;
+    font-size: clamp(32px, 9.98vw, 60px);
   }
   .pitch p {
-    font-size: clamp(16px, 4.14vw, 20px);
-    max-width: 22em;
+    font-size: clamp(16px, 4.18vw, 21px);
+    line-height: 1.4;
+    color: #49494c;
+    max-width: 20em;
     margin: 16px auto 22px;
-    line-height: 1.42;
-  }
-  .scene {
-    position: relative;
-    width: 100%;
-    height: min(82vw, 450px);
-  }
-  .frame {
-    position: absolute;
-    right: -2%;
-    top: 0;
+    text-wrap: balance;
   }
   .actions {
     font-size: 15px;
     gap: 19px;
   }
-  .control {
-    bottom: 18px;
+  .actions .more {
+    color: var(--blue);
   }
-  .control .arrows {
-    margin: auto;
-    padding: 3px 5px 3px 12px;
-    border-radius: 99px;
-    background: #ffffffed;
-    backdrop-filter: blur(14px);
-    gap: 6px;
+  .cinema {
+    position: relative;
+    aspect-ratio: 1060/888;
+    height: auto;
+    color: white;
+    background: #24150e;
+    isolation: isolate;
   }
-  .control .arrows span:first-of-type {
+  .film img,
+  .film video {
+    object-position: right center;
+  }
+  .controls {
+    bottom: 16px;
+    width: 92%;
+  }
+  .controls :focus-visible {
+    outline-color: white;
+  }
+  .materials {
+    border-radius: 36px;
+    background: #1b130cb3;
+    backdrop-filter: blur(18px);
+    padding: 6px 16px 6px 7px;
+  }
+  .samples {
+    gap: 2px;
     margin: 0;
   }
-  .control .arrows button {
-    width: 40px;
-    background: transparent;
-    order: 2;
+  .samples button {
+    height: 44px;
   }
-  .control .arrows button:first-child {
-    order: -1;
-    margin-left: -7px;
+  .choice {
+    width: 7.25em;
+    font-size: 14px;
+    text-align: left;
+    padding-left: 12px;
+    margin-left: 8px;
+    gap: 1px;
+    min-height: 34px;
+    align-content: center;
   }
+  .play {
+    width: 46px;
+    height: 46px;
+  }
+  .arrows span,
   .arrows .line {
-    width: 58px;
+    display: none;
+  }
+  .arrows {
+    gap: 6px;
   }
   .pin span {
     display: none;
   }
+  .scene {
+    height: min(68vw, 420px);
+    position: relative;
+  }
+  .frame {
+    height: 100%;
+    position: absolute;
+    right: -2%;
+    top: 0;
+  }
+  .scene-caption {
+    position: static;
+    width: auto;
+    transform: none;
+    padding: 22px 6% 18px;
+  }
+  .scene-caption h3 {
+    font-size: 30px;
+    margin: 6px 0 0;
+  }
+  .scene-caption p {
+    max-width: 26em;
+    margin: 10px 0;
+  }
   h2,
   .studio h2 {
-    font-size: clamp(30px, 7.6vw, 42px);
+    font-size: clamp(26px, 7.05vw, 42px);
   }
   .section,
   #catalog {
@@ -922,16 +1174,17 @@ dialog::backdrop {
   .split > img {
     border-radius: 14px;
   }
-  .studio .wrap > p {
-    font-size: 17px;
-    margin: 16px auto 22px;
+  .studio-copy h2 br {
+    display: block;
   }
-  .studio .primary {
-    font-size: 15px;
-    height: 48px;
+  .studio-grid {
+    gap: 24px;
   }
   .showcase {
-    margin-top: 32px;
+    width: 100%;
+  }
+  .views svg {
+    display: none;
   }
   .screen {
     border-radius: 10px;
@@ -947,8 +1200,8 @@ dialog::backdrop {
     margin: 24px auto 16px;
   }
   .views button {
-    padding: 0 2.45vw;
-    height: 42px;
+    padding: 0 2vw;
+    height: 44px;
   }
   .showcase p {
     font-size: 15px;
@@ -973,20 +1226,6 @@ dialog::backdrop {
   }
   #process details p {
     padding-left: 32px;
-  }
-  .reviews h2 {
-    font-size: 16px;
-  }
-  blockquote {
-    font-size: clamp(21px, 5.3vw, 27px);
-    min-height: 7.5em;
-  }
-  figure {
-    margin-block: 20px;
-  }
-  figcaption {
-    font-size: 15px;
-    margin-top: 22px;
   }
   .floor {
     gap: 14px;
@@ -1028,7 +1267,34 @@ dialog::backdrop {
     margin-top: 12px;
   }
 }
+@media (max-width: 405px) {
+  .materials {
+    padding: 5px 12px 5px 5px;
+  }
+  .samples {
+    gap: 0;
+  }
+  .choice {
+    padding-left: 8px;
+    margin-left: 4px;
+    font-size: 13px;
+    line-height: 1.1;
+  }
+}
 @media (max-width: 370px) {
+  .actions .suffix {
+    display: none;
+  }
+  .choice {
+    display: none;
+  }
+  .materials {
+    padding: 5px;
+  }
+  .views button {
+    padding-inline: 1.45vw;
+    font-size: 11px;
+  }
   .actions {
     font-size: 13px;
     gap: 13px;
@@ -1047,6 +1313,46 @@ dialog::backdrop {
   }
   .frame {
     right: -3%;
+  }
+}
+@media (min-width: 741px) and (max-width: 1000px) and (max-height: 520px) {
+  :root {
+    --header: 54px;
+  }
+  .hero {
+    min-height: clamp(342px, calc(100svh - var(--header)), 50vw);
+  }
+  .pitch {
+    padding: 24px 0 84px;
+  }
+  h1 {
+    font-size: 3.88vw;
+  }
+  .pitch p {
+    font-size: 14px;
+    max-width: 33vw;
+    margin: 12px 0 16px;
+  }
+  .actions {
+    font-size: 14px;
+    gap: 15px;
+  }
+  .actions .suffix {
+    display: none;
+  }
+  .primary {
+    height: 44px;
+  }
+  .controls {
+    bottom: 14px;
+  }
+  .samples button,
+  .play {
+    width: 44px;
+    height: 44px;
+  }
+  .choice {
+    font-size: 14px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

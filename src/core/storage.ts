@@ -33,10 +33,10 @@ export function load(key = 'auto') {
 }
 export function list() {
   return Object.keys(localStorage)
-    .filter((k) => k.startsWith(prefix + 'p'))
-    .sort()
-    .reverse()
+    .filter((k) => k.startsWith(prefix))
     .map((k) => k.slice(prefix.length))
+    .filter((key) => /^[pd]\d+$/.test(key))
+    .sort((a, b) => Number(b.slice(1)) - Number(a.slice(1)))
 }
 export function remove(key: string) {
   localStorage.removeItem(prefix + key)

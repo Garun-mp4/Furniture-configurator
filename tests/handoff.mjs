@@ -64,6 +64,12 @@ try {
     ),
     false,
   )
+  await web.locator('.hero .current').evaluate((el) => el.decode())
+  assert.equal(
+    await web.locator('video').getAttribute('src'),
+    null,
+    'Reduced motion must skip video download',
+  )
   await shot(web, 'landing')
   await by(web, 'Связаться').click()
   const messages = web.locator('dialog .chats a')
@@ -71,7 +77,7 @@ try {
   assert((await messages.first().getAttribute('href')).startsWith('https://t.me/garun_web?text='))
   assert((await messages.last().getAttribute('href')).startsWith('https://wa.me/79964206569?text='))
   await web.keyboard.press('Escape')
-  await web.locator('.hero .arrows button').nth(1).click()
+  await web.locator('#ideas .arrows button').nth(1).click()
   await web.locator('img.current[src$="sleep.webp"]').waitFor()
   await web.locator('button.pin').first().click()
   const model = await popup(web, web.locator('dialog .models a').first())
@@ -80,6 +86,33 @@ try {
   assert.equal((await saved(model)).items.length, 4)
 
   await by(web, 'Закрыть').click()
+  const original = await saved(web)
+  await by(web, 'Графит').click()
+  assert.equal(await web.locator('.hero .current').getAttribute('src'), '/interiors/forma-graphite.webp')
+  const sample = await popup(web, web.locator('.hero .primary'))
+  assert.equal(sample.url(), origin + '/configurator/?room=living&finish=graphite')
+  await ready(sample)
+  await sample.locator('header').getByText('Гостиная · Графит').waitFor()
+  assert.equal(await sample.locator('.line').count(), 5)
+  await shot(sample, 'from-landing')
+  await sample.locator('.line').first().click()
+  await by(sample, 'Удалить предмет').click()
+  await sample.waitForFunction(() => window.history.state?.formaDraft)
+  const draft = async () =>
+    sample.evaluate(() => JSON.parse(localStorage.getItem('mebel:v1:' + history.state.formaDraft)))
+  assert.equal((await draft()).items.length, 4)
+  assert((await draft()).items.every((o) => o.body === 'graphite'))
+  await sample.reload()
+  await ready(sample)
+  assert.equal(await sample.locator('.line').count(), 4)
+  await sample.locator('header .save').click()
+  await by(sample, 'Сохранить копию').click()
+  await sample.locator('nav button').nth(3).click()
+  await by(sample, 'Мои проекты').click()
+  await sample.locator('dialog .row small').filter({ hasText: 'Черновик' }).waitFor()
+  assert.equal(await sample.locator('dialog .row').count(), 2)
+  await sample.close()
+  assert.deepEqual(await saved(web), original, 'Editing a room example overwrote original project')
   await by(web, 'Все модели').click()
   const models = web.locator('.models a')
   assert.equal(await models.count(), 16)
@@ -101,8 +134,9 @@ try {
   }
   await web.locator('#faq summary').last().click()
   assert(await web.locator('#faq details[open] p').isVisible())
-  await web.locator('#reviews .arrows button').last().click()
-  assert((await web.locator('figcaption').textContent()).includes('Михаил'))
+  await web.locator('#ideas .arrows button').last().click()
+  assert.equal(await web.locator('#ideas h3').textContent(), 'Кабинет')
+  assert.equal(await web.locator('#ideas a').getAttribute('href'), '/configurator/?room=work')
   const page = await popup(web, web.locator('#studio a'))
   assert.equal(page.url(), origin + '/configurator/')
   await ready(page)
@@ -243,6 +277,51 @@ try {
   await shot(editor, 'chats-mobile')
   assert(await editor.locator('dialog').evaluate((el) => el.scrollWidth === el.clientWidth))
   await editor.context().close()
+  for (const phone of [false, true]) {
+    const site = await session(phone)
+    await site.emulateMedia({ reducedMotion: 'no-preference' })
+    await site.goto(origin)
+    const film = site.locator('video')
+    const waitForPlay = async () =>
+      site.waitForFunction(() => {
+        const v = document.querySelector('video')
+        return !v.paused && v.readyState >= 3 && v.currentTime > 0 && v.classList.contains('on')
+      })
+    await waitForPlay()
+    const info = await film.evaluate((v) => [v.currentSrc, v.muted, v.loop, v.duration, v.videoWidth])
+    assert.deepEqual(info, [
+      origin + '/interiors/showroom' + (phone ? '-mobile' : '') + '.mp4',
+      true,
+      true,
+      13,
+      phone ? 900 : 1776,
+    ])
+    await by(site, 'Приостановить видео').click()
+    assert(await film.evaluate((v) => v.paused))
+    await by(site, 'Кашемир').click()
+    assert.equal(
+      await site.locator('.hero .primary').getAttribute('href'),
+      '/configurator/?room=living&finish=sand',
+    )
+    await by(site, 'Воспроизвести видео').click()
+    await waitForPlay()
+    assert(await film.evaluate((v) => v.currentTime > 8))
+    await film.evaluate((v) => {
+      v.currentTime = 12.8
+    })
+    await site.waitForFunction(() => document.querySelector('video').currentTime < 1.6)
+    await site.locator('.samples button[aria-label="Орех"][aria-pressed=true]').waitFor()
+    await by(site, 'Связаться').click()
+    await site.waitForFunction(() => document.querySelector('video').paused)
+    await site.keyboard.press('Escape')
+    await waitForPlay()
+    await site.evaluate(() =>
+      scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }),
+    )
+    await site.waitForFunction(() => document.querySelector('video').paused)
+    await site.context().close()
+  }
+  console.log('Autoplay, responsive sources, pause, finish selection, loop and offscreen suspension OK')
   assert.deepEqual(errors, [])
   console.log('Mobile layout, editor, archive and console OK')
 } finally {

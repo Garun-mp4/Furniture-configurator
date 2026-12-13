@@ -1,12 +1,49 @@
 # Изображения лендинга Forma
 
-Восемь интерьерных иллюстраций созданы встроенным ImageGen для этой демонстрации. Они не представляют выполненные заказы производителя. Формат для сайта — WebP. Изображения редактора с префиксом preview — снимки локальной версии приложения, условия для его текстур см. в [источниках](assets.md).
+Интерьерные иллюстрации созданы встроенным ImageGen для этой демонстрации. Они не представляют выполненные заказы производителя. Формат для сайта — WebP. Изображения редактора с префиксом preview — снимки локальной версии приложения, условия для его текстур см. в [источниках](assets.md).
 
 В `public/interiors/` также сохранены `preview-room.webp`, `preview-plan.webp` и `preview-inside.webp`. Они подготовлены из `docs/workspace.png`, `docs/plan.png` и `docs/inside.png` соответственно.
 
 В каждой группе итоговый промпт составлен из общей части и абзаца конкретной сцены.
 
-## Первый экран
+## Первый экран и короткий фильм
+
+Иллюстрация и четыре варианта для неё сделаны встроенным ImageGen. Ниже записан набор промптов для воспроизведения по итоговым изображениям. Формулировки восстановлены по сценам. Для точной пересборки ролика используйте сохранённые WebP.
+
+### `public/interiors/forma-walnut.webp`
+
+Create a full-bleed photoreal editorial architectural photograph of a premium custom-fitted walnut wardrobe and library wall in a contemporary Italian apartment. Landscape 2:1, one continuous perspective, eye level, vertical lines straight, looking along the wall receding towards the right. The left 42 percent must be just a very dark warm espresso plaster wall in shade, calm and empty for copy. From 42 to 65 percent, four full-height, flush warm American walnut doors, two pairs, beautiful vertical wood grain, long slim dark paired pulls. Continue the cabinetry at right with beautifully lit asymmetric open shelves, low drawers, a few books, handmade ceramics, branches in a vase. At far right a sunlit window, a small tree, an ivory boucle lounge chair, dark sculptural side table with a cup and linen-bound books on a textured cream rug. Low afternoon sun from the right, distinctive dappled leaf shadows on the doors and real oak floor. Rich nuanced lighting. Photo only, no people, no graphics, no text, no logo, no UI, no collage.
+
+### Варианты отделки
+
+В качестве исходного кадра для каждого варианта используется `forma-walnut.webp`. Допишите к общему промпту одну строчку из списка.
+
+Edit only the finish of the fitted cabinetry in this exact photograph, including wardrobe fronts, open shelves and lower drawer fronts. Keep the camera, crop, lines, joints, proportions, handles, window, dark empty wall, furniture, objects, wood floor, rug, daylight, shadows and styling exactly the same. Maintain realistic lighting and the original 2:1 composition. No extra objects, text or graphic elements.
+
+- `public/interiors/forma-ash.webp` — Replace the walnut with light natural blond oak, fine straight grain with a honey undertone.
+- `public/interiors/forma-sand.webp` — Replace the walnut with a velvety matte warm light cashmere beige lacquer, smooth and solid.
+- `public/interiors/forma-graphite.webp` — Replace the walnut with deep graphite gray matte lacquer. Preserve definition on the dark surfaces.
+
+### `scripts/hero/inside.webp`
+
+Edit the walnut reference photograph in place. Remove only the four closed wardrobe door leaves and their handles. Within the exact same opening reveal two built-in, warm walnut wardrobe bays with subtle integrated LED lighting. Left bay contains a top shelf with a woven box, hanging rail with neatly spaced neutral clothes and low drawer fronts. Right bay contains folded linens, open shelves and low drawers. No hinged panels sticking out. Lock everything outside the wardrobe opening including camera, perspective, light, shelving, props, floor, walls, chair and window. No text or people.
+
+### Сборка ролика
+
+В `scripts/hero/studio.js` текстуры спроецированы на сцену Three.js. Каждая створка и ручка поворачиваются в 3D. У петель разнесены оси, плиты расположены за осью вращения. Ближняя плоскость камеры выбрана с учётом расстояний в сцене. Во время движения дверей пять положений в пределах выдержки объединяются в один кадр. Плавный наезд на шкаф переходит в движение вдоль полок. К концу цикла камера, свет, створки и отделка возвращаются к началу.
+
+Для пересборки нужны зависимости проекта, Chrome и FFmpeg с libx264 в PATH. Команда с отдельными моментами времени выводит пробные кадры. Команда без параметров формирует мастер в `artifacts/film/`. Последние две команды заменяют файлы сайта. Повторять генерацию для обычного запуска и сборки сайта не нужно.
+
+```sh
+node scripts/hero/render.mjs 0 1.2 2.7 6 8.6 10.77 12.98
+node scripts/hero/render.mjs
+ffmpeg -v error -y -i artifacts/film/showroom.mp4 -an -vcodec libx264 -preset slow -crf 20 -g 120 -pix_fmt yuv420p -movflags +faststart public/interiors/showroom.mp4
+ffmpeg -v error -y -i artifacts/film/showroom.mp4 -vf "crop=1060:888:716:0,scale=900:754" -an -vcodec libx264 -preset slow -crf 21 -g 120 -pix_fmt yuv420p -movflags +faststart public/interiors/showroom-mobile.mp4
+```
+
+Оба MP4 без звука, длительность 13 секунд, 60 кадров/с. В `src/landing/Hero.tsx` отметки `sampleTime` и `finishAt` связывают кадры и отделку в ссылке. При изменении монтажа согласуйте их со временем переходов в шейдере. На первом экране загружается одна версия видео под ширину окна. При включённом сокращении движения или флаге экономии трафика браузера загрузку начинает сам посетитель кнопкой воспроизведения.
+
+## Идеи для дома
 
 Use case: ads-marketing. Asset type: full-bleed photographic background for custom cabinetry brand, only a photograph. Ultra-wide landscape 2.2:1, 2304 x 1024. Truly photorealistic architectural interior editorial photography, contemporary Italian and Scandinavian styling, high-end tactile materials, soft directional morning light and carefully controlled shadows, premium quiet design magazine sensibility. Straight-on, straight verticals, no wide-angle distortion. Composition essential: reserve LEFT 43 percent of frame as an empty continuous warm very pale ivory plaster wall, bright and quiet, subtle soft sun and shadows, empty all the way to the floor at the bottom, no objects, no decor there. The bespoke furniture dominates the RIGHT 57 percent and fills that half, continuing to the right edge. Everything is a single continuous cohesive room, shared plane of wall and floor, absolutely no split screen, no white fade, no graphic overlays. Show the top 7 percent ceiling line and bottom 15 percent warm floor, beautiful real daylight. Photography ONLY. No text, no writing, no logos, no people, no graphics, no typography or interface, no collage.
 

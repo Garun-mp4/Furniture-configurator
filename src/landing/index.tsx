@@ -2,9 +2,9 @@ import { createRoot } from 'react-dom/client'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowUpRight,
-  ArrowRight,
+  Layers3,
+  Scan,
   Box,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Menu,
@@ -17,13 +17,15 @@ import {
 import '@fontsource-variable/inter/index.css'
 import { catalog, type Family } from '../core/products'
 import { studioName, contacts, chatLink, configurator } from '../contact'
+import { Hero } from './Hero'
+import { rooms, finishes } from '../rooms'
 import './site.css'
 
 const nav = [
   ['catalog', 'Каталог'],
   ['studio', '3D-конфигуратор'],
+  ['ideas', 'Интерьеры'],
   ['process', 'Как заказать'],
-  ['reviews', 'Отзывы'],
   ['faq', 'Вопросы'],
 ]
 const collections: { title: string; photo: string; types: Family[]; text: string }[] = [
@@ -52,52 +54,38 @@ const collections: { title: string; photo: string; types: Family[]; text: string
     text: 'Подберите глубину полок под книги, наметьте перегородки и решите, какие секции оставить открытыми.',
   },
 ]
-const rooms = [
-  {
-    photo: 'living',
-    title: 'Гостиная со шкафом из светлого дуба и открытыми полками',
-    pins: [
-      [0, 50, 45],
-      [3, 76, 34],
-    ],
-  },
-  { photo: 'sleep', title: 'Спальня с гардеробной зоной', pins: [[0, 64, 43]] },
-  {
-    photo: 'work',
-    title: 'Рабочее место со столом и полками из ореха',
-    pins: [
-      [2, 64, 63],
-      [3, 74, 32],
-    ],
-  },
-]
 const previews = [
-  ['room', 'Комната в 3D', 'Расставьте мебель и посмотрите, как она сочетается в интерьере.'],
-  ['plan', 'План сверху', 'Начертите стены по замерам, добавьте окна, двери и ниши.'],
-  ['inside', 'Наполнение', 'Выберите секцию шкафа и настройте полки, штанги и ящики.'],
-]
+  ['plan', 'План сверху', 'Нарисуйте комнату по своим размерам. Добавьте ниши, окна и двери.', Scan],
+  ['room', 'Комната в 3D', 'Расставьте мебель и проверьте, где останется место для прохода.', Box],
+  [
+    'inside',
+    'Наполнение',
+    'Выберите материал дверей, добавьте полки и ящики. Сумма обновится сразу.',
+    Layers3,
+  ],
+] as const
 const steps = [
   [
-    'Соберите проект',
-    'Начните с плана комнаты и укажите размеры в миллиметрах. Добавьте мебель, подберите материалы и проверьте предварительную стоимость.',
+    'Начните с размеров',
+    'Укажите размеры комнаты в 3D-конфигураторе или пришлите нам фото и примерные размеры места под мебель. Поможем подобрать конструкцию.',
   ],
   [
-    'Пришлите его менеджеру',
-    'Нажмите «Сохранить проект», выберите «Отправить менеджеру» и мессенджер. Прикрепите скачанный ZIP к сообщению. Мы откроем вашу комнату со всеми настройками.',
+    'Обсудите проект с менеджером',
+    'Если вы работали в 3D, выберите «Сохранить проект» → «Отправить менеджеру». Прикрепите скачанный ZIP к сообщению в Telegram или WhatsApp. Мы увидим план, наполнение и отделку.',
   ],
   [
-    'Согласуем детали',
-    'Уточним размеры, отделку и фурнитуру. До оплаты согласуем чертежи, итоговую стоимость и сроки.',
+    'Согласуйте чертёж и цену',
+    'Вместе сверим размеры, материалы и фурнитуру. До оплаты согласуем чертёж, стоимость изготовления и монтажа, сроки и условия доставки.',
   ],
   [
-    'Изготовим и установим',
-    'После согласования и оплаты изготовим детали, договоримся о дате доставки и соберём мебель на месте.',
+    'Выберите день установки',
+    'После оплаты изготовим мебель, свяжемся с вами и договоримся об удобном времени доставки и сборки.',
   ],
 ]
 const faqs = [
   [
     'С чего начать, если у меня ещё нет замеров?',
-    'Попробуйте демокомнату в конфигураторе. Позже можно уточнить длину каждой стены или обсудить замер с менеджером.',
+    'Выберите готовый пример комнаты и расставьте мебель на глаз. Позже можно уточнить длину каждой стены или обсудить замер с менеджером.',
   ],
   [
     'А если в комнате есть ниша или выступ?',
@@ -116,23 +104,6 @@ const faqs = [
     'В конфигураторе нажмите «Сохранить проект» → «Отправить менеджеру». Выберите Telegram или WhatsApp. В открывшемся чате прикрепите ZIP из загрузок и отправьте сообщение. Файлы автоматически не пересылаются.',
   ],
 ]
-const reviews = [
-  [
-    'Долго не могли решить, как обыграть нишу в спальне. В итоге уместили и длинные платья, и ящики для белья. А снаружи просто ровная стена.',
-    'Анна',
-    'Шкаф в спальню',
-  ],
-  [
-    'Передвигали стол на плане, пока не нашли место у окна. Теперь в рабочей зоне светло, а проход к балкону остался свободным.',
-    'Михаил',
-    'Рабочее место',
-  ],
-  [
-    'Хотелось поставить на одну полку и альбомы, и детские книжки. Задали в проекте высоту под самую большую книгу. Всё поместилось.',
-    'Елена',
-    'Домашняя библиотека',
-  ],
-]
 const photo = (name: string) => '/interiors/' + name + '.webp'
 const tab = { target: '_blank', rel: 'noopener noreferrer' }
 function Brand() {
@@ -146,6 +117,13 @@ function Brand() {
 function Header({ contact }: { contact: () => void }) {
   const [menu, toggle] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
+  const [scrolled, setScrolled] = useState(false)
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > 24)
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
+  }, [])
   useEffect(() => {
     if (!menu) return
     const close = (e: Event) => {
@@ -167,7 +145,7 @@ function Header({ contact }: { contact: () => void }) {
     }
   }, [menu])
   return (
-    <header>
+    <header className={scrolled || menu ? 'solid' : ''}>
       <div
         className="wrap mast"
         onClick={(e) => {
@@ -233,77 +211,11 @@ function Arrows({
     </div>
   )
 }
-function Hero({ show }: { show: (i: number) => void }) {
-  const [index, move] = useState(0)
-  const start = useRef<[number, number]>([0, 0])
-  const scene = rooms[index]
-  return (
-    <section className="hero" aria-label="Интерьеры">
-      <div className="wrap pitch">
-        <h1>
-          Мебель по вашим
-          <br />
-          размерам
-        </h1>
-        <p>Соберите свой интерьер в&nbsp;3D. Изготовление и&nbsp;установку мы возьмём на&nbsp;себя.</p>
-        <div className="actions">
-          <a className="primary" href={configurator} {...tab}>
-            <Box />
-            Создать проект в 3D
-          </a>
-          <a className="more" href="#catalog">
-            В каталог <ChevronDown />
-          </a>
-        </div>
-      </div>
-      <div
-        className="scene"
-        onTouchStart={(e) => {
-          start.current = [e.touches[0].clientX, e.touches[0].clientY]
-        }}
-        onTouchEnd={(e) => {
-          const dx = e.changedTouches[0].clientX - start.current[0],
-            dy = e.changedTouches[0].clientY - start.current[1]
-          if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5)
-            move((index + (dx < 0 ? 1 : rooms.length - 1)) % rooms.length)
-        }}
-      >
-        <div className="frame">
-          {rooms.map((r, i) => (
-            <img
-              key={r.photo}
-              className={index === i ? 'current' : ''}
-              aria-hidden={i !== index}
-              fetchPriority={i === 0 ? 'high' : 'low'}
-              alt={r.title}
-              src={photo(r.photo)}
-            />
-          ))}
-          {scene.pins.map(([cat, x, y]) => (
-            <button
-              key={scene.photo + cat}
-              aria-label={collections[cat].title}
-              className="pin"
-              style={{ left: x + '%', top: y + '%' }}
-              onClick={() => show(cat)}
-            >
-              <Plus />
-              <span>{collections[cat].title}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="wrap control">
-        <Arrows label="Смена интерьера" index={index} size={rooms.length} move={move} />
-      </div>
-    </section>
-  )
-}
 function Collections({ show }: { show: (i: number) => void }) {
   return (
     <section id="catalog" className="wrap section">
       <div className="heading">
-        <h2>Каталог мебели</h2>
+        <h2>Выберите мебель</h2>
         <button className="more" onClick={() => show(-1)}>
           Все модели <ChevronRight />
         </button>
@@ -312,11 +224,11 @@ function Collections({ show }: { show: (i: number) => void }) {
         {collections.map(({ title, photo: name }, i) => (
           <button key={title} onClick={() => show(i)}>
             <div>
-              <img src={photo(name)} alt="" loading="lazy" />
+              <img src={photo(name)} alt="" width="628" height="628" loading="lazy" />
             </div>
             <strong>
               {title}
-              <ArrowUpRight />
+              <ChevronRight />
             </strong>
           </button>
         ))}
@@ -329,7 +241,8 @@ function Models({ category }: { category: number }) {
   return (
     <>
       <h2 id="modal-title">{item?.title ?? 'Все модели'}</h2>
-      <p>{item?.text ?? 'Выберите модель, чтобы открыть её в 3D-конфигураторе.'}</p>
+      <p>{item?.text ?? 'Откройте модель в 3D, чтобы узнать стоимость и подобрать отделку.'}</p>
+      <small className="sizes">Ширина × высота × глубина</small>
       <div className="models">
         {Object.entries(catalog)
           .filter(([, v]) => !item || item.types.includes(v.family))
@@ -338,6 +251,7 @@ function Models({ category }: { category: number }) {
               <img src={'/models/' + key + '.webp'} loading="lazy" alt="" />
               <div>
                 <strong>{v.name}</strong>
+                <small>{[v.w, v.h, v.d].join(' × ')} мм</small>
                 <small>{v.fixed ? 'Готовая модель' : 'По вашим размерам'}</small>
               </div>
               <ArrowUpRight />
@@ -348,34 +262,111 @@ function Models({ category }: { category: number }) {
   )
 }
 function Studio({ zoom }: { zoom: (key: number) => void }) {
-  const [view, setView] = useState(0)
+  const [view, setView] = useState(1)
   const [pic, title, caption] = previews[view]
   return (
-    <section className="studio section" id="studio">
-      <div className="wrap">
-        <h2>Ваша комната в 3D</h2>
-        <p>
-          Задайте размеры, примерьте мебель и&nbsp;узнайте предварительную стоимость прямо
-          в&nbsp;браузере.
-        </p>
-        <a href={configurator} {...tab} className="primary">
-          Перейти в конфигуратор <ArrowUpRight />
-        </a>
+    <section id="studio" className="studio section">
+      <div className="wrap studio-grid">
+        <div className="studio-copy">
+          <h2>
+            Примерьте мебель <br />в своей комнате
+          </h2>
+          <p>
+            Проверьте размеры и&nbsp;узнайте предварительную стоимость до&nbsp;заказа. Прямо
+            в&nbsp;браузере, без&nbsp;регистрации.
+          </p>
+        </div>
         <div className="showcase">
           <button className="screen" aria-label="Увеличить превью" onClick={() => zoom(view)}>
-            <img loading="lazy" src={photo('preview-' + pic)} alt={title} />
+            <img key={pic} src={photo('preview-' + pic)} alt={title} loading="lazy" />
             <span>
               <ZoomIn />
             </span>
           </button>
-          <div className="views">
-            {previews.map(([key, text], i) => (
+          <div className="views" role="group" aria-label="Возможности конфигуратора">
+            {previews.map(([key, text, , Icon], i) => (
               <button key={key} aria-pressed={i === view} onClick={() => setView(i)}>
+                <Icon />
                 {text}
               </button>
             ))}
           </div>
           <p aria-live="polite">{caption}</p>
+        </div>
+        <a className="primary" href={configurator} {...tab}>
+          Перейти в конфигуратор <ArrowUpRight />
+        </a>
+      </div>
+    </section>
+  )
+}
+
+const pins = [
+  [
+    [0, 50, 45],
+    [3, 76, 34],
+  ],
+  [[0, 64, 43]],
+  [
+    [2, 64, 63],
+    [3, 78, 32],
+  ],
+]
+function Ideas({ show }: { show: (i: number) => void }) {
+  const [index, move] = useState(0)
+  const start = useRef<[number, number]>([0, 0])
+  const scene = rooms[index]
+  return (
+    <section className="section wrap ideas" id="ideas">
+      <div className="heading">
+        <h2>Идеи для дома</h2>
+        <Arrows label="Смена интерьера" index={index} size={rooms.length} move={move} />
+      </div>
+      <div className="interior">
+        <div
+          className="scene"
+          onTouchStart={(e) => {
+            start.current = [e.touches[0].clientX, e.touches[0].clientY]
+          }}
+          onTouchEnd={(e) => {
+            const dx = e.changedTouches[0].clientX - start.current[0],
+              dy = e.changedTouches[0].clientY - start.current[1]
+            if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5)
+              move((index + (dx < 0 ? 1 : rooms.length - 1)) % rooms.length)
+          }}
+        >
+          <div className="frame">
+            {rooms.map((r, i) => (
+              <img
+                key={r.id}
+                className={index === i ? 'current' : ''}
+                aria-hidden={i !== index}
+                alt={r.alt}
+                loading="lazy"
+                src={photo(r.id)}
+              />
+            ))}
+            {pins[index].map(([cat, x, y]) => (
+              <button
+                key={scene.id + cat}
+                aria-label={collections[cat].title}
+                className="pin"
+                style={{ left: x + '%', top: y + '%' }}
+                onClick={() => show(cat)}
+              >
+                <Plus />
+                <span>{collections[cat].title}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="scene-caption" aria-live="polite" key={scene.id}>
+          <small>{finishes[scene.finish]}</small>
+          <h3>{scene.title}</h3>
+          <p>{scene.description}</p>
+          <a className="more" href={configurator + '?room=' + scene.id} {...tab}>
+            Открыть пример в 3D <ArrowUpRight />
+          </a>
         </div>
       </div>
     </section>
@@ -395,24 +386,6 @@ function Questions({ list, active = false }: { list: string[][]; active?: boolea
         </details>
       ))}
     </div>
-  )
-}
-function Reviews() {
-  const [index, move] = useState(0)
-  const [text, person, item] = reviews[index]
-  return (
-    <section className="reviews section" id="reviews">
-      <div className="wrap">
-        <h2>Примеры отзывов</h2>
-        <figure key={index} aria-live="polite">
-          <blockquote>«{text}»</blockquote>
-          <figcaption>
-            {person} <span>·</span> {item}
-          </figcaption>
-        </figure>
-        <Arrows label="Смена отзыва" index={index} size={reviews.length} move={move} />
-      </div>
-    </section>
   )
 }
 function Messengers() {
@@ -444,6 +417,8 @@ function Modal({
   useEffect(() => {
     const dialog = ref.current!
     dialog.showModal()
+    const preview = dialog.querySelector('.enlarged')
+    if (preview) preview.scrollLeft = (preview.scrollWidth - preview.clientWidth) / 2
     return () => dialog.close()
   }, [])
   return (
@@ -472,20 +447,20 @@ function Landing() {
     <>
       <Header contact={contact} />
       <main>
-        <Hero show={open} />
+        <Hero covered={modal !== null} />
         <Collections show={open} />
         <Studio zoom={(view) => open({ view })} />
+        <Ideas show={open} />
         <section id="process" className="wrap split section">
           <img src={photo('detail')} alt="Крупный план отделки мебели" loading="lazy" />
           <div>
-            <h2>Как заказать</h2>
+            <h2>Как заказать мебель</h2>
             <Questions list={steps} active />
             <button className="more" onClick={contact}>
               Обсудить проект <ChevronRight />
             </button>
           </div>
         </section>
-        <Reviews />
         <section id="faq" className="wrap section split">
           <h2>Частые вопросы</h2>
           <Questions list={faqs} />
@@ -494,7 +469,14 @@ function Landing() {
       <footer>
         <div className="wrap">
           <div className="bottom">
-            <h2>Обсудим ваш проект?</h2>
+            <div>
+              <h2>Обсудим ваш проект?</h2>
+              <p>
+                Пришлите план комнаты или фото места под мебель.
+                <br />
+                Поможем с размерами, отделкой и расчётом.
+              </p>
+            </div>
             <Messengers />
           </div>
           <div className="floor">
