@@ -1,0 +1,372 @@
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+dialog {
+  width: min(94%, 530px);
+  padding: 0;
+  border: none;
+  border-radius: 26px;
+  color: inherit;
+  max-height: 92dvh;
+  background: white;
+  animation: open-dialog 0.32s var(--motion);
+}
+dialog::backdrop {
+  background: #0007;
+  backdrop-filter: blur(8px);
+  animation: appear 0.24s;
+}
+@keyframes open-dialog {
+  from {
+    opacity: 0;
+    transform: scale(0.965) translateY(10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog::backdrop {
+    animation: none;
+  }
+}
+.modal {
+  padding: 38px;
+  position: relative;
+}
+.modal h2 {
+  padding-right: 44px;
+  font-size: clamp(28px, 2.4vw, 36px);
+  line-height: 1.16;
+}
+.modal p {
+  color: var(--gray);
+  margin: 16px 0 24px;
+}
+.close {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  background: #ededf0;
+  z-index: 2;
+}
+.close:hover {
+  background: #dedee1;
+}
+.catalog-modal {
+  width: min(94%, 1100px);
+}
+.catalog-modal .modal {
+  max-height: 91dvh;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 22px;
+}
+.groups {
+  flex: none;
+  position: relative;
+  overflow-x: auto;
+  max-width: 100%;
+  margin-block: 24px 12px;
+  scrollbar-width: none;
+}
+.groups button {
+  flex: none;
+}
+.model-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 80px;
+  padding: 4px 8px 8px;
+  margin-inline: -8px;
+}
+.model-tools {
+  display: flex;
+  justify-content: space-between;
+  font-size: 15px;
+  margin-bottom: 12px;
+}
+.model-tools label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  min-height: 44px;
+}
+.model-tools input {
+  margin: 0;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--blue);
+}
+.model-tools select {
+  font: inherit;
+  letter-spacing: inherit;
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  min-height: 44px;
+}
+.models {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 26px 18px;
+  animation: appear 0.28s;
+}
+.models a {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius);
+}
+.product-render {
+  width: 100%;
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.2;
+  background: var(--fog);
+  border-radius: var(--radius);
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+.product-render img {
+  width: 75%;
+  max-height: 100%;
+  height: auto;
+  mix-blend-mode: multiply;
+  transition: transform 0.4s var(--motion);
+}
+.product-render svg {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  background: white;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  padding: 6px;
+  transition:
+    background 0.22s,
+    color 0.22s;
+}
+.models a:hover svg {
+  background: var(--blue);
+  color: white;
+}
+.models a:hover img {
+  transform: scale(1.055);
+}
+.models small,
+.model-note {
+  font-size: 14px;
+  color: var(--gray);
+}
+.models strong {
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  font-size: 18px;
+  margin-block: 3px;
+}
+.models b {
+  padding-top: 10px;
+  margin-top: auto;
+  font-size: 18px;
+  font-weight: 600;
+}
+.model-note {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  justify-content: space-between;
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.model-note span:first-child {
+  color: var(--ink);
+  font-weight: 570;
+  white-space: nowrap;
+}
+.overview-modal {
+  width: min(94%, 1100px);
+}
+.overview-modal .modal {
+  padding-bottom: 26px;
+}
+.overview-modal .switcher {
+  margin: 20px auto;
+}
+.tour-image {
+  position: relative;
+}
+.screen {
+  border-radius: var(--radius);
+  overflow: auto;
+  width: 100%;
+  display: block;
+  cursor: zoom-in;
+  background: var(--fog);
+  overscroll-behavior: contain;
+  height: min(50dvh, 49vw);
+}
+.screen img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  animation: appear 0.3s;
+}
+.screen.zoom {
+  cursor: zoom-out;
+  touch-action: pan-x pan-y pinch-zoom;
+}
+.screen.zoom img {
+  width: max(1200px, 130%);
+  max-width: none;
+  height: auto;
+}
+.tour-image span {
+  position: absolute;
+  bottom: 18px;
+  right: 18px;
+  pointer-events: none;
+}
+.tour-summary {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 22px;
+}
+.tour-summary p {
+  margin: 0;
+  max-width: 29em;
+}
+@media (max-width: 980px) {
+  .models {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .groups button {
+    padding-inline: 13px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 740px) {
+  .modal {
+    padding: 26px 20px;
+  }
+  .close {
+    top: 16px;
+    right: 14px;
+  }
+  .modal h2 {
+    font-size: 25px;
+  }
+  .models {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 12px;
+  }
+  .catalog-modal .modal {
+    padding-bottom: 16px;
+  }
+  .groups {
+    margin: 16px 0 0;
+    width: 100%;
+    border-radius: 14px;
+    padding: 0;
+    gap: 6px;
+    background: none;
+  }
+  .groups button {
+    background: var(--fog);
+    font-size: 14px;
+  }
+  .model-tools {
+    font-size: 13px;
+    margin: 6px 0;
+    gap: 8px;
+  }
+  .model-tools svg {
+    display: none;
+  }
+  .model-tools label {
+    gap: 6px;
+  }
+  .model-tools input {
+    flex: none;
+  }
+  .model-tools select {
+    max-width: 110px;
+    font-size: 12px;
+  }
+  .model-note {
+    font-size: 12px;
+    padding-top: 10px;
+    line-height: 1.4;
+    margin-top: 8px;
+    gap: 8px;
+  }
+  .model-note span:first-child {
+    display: none;
+  }
+  .product-render {
+    margin-bottom: 10px;
+    aspect-ratio: 1.02;
+  }
+  .product-render svg {
+    right: 6px;
+    bottom: 6px;
+    width: 28px;
+    height: 28px;
+  }
+  .product-render img {
+    width: 86%;
+  }
+  .models small {
+    font-size: clamp(11px, 3vw, 14px);
+  }
+  .models strong,
+  .models b {
+    font-size: clamp(14px, 4vw, 18px);
+    line-height: 1.25;
+  }
+  .tour-summary {
+    flex-direction: column;
+    text-align: center;
+    gap: 14px;
+  }
+  .tour-summary p {
+    min-height: 4.4em;
+    font-size: 15px;
+  }
+  .overview-modal .switcher {
+    width: 100%;
+    font-size: clamp(11px, 3vw, 15px);
+  }
+  .overview-modal .switcher svg {
+    display: none;
+  }
+  .screen {
+    height: min(50dvh, 64vw);
+  }
+  .tour-image span {
+    right: 6px;
+    bottom: 6px;
+    width: 36px;
+    height: 36px;
+  }
+  .tour-summary a {
+    font-size: 15px;
+  }
+}
+@media (max-height: 560px) {
+  .catalog-modal .modal {
+    display: block;
+  }
+  .catalog-modal .close {
+    position: sticky;
+    float: right;
+    top: 6px;
+    margin: -8px;
+  }
+  .model-scroll {
+    overflow: visible;
+  }
+}

@@ -1,11 +1,21 @@
 import { make, normalize, resizeSections } from './catalog'
 import { emptyRoom, uid, type Item, type Project } from './model'
+import { trialProject } from './trial'
 import { rooms, samples, finishes } from '../rooms'
 
 // The photos are illustrations. Each example uses editable catalog items in millimetres.
 export function example(params: URLSearchParams): Project | undefined {
   const scene = rooms.find((r) => r.id === params.get('room'))
-  if (!scene || params.has('model')) return
+  if (params.has('model') || (!scene && params.get('room') !== 'cabinet')) return
+  const room = {
+    ...emptyRoom(4100, 4700),
+    rug: true,
+    openings: [
+      { id: uid(), wall: 'right', type: 'window' as const, offset: 1050, w: 2150, h: 2050, sill: 430 },
+      { id: uid(), wall: 'left', type: 'door' as const, offset: 420, w: 900, h: 2200, sill: 0 },
+    ],
+  }
+  if (!scene) return { version: 2, room, ...trialProject(params) }
   const mat = samples.find((f) => f === params.get('finish')) ?? scene.finish
   const atWall = (sku: string, x: number, fields: Partial<Item> = {}) => {
     const base = make(sku)
@@ -63,13 +73,6 @@ export function example(params: URLSearchParams): Project | undefined {
     version: 2,
     name: scene.title + ' · ' + finishes[mat],
     items,
-    room: {
-      ...emptyRoom(4100, 4700),
-      rug: true,
-      openings: [
-        { id: uid(), wall: 'right', type: 'window', offset: 1050, w: 2150, h: 2050, sill: 430 },
-        { id: uid(), wall: 'left', type: 'door', offset: 420, w: 900, h: 2200, sill: 0 },
-      ],
-    },
+    room,
   }
 }

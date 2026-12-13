@@ -1,10 +1,8 @@
 import { createRoot } from 'react-dom/client'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowUpRight,
-  Layers3,
-  Scan,
-  Box,
+  ArrowUp,
   ChevronLeft,
   ChevronRight,
   Menu,
@@ -12,14 +10,16 @@ import {
   Plus,
   Send,
   X,
-  ZoomIn,
 } from 'lucide-react'
 import '@fontsource-variable/inter/index.css'
-import { catalog, type Family } from '../core/products'
+import { Collections, Models, categories } from './Catalog'
+import { Studio, Tour } from './Studio'
 import { studioName, contacts, chatLink, configurator } from '../contact'
 import { Hero } from './Hero'
 import { rooms, finishes } from '../rooms'
 import './site.css'
+import './sections.css'
+import './dialog.css'
 
 const nav = [
   ['catalog', 'Каталог'],
@@ -27,60 +27,6 @@ const nav = [
   ['ideas', 'Интерьеры'],
   ['process', 'Как заказать'],
   ['faq', 'Вопросы'],
-]
-const collections: { title: string; photo: string; types: Family[]; text: string }[] = [
-  {
-    title: 'Шкафы',
-    photo: 'wardrobe',
-    types: ['wardrobe'],
-    text: 'Подберите ширину секций, полки и штанги. Посмотрите, сколько места останется перед открытыми дверями.',
-  },
-  {
-    title: 'Комоды и тумбы',
-    photo: 'drawer',
-    types: ['chest', 'night'],
-    text: 'Сравните высоту комода и тумбы. Выберите отделку для корпуса, фасадов и ручек.',
-  },
-  {
-    title: 'Столы',
-    photo: 'desk',
-    types: ['desk', 'dining'],
-    text: 'Примерьте к комнате рабочий или обеденный стол. Выберите форму столешницы и опоры.',
-  },
-  {
-    title: 'Стеллажи и полки',
-    photo: 'rack',
-    types: ['rack', 'wall', 'shelf'],
-    text: 'Подберите глубину полок под книги, наметьте перегородки и решите, какие секции оставить открытыми.',
-  },
-]
-const previews = [
-  ['plan', 'План сверху', 'Нарисуйте комнату по своим размерам. Добавьте ниши, окна и двери.', Scan],
-  ['room', 'Комната в 3D', 'Расставьте мебель и проверьте, где останется место для прохода.', Box],
-  [
-    'inside',
-    'Наполнение',
-    'Выберите материал дверей, добавьте полки и ящики. Сумма обновится сразу.',
-    Layers3,
-  ],
-] as const
-const steps = [
-  [
-    'Начните с размеров',
-    'Укажите размеры комнаты в 3D-конфигураторе или пришлите нам фото и примерные размеры места под мебель. Поможем подобрать конструкцию.',
-  ],
-  [
-    'Обсудите проект с менеджером',
-    'Если вы работали в 3D, выберите «Сохранить проект» → «Отправить менеджеру». Прикрепите скачанный ZIP к сообщению в Telegram или WhatsApp. Мы увидим план, наполнение и отделку.',
-  ],
-  [
-    'Согласуйте чертёж и цену',
-    'Вместе сверим размеры, материалы и фурнитуру. До оплаты согласуем чертёж, стоимость изготовления и монтажа, сроки и условия доставки.',
-  ],
-  [
-    'Выберите день установки',
-    'После оплаты изготовим мебель, свяжемся с вами и договоримся об удобном времени доставки и сборки.',
-  ],
 ]
 const faqs = [
   [
@@ -118,11 +64,32 @@ function Header({ contact }: { contact: () => void }) {
   const [menu, toggle] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const [scrolled, setScrolled] = useState(false)
+  const [active, setActive] = useState('')
   useEffect(() => {
-    const update = () => setScrolled(window.scrollY > 24)
+    const sections = nav.map(([key]) => document.getElementById(key)!)
+    let frame = 0
+    const update = () => {
+      frame = 0
+      setScrolled(window.scrollY > 24)
+      const y = Math.min(220, innerHeight * 0.34)
+      setActive(
+        sections.find((section) => {
+          const rect = section.getBoundingClientRect()
+          return rect.top <= y && rect.bottom > y
+        })?.id ?? '',
+      )
+    }
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update)
+    }
     update()
-    window.addEventListener('scroll', update, { passive: true })
-    return () => window.removeEventListener('scroll', update)
+    window.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', schedule)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', schedule)
+    }
   }, [])
   useEffect(() => {
     if (!menu) return
@@ -155,7 +122,7 @@ function Header({ contact }: { contact: () => void }) {
         <Brand />
         <nav id="navigation" className={menu ? 'expanded' : ''}>
           {nav.map(([key, text]) => (
-            <a href={'#' + key} key={key}>
+            <a href={'#' + key} key={key} aria-current={key === active ? 'location' : undefined}>
               {text}
             </a>
           ))}
@@ -183,128 +150,11 @@ function Header({ contact }: { contact: () => void }) {
     </header>
   )
 }
-function Arrows({
-  index,
-  size,
-  move,
-  label,
-}: {
-  index: number
-  size: number
-  move: (next: number) => void
-  label: string
-}) {
-  const jump = (n: number) => move((index + n + size) % size)
-  return (
-    <div className="arrows" role="group" aria-label={label}>
-      <button onClick={() => jump(-1)} aria-label="Назад">
-        <ChevronLeft />
-      </button>
-      <button onClick={() => jump(1)} aria-label="Вперёд">
-        <ChevronRight />
-      </button>
-      <span aria-live="polite">0{index + 1}</span>
-      <div className="line">
-        <i style={{ transform: 'translateX(' + index * 100 + '%)', width: 100 / size + '%' }} />
-      </div>
-      <span>0{size}</span>
-    </div>
-  )
-}
-function Collections({ show }: { show: (i: number) => void }) {
-  return (
-    <section id="catalog" className="wrap section">
-      <div className="heading">
-        <h2>Выберите мебель</h2>
-        <button className="more" onClick={() => show(-1)}>
-          Все модели <ChevronRight />
-        </button>
-      </div>
-      <div className="collection">
-        {collections.map(({ title, photo: name }, i) => (
-          <button key={title} onClick={() => show(i)}>
-            <div>
-              <img src={photo(name)} alt="" width="628" height="628" loading="lazy" />
-            </div>
-            <strong>
-              {title}
-              <ChevronRight />
-            </strong>
-          </button>
-        ))}
-      </div>
-    </section>
-  )
-}
-function Models({ category }: { category: number }) {
-  const item = collections[category]
-  return (
-    <>
-      <h2 id="modal-title">{item?.title ?? 'Все модели'}</h2>
-      <p>{item?.text ?? 'Откройте модель в 3D, чтобы узнать стоимость и подобрать отделку.'}</p>
-      <small className="sizes">Ширина × высота × глубина</small>
-      <div className="models">
-        {Object.entries(catalog)
-          .filter(([, v]) => !item || item.types.includes(v.family))
-          .map(([key, v]) => (
-            <a key={key} href={configurator + '?model=' + key} {...tab}>
-              <img src={'/models/' + key + '.webp'} loading="lazy" alt="" />
-              <div>
-                <strong>{v.name}</strong>
-                <small>{[v.w, v.h, v.d].join(' × ')} мм</small>
-                <small>{v.fixed ? 'Готовая модель' : 'По вашим размерам'}</small>
-              </div>
-              <ArrowUpRight />
-            </a>
-          ))}
-      </div>
-    </>
-  )
-}
-function Studio({ zoom }: { zoom: (key: number) => void }) {
-  const [view, setView] = useState(1)
-  const [pic, title, caption] = previews[view]
-  return (
-    <section id="studio" className="studio section">
-      <div className="wrap studio-grid">
-        <div className="studio-copy">
-          <h2>
-            Примерьте мебель <br />в своей комнате
-          </h2>
-          <p>
-            Проверьте размеры и&nbsp;узнайте предварительную стоимость до&nbsp;заказа. Прямо
-            в&nbsp;браузере, без&nbsp;регистрации.
-          </p>
-        </div>
-        <div className="showcase">
-          <button className="screen" aria-label="Увеличить превью" onClick={() => zoom(view)}>
-            <img key={pic} src={photo('preview-' + pic)} alt={title} loading="lazy" />
-            <span>
-              <ZoomIn />
-            </span>
-          </button>
-          <div className="views" role="group" aria-label="Возможности конфигуратора">
-            {previews.map(([key, text, , Icon], i) => (
-              <button key={key} aria-pressed={i === view} onClick={() => setView(i)}>
-                <Icon />
-                {text}
-              </button>
-            ))}
-          </div>
-          <p aria-live="polite">{caption}</p>
-        </div>
-        <a className="primary" href={configurator} {...tab}>
-          Перейти в конфигуратор <ArrowUpRight />
-        </a>
-      </div>
-    </section>
-  )
-}
-
 const pins = [
   [
     [0, 50, 45],
     [3, 76, 34],
+    [1, 70, 72],
   ],
   [[0, 64, 43]],
   [
@@ -316,13 +166,31 @@ function Ideas({ show }: { show: (i: number) => void }) {
   const [index, move] = useState(0)
   const start = useRef<[number, number]>([0, 0])
   const scene = rooms[index]
+  const advance = (by: number) => move((i) => (i + by + rooms.length) % rooms.length)
   return (
     <section className="section wrap ideas" id="ideas">
-      <div className="heading">
+      <div className="heading" data-enter="">
         <h2>Идеи для дома</h2>
-        <Arrows label="Смена интерьера" index={index} size={rooms.length} move={move} />
+        <div className="switcher" role="group" aria-label="Интерьеры">
+          {rooms.map((r, i) => (
+            <button key={r.id} aria-pressed={i === index} onClick={() => move(i)}>
+              {r.title}
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="interior">
+      <div
+        className="interior"
+        data-enter=""
+        role="group"
+        aria-label="Галерея интерьеров"
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+            e.preventDefault()
+            advance(e.key === 'ArrowRight' ? 1 : -1)
+          }
+        }}
+      >
         <div
           className="scene"
           onTouchStart={(e) => {
@@ -331,8 +199,7 @@ function Ideas({ show }: { show: (i: number) => void }) {
           onTouchEnd={(e) => {
             const dx = e.changedTouches[0].clientX - start.current[0],
               dy = e.changedTouches[0].clientY - start.current[1]
-            if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5)
-              move((index + (dx < 0 ? 1 : rooms.length - 1)) % rooms.length)
+            if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) advance(dx < 0 ? 1 : -1)
           }}
         >
           <div className="frame">
@@ -349,43 +216,117 @@ function Ideas({ show }: { show: (i: number) => void }) {
             {pins[index].map(([cat, x, y]) => (
               <button
                 key={scene.id + cat}
-                aria-label={collections[cat].title}
+                aria-label={categories[cat]}
                 className="pin"
                 style={{ left: x + '%', top: y + '%' }}
                 onClick={() => show(cat)}
               >
                 <Plus />
-                <span>{collections[cat].title}</span>
+                <span>{categories[cat]}</span>
               </button>
             ))}
           </div>
+          <div className="arrows">
+            <button onClick={() => advance(-1)} aria-label="Назад">
+              <ChevronLeft />
+            </button>
+            <button onClick={() => advance(1)} aria-label="Вперёд">
+              <ChevronRight />
+            </button>
+          </div>
         </div>
-        <div className="scene-caption" aria-live="polite" key={scene.id}>
-          <small>{finishes[scene.finish]}</small>
-          <h3>{scene.title}</h3>
-          <p>{scene.description}</p>
-          <a className="more" href={configurator + '?room=' + scene.id} {...tab}>
-            Открыть пример в 3D <ArrowUpRight />
-          </a>
+        <div className="scene-caption" aria-live="polite">
+          <div key={scene.id}>
+            <small>{finishes[scene.finish]}</small>
+            <h3>{scene.title}</h3>
+            <p>{scene.description}</p>
+            <a className="more" href={configurator + '?room=' + scene.id} {...tab}>
+              Открыть пример в 3D <ArrowUpRight />
+            </a>
+          </div>
         </div>
       </div>
     </section>
   )
 }
-function Questions({ list, active = false }: { list: string[][]; active?: boolean }) {
+const steps = [
+  [
+    'Размеры комнаты',
+    'Наметьте стены, окна и двери в конфигураторе. Если замеров пока нет, пришлите фото и примерные размеры места под мебель.',
+    'Рулетка и чертёж встроенного шкафа',
+  ],
+  [
+    'Проект и отделка',
+    'Выберите материал и наполнение вместе с менеджером. Если у вас есть проект из конфигуратора, скачайте ZIP и прикрепите его в чате.',
+    'Образцы шпона, матовых фасадов и ручек',
+  ],
+  [
+    'Согласование и изготовление',
+    'Сверим чертёж, фурнитуру, стоимость и сроки. После согласования и оплаты изготовим мебель по вашим размерам.',
+    'Сборка выдвижного ящика в мастерской',
+  ],
+  [
+    'Доставка и установка',
+    'Договоримся об удобном дне, привезём и соберём мебель. Вместе с вами проверим, как открываются дверцы и выдвигаются ящики.',
+    'Готовая прихожая с нишей и местом для обуви',
+  ],
+]
+function Order({ contact }: { contact: () => void }) {
+  const [step, choose] = useState(0)
   return (
-    <div className="questions">
-      {list.map(([title, text], i) => (
-        <details name={active ? 'steps' : 'answers'} key={title} open={active && i === 0}>
-          <summary>
-            {active && <small>0{i + 1}</small>}
-            {title}
-            <Plus />
-          </summary>
-          <p>{text}</p>
-        </details>
-      ))}
-    </div>
+    <section id="process" className="section">
+      <div className="order wrap" data-enter="">
+        <h2>Как заказать мебель</h2>
+        <div className="album" role="img" aria-label={steps[step][2]}>
+          {steps.map(([title], i) => (
+            <div key={title} className={i === step ? 'shown' : ''}>
+              <img src="/interiors/order.webp" loading="lazy" alt="" />
+            </div>
+          ))}
+        </div>
+        <div className="guide">
+          {steps.map(([title, text], i) => (
+            <div key={title} className={step === i ? 'open' : ''}>
+              <button aria-pressed={step === i} aria-controls={'step-' + i} onClick={() => choose(i)}>
+                <span>0{i + 1}</span>
+                {title}
+                <ChevronRight />
+              </button>
+              <div className="answer" id={'step-' + i} aria-hidden={step !== i}>
+                <div>
+                  <p>{text}</p>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+        <button className="primary" onClick={contact}>
+          Обсудить проект
+          <ArrowUpRight />
+        </button>
+      </div>
+    </section>
+  )
+}
+function FAQ({ contact }: { contact: () => void }) {
+  return (
+    <section id="faq" className="wrap section" data-enter="">
+      <h2>Частые вопросы</h2>
+      <div className="questions">
+        {faqs.map(([title, text]) => (
+          <details key={title} name="answers">
+            <summary>
+              {title}
+              <Plus />
+            </summary>
+            <p>{text}</p>
+          </details>
+        ))}
+      </div>
+      <button className="more" onClick={contact}>
+        Задать свой вопрос <ChevronRight />
+      </button>
+    </section>
   )
 }
 function Messengers() {
@@ -404,27 +345,17 @@ function Messengers() {
     </div>
   )
 }
-function Modal({
-  children,
-  close,
-  wide = false,
-}: {
-  children: ReactNode
-  close: () => void
-  wide?: boolean
-}) {
+function Modal({ children, close, kind }: { children: ReactNode; close: () => void; kind: string }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = ref.current!
     dialog.showModal()
-    const preview = dialog.querySelector('.enlarged')
-    if (preview) preview.scrollLeft = (preview.scrollWidth - preview.clientWidth) / 2
     return () => dialog.close()
   }, [])
   return (
     <dialog
       ref={ref}
-      className={wide ? 'wide' : ''}
+      className={kind}
       aria-labelledby="modal-title"
       onCancel={close}
       onClick={(e) => {
@@ -441,70 +372,79 @@ function Modal({
   )
 }
 function Landing() {
-  const [modal, open] = useState<number | 'contact' | { view: number } | null>(null)
+  const [modal, open] = useState<number | 'contact' | 'overview' | null>(null)
   const contact = () => open('contact')
+  // An initial fragment may be resolved before React has inserted the sections.
+  useLayoutEffect(() => {
+    const id = location.hash.slice(1)
+    if (window.scrollY === 0 && nav.some(([key]) => key === id)) {
+      document.getElementById(id)?.scrollIntoView({ behavior: 'instant' })
+    }
+  }, [])
+  useEffect(() => {
+    if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches)
+      return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue
+          entry.target.classList.add('entered')
+          observer.unobserve(entry.target)
+        }
+      },
+      { rootMargin: '0px 0px -18px 0px' },
+    )
+    document.querySelectorAll('[data-enter]').forEach((node) => observer.observe(node))
+    return () => observer.disconnect()
+  }, [])
   return (
     <>
       <Header contact={contact} />
       <main>
         <Hero covered={modal !== null} />
         <Collections show={open} />
-        <Studio zoom={(view) => open({ view })} />
+        <Studio tour={() => open('overview')} />
         <Ideas show={open} />
-        <section id="process" className="wrap split section">
-          <img src={photo('detail')} alt="Крупный план отделки мебели" loading="lazy" />
-          <div>
-            <h2>Как заказать мебель</h2>
-            <Questions list={steps} active />
-            <button className="more" onClick={contact}>
-              Обсудить проект <ChevronRight />
-            </button>
-          </div>
-        </section>
-        <section id="faq" className="wrap section split">
-          <h2>Частые вопросы</h2>
-          <Questions list={faqs} />
-        </section>
+        <Order contact={contact} />
+        <FAQ contact={contact} />
       </main>
       <footer>
-        <div className="wrap">
-          <div className="bottom">
-            <div>
-              <h2>Обсудим ваш проект?</h2>
-              <p>
-                Пришлите план комнаты или фото места под мебель.
-                <br />
-                Поможем с размерами, отделкой и расчётом.
-              </p>
-            </div>
+        <div className="bottom">
+          <div className="wrap" data-enter="">
+            <h2>Обсудим ваш проект?</h2>
+            <p>
+              Пришлите план комнаты или фото места под мебель. Поможем с&nbsp;размерами, отделкой
+              и&nbsp;расчётом.
+            </p>
             <Messengers />
           </div>
-          <div className="floor">
-            <Brand />
-            <a href={configurator} {...tab}>
-              3D-конфигуратор <ArrowUpRight />
-            </a>
-            <a href="#home">Наверх ↑</a>
-          </div>
+          <img src={photo('detail')} alt="Крупный план отделки выдвижного ящика" loading="lazy" />
+        </div>
+        <div className="wrap floor">
+          <Brand />
+          <a href={configurator} {...tab}>
+            3D-конфигуратор <ArrowUpRight />
+          </a>
+          <a href="#home">
+            Наверх <ArrowUp />
+          </a>
         </div>
       </footer>
       {modal !== null && (
-        <Modal close={() => open(null)} wide={typeof modal === 'object'}>
+        <Modal
+          close={() => open(null)}
+          kind={typeof modal === 'number' ? 'catalog-modal' : modal + '-modal'}
+        >
           {modal === 'contact' ? (
             <>
               <h2 id="modal-title">Связаться с нами</h2>
               <p>Выберите, где вам удобнее обсудить проект с&nbsp;менеджером.</p>
               <Messengers />
             </>
-          ) : typeof modal === 'number' ? (
-            <Models category={modal} />
+          ) : modal === 'overview' ? (
+            <Tour />
           ) : (
-            <>
-              <h2 id="modal-title">{previews[modal.view][1]}</h2>
-              <div className="enlarged">
-                <img src={photo('preview-' + previews[modal.view][0])} alt={previews[modal.view][2]} />
-              </div>
-            </>
+            <Models category={modal} />
           )}
         </Modal>
       )}

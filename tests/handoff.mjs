@@ -87,7 +87,7 @@ try {
 
   await by(web, 'Закрыть').click()
   const original = await saved(web)
-  await by(web, 'Графит').click()
+  await by(web.locator('.hero'), 'Графит').click()
   assert.equal(await web.locator('.hero .current').getAttribute('src'), '/interiors/forma-graphite.webp')
   const sample = await popup(web, web.locator('.hero .primary'))
   assert.equal(sample.url(), origin + '/configurator/?room=living&finish=graphite')
@@ -124,20 +124,67 @@ try {
       }),
     ),
   )
+  await web.locator('.models b').first().waitFor()
+  assert.equal(await web.locator('.models b').count(), 16)
+  await by(web.locator('.groups'), 'Шкафы').click()
+  assert.equal(await models.count(), 2)
+  await by(web.locator('.groups'), 'Все').click()
+  await web.getByLabel('Можно менять размеры').check()
+  assert((await models.count()) > 0 && (await models.count()) < 16)
+  assert.equal(await models.getByText('Готовая модель').count(), 0)
+  await web.getByLabel('Сортировка').selectOption('cost')
+  const prices = (await models.locator('b').allTextContents()).map((s) => Number(s.replace(/\D/g, '')))
+  assert.deepEqual(
+    prices,
+    prices.slice().sort((a, b) => a - b),
+  )
   await web.keyboard.press('Escape')
+
+  const studio = web.locator('#studio')
+  await studio.evaluate((el) => el.scrollIntoView())
+  await web.locator('.trial-image.ready').waitFor()
+  const quote = studio.locator('output')
+  const firstPrice = await quote.textContent()
+  await web.locator('#trial-width').fill('2400')
+  await by(studio, 'Орех').click()
+  assert.notEqual(await quote.textContent(), firstPrice)
+  await by(studio, 'Открыть двери').click()
+  await by(studio, 'Закрыть двери').waitFor()
+  const angle = await studio.locator('.measure').getAttribute('style')
+  await by(studio, 'Повернуть шкаф').click()
+  await web.waitForFunction((a) => document.querySelector('.measure').getAttribute('style') !== a, angle)
+  await shot(web, 'studio')
+  const transferred = await popup(web, studio.locator('a'))
+  assert.equal(transferred.url(), origin + '/configurator/?room=cabinet&finish=walnut&width=2400')
+  await ready(transferred)
+  assert.equal(await transferred.locator('.line').count(), 1)
+  await transferred
+    .locator('header')
+    .getByText(await quote.textContent(), { exact: false })
+    .waitFor()
+  await transferred.close()
+  assert.deepEqual(await saved(web), original)
+  await by(web, 'Обзор конфигуратора').click()
   for (const v of ['План сверху', 'Наполнение', 'Комната в 3D']) {
     await by(web, v).click()
     await web.locator('.screen img').evaluate((el) => el.decode())
     await by(web, 'Увеличить превью').click()
-    assert.equal(await web.locator('dialog h2').textContent(), v)
-    await web.keyboard.press('Escape')
+    assert.equal(await web.locator('.screen img').getAttribute('alt'), v)
+    await by(web, 'Уменьшить превью').click()
+  }
+  await web.keyboard.press('Escape')
+  for (let i = 0; i < 4; i++) {
+    await web.locator('.guide button').nth(i).click()
+    assert.equal(await web.locator('.album>div').nth(i).getAttribute('class'), 'shown')
+    assert.equal(await web.locator('#step-' + i).getAttribute('aria-hidden'), 'false')
   }
   await web.locator('#faq summary').last().click()
   assert(await web.locator('#faq details[open] p').isVisible())
   await web.locator('#ideas .arrows button').last().click()
   assert.equal(await web.locator('#ideas h3').textContent(), 'Кабинет')
   assert.equal(await web.locator('#ideas a').getAttribute('href'), '/configurator/?room=work')
-  const page = await popup(web, web.locator('#studio a'))
+  await by(web, 'Обзор конфигуратора').click()
+  const page = await popup(web, web.locator('.overview-modal a'))
   assert.equal(page.url(), origin + '/configurator/')
   await ready(page)
   console.log('Landing, dialogs, catalog and new tabs OK')
@@ -265,9 +312,24 @@ try {
       assert(b.x >= 0 && b.x + b.width <= width, 'Clipped pin at ' + width)
     }
   }
+  await mobile.locator('#studio').evaluate((el) => el.scrollIntoView())
+  await mobile.locator('.trial-image.ready').waitFor()
+  await mobile.locator('#trial-width').fill('1800')
+  await by(mobile.locator('#studio'), 'Графит').tap()
+  await by(mobile, 'Открыть двери').tap()
+  assert.equal(
+    await mobile.locator('#studio a').getAttribute('href'),
+    '/configurator/?room=cabinet&finish=graphite&width=1800',
+  )
   await by(mobile, 'Меню').click()
   await mobile.locator('nav a[href="#catalog"]').click()
   await mobile.locator('.collection button').nth(2).click()
+  assert.equal(await mobile.locator('.groups [aria-pressed=true]').textContent(), 'Столы')
+  assert(
+    await mobile
+      .locator('.groups button')
+      .evaluateAll((tabs) => tabs.every((el) => el.scrollWidth <= el.clientWidth + 1)),
+  )
   const editor = await popup(mobile, mobile.locator('.models a').first())
   await ready(editor)
   await by(editor, 'Добавить в комнату').waitFor()
@@ -277,6 +339,27 @@ try {
   await shot(editor, 'chats-mobile')
   assert(await editor.locator('dialog').evaluate((el) => el.scrollWidth === el.clientWidth))
   await editor.context().close()
+  const noGL = await session(true)
+  await noGL.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+      return type === 'webgl2' ? null : original.call(this, type, ...args)
+    }
+  })
+  await noGL.goto(origin + '/#studio')
+  await noGL.locator('.trial-image.failed').waitFor()
+  assert(
+    await noGL
+      .locator('#studio')
+      .evaluate(
+        (el) =>
+          Math.abs(el.getBoundingClientRect().top - document.querySelector('header').clientHeight) < 3,
+      ),
+  )
+  const amount = await noGL.locator('#studio output').textContent()
+  await noGL.locator('#trial-width').fill('1600')
+  assert.notEqual(await noGL.locator('#studio output').textContent(), amount)
+  await noGL.context().close()
   for (const phone of [false, true]) {
     const site = await session(phone)
     await site.emulateMedia({ reducedMotion: 'no-preference' })
@@ -298,7 +381,7 @@ try {
     ])
     await by(site, 'Приостановить видео').click()
     assert(await film.evaluate((v) => v.paused))
-    await by(site, 'Кашемир').click()
+    await by(site.locator('.hero'), 'Кашемир').click()
     assert.equal(
       await site.locator('.hero .primary').getAttribute('href'),
       '/configurator/?room=living&finish=sand',
@@ -310,7 +393,7 @@ try {
       v.currentTime = 12.8
     })
     await site.waitForFunction(() => document.querySelector('video').currentTime < 1.6)
-    await site.locator('.samples button[aria-label="Орех"][aria-pressed=true]').waitFor()
+    await site.locator('.hero .samples button[aria-label="Орех"][aria-pressed=true]').waitFor()
     await by(site, 'Связаться').click()
     await site.waitForFunction(() => document.querySelector('video').paused)
     await site.keyboard.press('Escape')

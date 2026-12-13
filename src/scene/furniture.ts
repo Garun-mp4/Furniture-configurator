@@ -46,6 +46,15 @@ export class Library {
       this.grain.needsUpdate = true
       this.onload()
     }
+    img.onerror = () => {
+      // Preserve the material colour if the grain image fails to load.
+      const canvas = this.grain.image as HTMLCanvasElement
+      const ctx = canvas.getContext('2d')!
+      ctx.fillStyle = '#fff'
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      this.grain.needsUpdate = true
+      this.onload()
+    }
     img.src = '/floor.jpg'
   }
   onload = () => {}

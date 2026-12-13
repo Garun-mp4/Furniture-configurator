@@ -60,10 +60,16 @@ vec3 materialAt(vec2 uv){
  color=mix(color,texture2D(tex2,uv).rgb,smoothstep(6.95,7.38,t));
  color=mix(color,texture2D(tex3,uv).rgb,smoothstep(9.25,9.68,t));
  color=mix(color,walnut,smoothstep(11.55,11.98,t));
- // Keep identical set dressing outside the material sample throughout.
- float weight=smoothstep(738.,744.,px)*(1.-smoothstep(1564.,1582.,px));
- weight*=1.-smoothstep(0.,38.,py-(731.-.201*(px-750.)));
- weight*=1.-smoothstep(0.,30.,py-554.)*smoothstep(1425.,1475.,px);
+ // Only the millwork changes finish. Hold the foreground (armchair,
+ // cup, books, table and floor) on the original plate for all four looks.
+ float weight=smoothstep(738.,744.,px)*(1.-smoothstep(1562.,1569.,px));
+ weight*=1.-smoothstep(-2.,1.,py-(731.-.201*(px-750.)));
+ vec2 chair=(vec2(px,py)-vec2(1649.,570.))/vec2(179.,67.);
+ weight*=smoothstep(.984,1.01,length(vec2(chair.x,min(0.,chair.y))));
+ float u=px-1418.7;
+ float cup=max(abs(u)-20.,582.4+.007*u*u-py);
+ float handle=length(vec2(px-1442.,py-597.))-9.;
+ weight*=smoothstep(-1.,1.,min(cup,handle));
  return mix(walnut,color,weight);
 }`
 // Two adjoining walls and the floor share a common horizon and texture projector.
@@ -203,18 +209,28 @@ for (let i = 0; i < 4; i++) {
 }
 const smooth = (a) => (a <= 0 ? 0 : a >= 1 ? 1 : a * a * a * (10 + a * (-15 + 6 * a)))
 const fps = 60
-// Slide into the wardrobe as the two bays open, then track the finish samples
-// toward the shelves. Both position and velocity meet at the loop boundary.
+// Use a zoom lens with sensor shift. The original nodal point must stay
+// fixed: the background contains objects crossing the floor/wall join.
+// For every depth the projected coordinates are scaled identically about
+// the image centre, then translated. Doors retain their actual 3D projection.
+function lens(zoom, dx, dy) {
+  const p = projection.copy(uniforms.original.value).elements
+  p[0] *= zoom
+  p[5] *= zoom
+  p[8] = p[8] * zoom - (2 * dx) / width
+  p[9] = p[9] * zoom + (2 * dy) / height
+  camera.projectionMatrixInverse.copy(projection).invert()
+}
 function expose(t) {
   time.value = t
   const angle = (t * 2 * Math.PI) / 13
   const sweep = (1 - Math.cos(angle)) * 0.5
   const detail = smooth(t / 2.95) - smooth((t - 2.95) / 3.45)
   const grain = smooth((t - 6.15) / 3.25) - smooth((t - 9.4) / 3.6)
-  camera.position.set(
-    -134 * detail + 79 * grain - 22 * sweep,
-    48 * detail - 16 * grain,
-    -12 - 463 * detail - 194 * sweep - 155 * grain,
+  lens(
+    1 + 0.084 * detail + 0.03 * sweep + 0.035 * grain,
+    32 * detail - 16 * grain + 4 * sweep,
+    8 * detail - 4 * grain,
   )
   reveal.value = smooth((t - 0.26) / 1.44) - smooth((t - 3.08) / 1.39)
   hinges.forEach(({ group, sign, open, span }, i) => {

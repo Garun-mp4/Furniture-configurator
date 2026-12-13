@@ -30,7 +30,7 @@ Edit the walnut reference photograph in place. Remove only the four closed wardr
 
 ### Сборка ролика
 
-В `scripts/hero/studio.js` текстуры спроецированы на сцену Three.js. Каждая створка и ручка поворачиваются в 3D. У петель разнесены оси, плиты расположены за осью вращения. Ближняя плоскость камеры выбрана с учётом расстояний в сцене. Во время движения дверей пять положений в пределах выдержки объединяются в один кадр. Плавный наезд на шкаф переходит в движение вдоль полок. К концу цикла камера, свет, створки и отделка возвращаются к началу.
+В `scripts/hero/studio.js` текстуры спроецированы на сцену Three.js. Каждая створка и ручка поворачиваются в 3D. У петель разнесены оси, плиты расположены за осью вращения. Ближняя плоскость камеры выбрана с учётом расстояний в сцене. Во время движения дверей пять положений в пределах выдержки объединяются в один кадр. Во время наезда оптический центр остаётся на месте. Масштаб и сдвиг проекции общие для всех глубин сцены, так что кресло, стол и другие предметы сохраняют пропорции при переходе от шкафа к полкам. Маска смены отделки ограничена мебельной стенкой. К концу цикла камера, свет, створки и отделка возвращаются к началу.
 
 Для пересборки нужны зависимости проекта, Chrome и FFmpeg с libx264 в PATH. Команда с отдельными моментами времени выводит пробные кадры. Команда без параметров формирует мастер в `artifacts/film/`. Последние две команды заменяют файлы сайта. Повторять генерацию для обычного запуска и сборки сайта не нужно.
 
@@ -82,3 +82,16 @@ Beautiful architectural close view of an open sculptural dark walnut modular boo
 ### `public/interiors/detail.webp`
 
 An extreme macro interior design detail. Angled diagonal tactile close-up of an ajar handleless oak drawer revealing its beautifully jointed wooden corner, fine vertical grain, premium fitted smoked dark felt lining. The side profile of the open drawer is sharply in focus in this intimate shot of the dresser, direct light from window, deep moody shadows, large negative space of out of focus deep walnut grain in background. Luxurious craftsmanship.
+
+## Как проходит заказ
+
+### `public/interiors/order.webp`
+
+Четыре сюжета сгенерированы встроенным ImageGen одним изображением. На странице каждый шаг показывает свой квадрант этого файла. Итоговый промпт приведён без изменений.
+
+Create a single square 2048x2048 photographic sprite sheet intended for a furniture studio's interactive ordering guide. Precise 2 by 2 grid. Four equal SQUARE photographic cells, with an EXACT single hard vertical division at 50% x and horizontal division at 50% y, NO gutters NO dividers NO borders, zero text, no graphics. Each cell is an independent full bleed square photograph. Cohesive high end interior editorial campaign in all cells. Sunlit day, soft shadows, tactile materials, beautiful relaxed domesticity, warm rich dark walnut, pale limestone, flax neutrals, modern Italian custom millwork. Very photoreal, straight verticals, deliberate refined compositions. Keep the primary detail in the central area of each cell.
+TOP LEFT: an evocative close-up high oblique view over an interior architect's warm oak desk, beautiful minimal pencil line drawings of a fitted wardrobe elevation on ivory drafting paper, an elegant small dark metal retractable tape measure, its narrow brushed steel tape extended diagonally over the drawings, a dark pencil. Soft angled window light, no readable lettering or numbers.
+TOP RIGHT: tactile overhead shot of a curated material selection on a light stone surface, a few offset rectangular wood veneer boards in oak and deep walnut with realistic grain, taupe and eggshell matte lacquer chips, dark slender bronze handle sample and linen fabric, striking diagonal sunlight.
+BOTTOM LEFT: authentic close photo of a craftsman in the workshop, only a cropped section of navy apron and forearms, the hand resting naturally on the smooth edge of a detailed custom walnut cabinet drawer, meticulously finished dovetail joinery, in the background other in-progress wood drawers in soft focus, intimate and beautiful, no tools.
+BOTTOM RIGHT: a wider view of an exquisite finished contemporary entry hall with floor to ceiling pale taupe flat-panel fitted wardrobes with slim black bar pulls, a recessed walnut alcove with a softly illuminated bench, a small ceramic vase with leaves, pale oak parquet floor, a glimpse into the sunlit home beyond. Quiet, luxurious apartment.
+No faces, no typography or annotation overlays, no logos or watermark, no frame or margins. Absolutely equal 4 cell grid.
