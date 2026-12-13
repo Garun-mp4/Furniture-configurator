@@ -57,15 +57,21 @@ export function studio(canvas: HTMLCanvasElement, invalidate: () => void) {
     refresh()
   })
   floor.colorSpace = T.SRGBColorSpace
+  floor.anisotropy = 4
+  floor.wrapS = floor.wrapT = T.RepeatWrapping
   const forest = new HDRLoader().load('/forest.hdr', refresh)
+  let planOnly = false
   function setRoom(r: Room) {
     if (room) disposeTree(room.root)
     current = r
-    room = buildRoom(r, floor, forest)
+    planOnly = rig.view === 'plan'
+    room = buildRoom(r, floor, forest, planOnly)
     scene.add(room.root)
     invalidate()
   }
   function render() {
+    // The plan uses its own interactive overlay. Build the wall meshes only in 3D.
+    if (planOnly !== (rig.view === 'plan') && current) setRoom(current)
     room?.update(rig.camera.position, rig.view === 'plan')
     gl.render(scene, rig.camera)
   }

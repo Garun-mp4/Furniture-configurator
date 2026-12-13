@@ -36,6 +36,7 @@ import {
   get,
   set,
   persist,
+  note,
   travel,
   drop,
   view,
@@ -46,6 +47,7 @@ import {
   choose,
   type Panel,
 } from './core/store'
+import { sketchKey, undoPoint } from './core/layout'
 import { closed } from './scene/furniture'
 import { Left, Right } from './ui/Panels'
 
@@ -55,6 +57,7 @@ import { total } from './core/price'
 import { rub } from './core/model'
 import '@fontsource-variable/inter/index.css'
 import './ui/style.css'
+import './ui/layout.css'
 function Icon({
   title,
   children,
@@ -109,13 +112,19 @@ function Scene() {
 }
 function panel(p: Panel) {
   const s = get()
+  if (s.sketch) {
+    note('Сначала замкните контур или отмените рисование.')
+    return
+  }
   const room = p === 'Комната' || p === 'Отделка'
   set({
-    panel: s.panel === p ? '' : p,
+    panel: s.panel === p && !(s.mobile && s.sheet) ? '' : p,
     sheet: false,
     compact: false,
     preview: '',
     detail: 0,
+    target: undefined,
+    sketch: undefined,
     id: '',
     edit: false,
     pose: closed,
@@ -148,13 +157,17 @@ function Header() {
         </Icon>
       </div>
       <div className="actions">
-        <Icon title="Отменить" disabled={!s.past.length} click={() => travel()}>
+        <Icon
+          title="Отменить"
+          disabled={s.sketch ? !s.sketch.points.length : !s.past.length}
+          click={() => (s.sketch ? undoPoint() : travel())}
+        >
           <Undo2 />
         </Icon>
-        <Icon title="Повторить" disabled={!s.future.length} click={() => travel(true)}>
+        <Icon title="Повторить" disabled={!!s.sketch || !s.future.length} click={() => travel(true)}>
           <Redo2 />
         </Icon>
-        <button className="save" onClick={() => set({ dialog: 'Сохранить' })}>
+        <button className="save" disabled={!!s.sketch} onClick={() => set({ dialog: 'Сохранить' })}>
           <Save />
           <span>Сохранить</span>
         </button>
@@ -185,12 +198,20 @@ function Nav() {
           {v}
         </button>
       ))}
-      <button title="Как пользоваться" onClick={() => set({ dialog: 'Управление' })}>
+      <button
+        disabled={!!s.sketch}
+        title="Как пользоваться"
+        onClick={() => set({ dialog: 'Управление' })}
+      >
         <HelpCircle />
         Помощь
       </button>
       {s.mobile && (
-        <button aria-pressed={s.sheet} onClick={() => set({ sheet: !s.sheet, panel: '' })}>
+        <button
+          disabled={!!s.sketch}
+          aria-pressed={s.sheet}
+          onClick={() => set({ sheet: !s.sheet, panel: '', sketch: undefined })}
+        >
           <Settings2 />
           {s.id ? 'Предмет' : 'Список'}
         </button>
@@ -200,13 +221,48 @@ function Nav() {
 }
 function fullscreen() {
   const full = !get().full
-  set({ full, sheet: false, panel: '' })
+  set({ full, sheet: false, panel: '', sketch: undefined })
   if (full) document.documentElement.requestFullscreen?.().catch(() => {})
   else if (document.fullscreenElement) document.exitFullscreen()
 }
 function Tools() {
   const s = useStore(),
     o = selected(s)
+  if (s.mobile && s.view === 'plan' && !s.sketch && s.panel === 'Комната' && !o)
+    return (
+      <div className="mobile-plan-tools">
+        <div>
+          <Icon title="Исходный вид" click={() => action('home')}>
+            <Scan />
+          </Icon>
+          <Icon title="Сетка 250 мм" active={s.grid} click={() => set({ grid: !s.grid })}>
+            <Grid3X3 />
+          </Icon>
+        </div>
+        <div>
+          <Icon title="Размеры" active={s.dims} click={() => set({ dims: !s.dims })}>
+            <Ruler />
+          </Icon>
+          <Icon title="Полный экран" click={fullscreen}>
+            <Maximize />
+          </Icon>
+        </div>
+      </div>
+    )
+  if (s.sketch && s.view === 'plan')
+    return (
+      <div className="sketch-tools">
+        <Icon title="Отдалить" click={() => action('-')}>
+          <Minus />
+        </Icon>
+        <Icon title="Приблизить" click={() => action('+')}>
+          <Plus />
+        </Icon>
+        <Icon title="Исходный вид" click={() => action('home')}>
+          <Scan />
+        </Icon>
+      </div>
+    )
   return (
     <>
       {s.edit && (
@@ -229,22 +285,26 @@ function Tools() {
           <Icon title="Выбор" active={s.tool === 'pick'} click={() => set({ tool: 'pick' })}>
             <MousePointer2 />
           </Icon>
-          <Icon
-            title="Переместить предмет"
-            active={s.tool === 'move'}
-            click={() => set({ tool: 'move' })}
-          >
-            <Move />
-          </Icon>
-          <Icon
-            title="Поворот · тяните за предмет"
-            active={s.tool === 'turn'}
-            click={() => {
-              set({ tool: s.tool === 'turn' ? 'pick' : 'turn' })
-            }}
-          >
-            <RotateCw />
-          </Icon>
+          {(s.view !== 'plan' || s.panel !== 'Комната' || o) && (
+            <>
+              <Icon
+                title="Переместить предмет"
+                active={s.tool === 'move'}
+                click={() => set({ tool: 'move' })}
+              >
+                <Move />
+              </Icon>
+              <Icon
+                title="Поворот · тяните за предмет"
+                active={s.tool === 'turn'}
+                click={() => {
+                  set({ tool: s.tool === 'turn' ? 'pick' : 'turn' })
+                }}
+              >
+                <RotateCw />
+              </Icon>
+            </>
+          )}
           <Icon
             title={o ? 'Фокус на предмете' : 'Исходный вид'}
             click={() => action(o ? 'focus' : 'home')}
@@ -314,6 +374,7 @@ function keyboard(e: KeyboardEvent) {
   const s = get(),
     o = selected(s)
   if (s.dialog || ['INPUT', 'SELECT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) return
+  if (sketchKey(e) || s.sketch) return
   if (e.ctrlKey || e.metaKey) {
     if (e.code === 'KeyZ') travel(e.shiftKey)
     else if (e.code === 'KeyY') travel(true)
@@ -337,7 +398,11 @@ function App() {
   useEffect(() => {
     const media = matchMedia('(max-width: 1000px)')
     const resize = () =>
-      set({ mobile: media.matches, panel: media.matches ? '' : 'Мебель', sheet: false })
+      set(
+        get().sketch
+          ? { mobile: media.matches, panel: 'Комната', sheet: true, compact: false }
+          : { mobile: media.matches, panel: media.matches ? '' : 'Мебель', sheet: false },
+      )
     media.addEventListener('change', resize)
     window.addEventListener('keydown', keyboard)
     document.addEventListener('fullscreenchange', () => set({ full: !!document.fullscreenElement }))
@@ -347,6 +412,7 @@ function App() {
       window.removeEventListener('keydown', keyboard)
     }
   }, [])
+  const roomNote = s.mobile && s.sheet && s.panel === 'Комната' && !s.id
   const right = s.mobile ? s.sheet : !s.compact,
     left = s.panel && (!s.mobile || !right)
   return (
@@ -361,7 +427,7 @@ function App() {
         <div className="stage">
           <Scene />
           <Tools />
-          {(s.warning || s.info) && (
+          {(!roomNote || s.warning) && (s.warning || s.info) && (
             <div className={'toast ' + (s.warning ? 'warning' : '')} role="status">
               {s.warning || s.info}
             </div>

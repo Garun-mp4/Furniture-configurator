@@ -137,12 +137,12 @@ try {
   await click(p, 'Начать с пустой комнаты')
   await click(p, 'Продолжить')
   await shot(p, '02-empty')
-  await p.locator('.left .menu').first().click()
+  await p.locator('.left .menu').filter({ hasText: 'Размеры' }).click()
   await num(p, 'Длина', 5100)
   await num(p, 'Ширина', 4500)
   await num(p, 'Высота', 2810)
   await shot(p, '03-plan')
-  await p.locator('.left .menu').nth(1).click()
+  await p.locator('.left .menu').filter({ hasText: 'Окна и двери' }).click()
   await num(p, 'Ширина', 1650)
   await shot(p, '04-opening')
   const openingOffset = (await state(p)).room.openings[0].offset
@@ -194,7 +194,18 @@ try {
   await p.locator('nav button').first().click()
   const many = {
     ...original,
-    room: { ...original.room, rug: false, w: 13500, d: 12000, openings: [] },
+    room: {
+      ...original.room,
+      vertices: original.room.vertices.map((v) => ({
+        ...v,
+        x: Math.sign(v.x) * 6750,
+        z: Math.sign(v.z) * 6000,
+      })),
+      rug: false,
+      w: 13500,
+      d: 12000,
+      openings: [],
+    },
     items: Array.from({ length: 30 }, (_, i) => ({
       ...original.items[0],
       id: 'i' + i,
@@ -204,13 +215,11 @@ try {
   }
   {
     await p.locator('nav button').nth(3).click()
-    await p
-      .locator('input[type=file]')
-      .setInputFiles({
-        name: 'stress.json',
-        mimeType: 'application/json',
-        buffer: Buffer.from(JSON.stringify(many)),
-      })
+    await p.locator('input[type=file]').setInputFiles({
+      name: 'stress.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(many)),
+    })
     await p.locator('nav button').first().click()
   }
   await p.locator('.line').nth(29).waitFor()

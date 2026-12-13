@@ -190,7 +190,12 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
         saved = undefined
       }
     }
-    if (s.view === 'plan' && roomDirty && (s.p.room.w !== prev.p.room.w || s.p.room.d !== prev.p.room.d))
+    if (
+      s.view === 'plan' &&
+      !s.before &&
+      roomDirty &&
+      (s.p.room.w !== prev.p.room.w || s.p.room.d !== prev.p.room.d)
+    )
       rig.home(s.p.room)
     if (cmd === 'demo' || cmd === 'view' || cmd === 'home' || s.view !== prev.view) {
       rig.switch(s.view)
@@ -216,6 +221,9 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
       }
       rig.controls.update()
     }
+    if (s.sketch && (cmd === 'home' || s.sketch.points !== prev.sketch?.points))
+      rig.frameSketch(s.sketch.points, cmd === 'home')
+    if (!s.sketch && prev.sketch) rig.home(s.p.room)
     if (cmd === 'png') exportView()
     rig.tool(s.tool)
     if (s.quality !== prev.quality) {
@@ -234,6 +242,9 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
       dirty = true
     if (
       dirty ||
+      s.panel !== prev.panel ||
+      s.target !== prev.target ||
+      s.sketch !== prev.sketch ||
       s.opening !== prev.opening ||
       s.detail !== prev.detail ||
       s.grid !== prev.grid ||

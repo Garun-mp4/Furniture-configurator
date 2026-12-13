@@ -1,0 +1,265 @@
+.mobile-plan-tools {
+  position: absolute;
+  inset: auto 6px 6px;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.mobile-plan-tools > div {
+  background: #fffc;
+  border-radius: 26px;
+  padding: 2px;
+  display: flex;
+  pointer-events: auto;
+}
+.mobile-plan-tools button {
+  border-radius: 100%;
+  width: 40px;
+  height: 40px;
+}
+.mobile-plan-tools button[aria-pressed='true'] {
+  background: var(--pale);
+  color: var(--accent);
+}
+.plan-info {
+  margin-top: 5px;
+  background: #e8f3ff;
+  color: #185598;
+  padding: 6px 10px;
+  font-size: 12px;
+  line-height: 1.35;
+  border-radius: 10px;
+  order: 1;
+}
+.fold[hidden] {
+  display: none;
+}
+.stage .toast {
+  top: 12px;
+  max-width: 92%;
+  border-radius: 16px;
+  text-align: center;
+}
+.room-menu {
+  display: flex;
+  flex-direction: column;
+}
+.room-menu > .menu {
+  flex-shrink: 0;
+}
+.room-menu > .menu svg:first-child {
+  width: 19px;
+}
+.presets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.presets button {
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  flex-direction: column;
+  min-height: 96px;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 8px;
+  background: #fafafc;
+  padding: 8px 0;
+}
+.presets button:hover,
+.presets button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: #f3f8ff;
+  color: var(--accent);
+}
+.presets svg {
+  width: 72px;
+  height: 53px;
+  color: #42546c;
+  stroke: currentColor;
+  fill: #edf1f8;
+  stroke-linejoin: round;
+  stroke-width: 3;
+}
+.presets button:hover svg,
+.presets button[aria-pressed='true'] svg {
+  color: var(--accent);
+  fill: #deecff;
+}
+.obstacle-options button {
+  min-height: 78px;
+  text-align: center;
+  line-height: 1.15;
+}
+.obstacle-options svg {
+  width: 28px;
+  height: 28px;
+  stroke-width: 1.6;
+}
+.draw,
+.sketch-panel .wide {
+  background: var(--pale);
+  color: var(--accent);
+  justify-content: center;
+}
+.plan-stats {
+  display: flex;
+  justify-content: space-between;
+  margin: 16px 0;
+  padding: 16px 0;
+  border-block: 1px solid var(--line);
+}
+.plan-stats strong {
+  font-size: 18px;
+  letter-spacing: -0.04em;
+}
+.plan-stats small {
+  margin-bottom: 5px;
+}
+.right .pair {
+  margin-bottom: 12px;
+}
+.right .pair button {
+  white-space: normal;
+  text-align: center;
+  height: auto;
+  font-size: 13px;
+  min-height: 40px;
+  padding: 8px 5px;
+  line-height: 1.2;
+  justify-content: center;
+  margin: 0;
+  gap: 6px;
+  flex: 1;
+}
+.edge-title,
+.wall-skip,
+.directions,
+.nudge,
+.sketch-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.edge-title {
+  margin: 4px 0 10px;
+}
+.edge-title h3 {
+  margin: 0;
+}
+.edge-title button {
+  font-size: 13px;
+}
+.edge-title svg,
+.edge-row svg {
+  width: 16px;
+}
+.edge-row {
+  border-bottom: 1px solid var(--line);
+}
+.edge-row strong {
+  margin-left: auto;
+}
+.edge-row[aria-pressed='true'] {
+  color: var(--accent);
+}
+.nudge,
+.directions,
+.wall-skip {
+  border-radius: 24px;
+  padding: 3px;
+  background: var(--soft);
+  margin: 12px 0;
+}
+.nudge button,
+.wall-skip button,
+.directions button,
+.sketch-tools button {
+  border-radius: 22px;
+  flex: 1;
+  height: 36px;
+  font-size: 13px;
+}
+.wall-skip button[title] {
+  flex: 0 0 34px;
+}
+.directions button[aria-pressed='true'],
+.wall-skip button[aria-pressed='true'] {
+  background: var(--accent);
+  color: white;
+}
+.nudge select {
+  margin-left: 8px;
+  font-size: 13px;
+  width: 75px;
+}
+.sketch-tools {
+  position: absolute;
+  bottom: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #fff;
+  border-radius: 26px;
+  padding: 4px;
+  width: 145px;
+}
+.right .scroll h3 {
+  margin-top: 12px;
+}
+.right .scroll .pair {
+  margin-top: 10px;
+}
+.sketch-panel p {
+  margin-bottom: 12px;
+}
+.fit {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.fit .primary {
+  margin-bottom: 10px;
+}
+.opening-warning {
+  margin: 4px 0;
+  color: #884311;
+  background: #fff2df;
+  padding: 10px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+@media (max-width: 1000px) {
+  .room-menu > p {
+    display: none;
+  }
+  .room-menu > .menu {
+    min-height: 44px;
+    margin-bottom: 3px;
+  }
+  .presets {
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  }
+  .presets button {
+    font-size: 12px;
+    min-height: 76px;
+  }
+  .presets svg {
+    height: 36px;
+    width: 52px;
+  }
+  .right .pair {
+    margin-bottom: 5px;
+  }
+  .nudge button,
+  .wall-skip button,
+  .directions button,
+  .sketch-tools button {
+    height: 42px;
+  }
+  .sketch-tools {
+    bottom: 6px;
+  }
+  .sketch-panel p {
+    font-size: 13px;
+  }
+}

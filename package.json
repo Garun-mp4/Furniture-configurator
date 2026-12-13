@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "tsx --test tests/*.test.ts",
-    "check": "node tests/browser.mjs && node tests/extended.mjs"
+    "check": "node tests/browser.mjs && node tests/extended.mjs && node tests/layout.mjs"
   },
   "dependencies": {
     "react": "^19.2.0",

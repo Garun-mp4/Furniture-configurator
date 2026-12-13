@@ -13,11 +13,15 @@ import {
   HelpCircle,
   Armchair,
 } from 'lucide-react'
+import { Layout } from './Layout'
+import { Shapes, Spline, Box } from 'lucide-react'
 import { Inspector } from './Inspector'
 import { Ruler, Grid2X2, Layers, Folder, Grid3X3 } from 'lucide-react'
 import { catalog, groups, make, limits, normalize, family } from '../core/catalog'
-import { uid, span, finishes, fmt, rub, type Opening } from '../core/model'
-import { roomLimits, validOpening } from '../core/placement'
+import { span, edges, sqm, perimeter, axisRect } from '../core/outline'
+import { finishes, fmt, rub } from '../core/model'
+import { createOpening, showRoom, complete } from '../core/layout'
+import { blocks, roomLimits } from '../core/placement'
 import {
   action,
   add,
@@ -139,28 +143,6 @@ function Catalog() {
     </>
   )
 }
-function createOpening(type: Opening['type']) {
-  const r = get().p.room
-  for (const wall of ['back', 'left', 'right', 'front'] as const) {
-    for (let offset = 60; offset <= span(r, wall) - 880; offset += 50) {
-      const o: Opening = {
-        type,
-        wall,
-        offset,
-        id: uid(),
-        w: 880,
-        sill: type === 'door' ? 0 : 700,
-        h: type === 'door' ? 2050 : 1300,
-      }
-      if (validOpening(o, r)) {
-        room({ openings: [...r.openings, o] })
-        set({ opening: o.id })
-        return
-      }
-    }
-  }
-  note('Нет места для проёма')
-}
 function RoomPanel() {
   const {
     p: { room: r },
@@ -176,6 +158,7 @@ function RoomPanel() {
       on={(n) => room({ [k]: n })}
     />
   )
+  if (detail >= 3) return <Layout />
   if (detail === 2)
     return (
       <>
@@ -188,7 +171,11 @@ function RoomPanel() {
       <>
         <h2>{mode === 'plan' || get().p.items.length ? 'Размеры комнаты' : 'Новая комната'}</h2>
         <div className="scroll">
-          <p>Укажите размеры вашего помещения.</p>
+          <p>
+            {axisRect(r)
+              ? 'Укажите размеры вашего помещения.'
+              : 'Габариты меняют весь контур пропорционально по выбранной оси.'}
+          </p>
           <section>
             {field('w', 'Длина')}
             {field('d', 'Ширина')}
@@ -196,7 +183,8 @@ function RoomPanel() {
           </section>
           <section>
             <h3>Площадь</h3>
-            <b>{((r.w * r.d) / 1e6).toLocaleString('ru-RU')} м²</b>
+            <b>{sqm(r)}</b>
+            <small>Периметр · {fmt(perimeter(r))} мм</small>
           </section>
           <button
             className="menu"
@@ -218,7 +206,7 @@ function RoomPanel() {
             Отделка
             <ChevronRight />
           </button>
-          <Switch label="Ковёр" v={r.rug} on={(rug) => room({ rug })} />
+          {axisRect(r) && <Switch label="Ковёр" v={r.rug} on={(rug) => room({ rug })} />}
         </div>
       </>
     )
@@ -229,7 +217,7 @@ function RoomPanel() {
         <p>Переместите проём на плане или введите точное положение.</p>
         <section>
           {r.openings.map((o, i) => {
-            const change = (patch: Partial<Opening>) =>
+            const change = (patch: Partial<typeof o>) =>
               room({ openings: r.openings.map((v) => (v === o ? { ...v, ...patch } : v)) })
             return (
               <details
@@ -240,10 +228,17 @@ function RoomPanel() {
                 }}
               >
                 <summary>{(o.type === 'door' ? 'Дверь' : 'Окно') + ' ' + (i + 1)}</summary>
+                {[...r.obstacles, ...get().p.items].some((v) => blocks(v, o, r)) && (
+                  <div className="opening-warning">
+                    Проверьте проём. Рядом стоит мебель или препятствие.
+                  </div>
+                )}
                 <Select
                   label="Стена"
                   v={o.wall}
-                  options={{ back: 'Задняя', left: 'Левая', front: 'Передняя', right: 'Правая' }}
+                  options={Object.fromEntries(
+                    edges(r).map((e) => [e.id, 'Стена ' + (e.i + 1) + ' · ' + fmt(e.length) + ' мм']),
+                  )}
                   on={(wall) => change({ wall, offset: Math.min(o.offset, span(r, wall) - o.w) })}
                 />
                 <Field
@@ -267,6 +262,14 @@ function RoomPanel() {
                   max={r.h - o.sill}
                   on={(h) => change({ h })}
                 />
+                {o.type === 'door' && (
+                  <Select
+                    label="Петли"
+                    v={o.hinge ?? 'right'}
+                    options={{ left: 'Слева', right: 'Справа' }}
+                    on={(hinge) => change({ hinge })}
+                  />
+                )}
                 {o.type === 'window' && (
                   <Field
                     label="Подоконник"
@@ -402,43 +405,49 @@ function Project() {
   )
 }
 function Menu() {
-  const { panel, detail } = useStore()
+  const { panel, detail, sketch } = useStore()
   const finish = panel === 'Отделка'
-  const options = finish ? ['Стены', 'Пол'] : ['Размеры', 'Окна и двери', 'Отделка']
+  const options: [number, string, typeof Ruler][] = finish
+    ? [
+        [0, 'Стены', Layers],
+        [1, 'Пол', Grid3X3],
+      ]
+    : [
+        [3, 'Форма комнаты', Shapes],
+        [0, 'Размеры', Ruler],
+        [4, 'Стены и углы', Spline],
+        [1, 'Окна и двери', Grid2X2],
+        [5, 'Препятствия', Box],
+        [2, 'Отделка', Layers],
+      ]
   return (
-    <>
+    <div className="room-menu scroll">
       <p>
         {finish
           ? 'Выберите материалы для вашей комнаты.'
-          : 'Настройте пространство под реальные размеры.'}
+          : 'Выберите форму, затем уточните размеры на плане.'}
       </p>
-      {options.map((name, i) => (
+      {options.map(([i, name, Icon]) => (
         <button
+          key={i}
           className="menu"
-          key={name}
+          disabled={!!sketch}
           aria-pressed={i === detail}
           onClick={() => {
-            set({
-              detail: i,
-              sheet: true,
-              compact: false,
-              id: '',
-              preview: '',
-              opening: i === 1 ? get().p.room.openings[0]?.id || '' : '',
-            })
-            if (!finish) view(i === 2 ? '3d' : 'plan')
+            if (finish) set({ detail: i, sheet: true, compact: false, id: '', preview: '' })
+            else showRoom(i)
           }}
         >
-          {finish ? i ? <Grid3X3 /> : <Layers /> : [<Ruler />, <Grid2X2 />, <Layers />][i]}
+          <Icon />
           {name}
           <ChevronRight />
         </button>
       ))}
-      <button className="menu bottom" onClick={() => set({ dialog: 'Очистка' })}>
+      <button className="menu bottom" disabled={!!sketch} onClick={() => set({ dialog: 'Очистка' })}>
         Начать с пустой комнаты
         <ChevronRight />
       </button>
-    </>
+    </div>
   )
 }
 export function Left() {
@@ -447,7 +456,7 @@ export function Left() {
     <aside className="pane left">
       <h2>
         {panel}
-        <button title="Свернуть" onClick={() => set({ panel: '' })}>
+        <button disabled={!!get().sketch} title="Свернуть" onClick={() => set({ panel: '' })}>
           <X />
         </button>
       </h2>
@@ -564,11 +573,17 @@ export function Right() {
     <aside className="pane right">
       <button
         className="fold"
+        hidden={!!s.sketch}
         title="Закрыть панель"
         onClick={() => set({ compact: true, sheet: false, preview: '' })}
       >
         <X />
       </button>
+      {s.mobile && s.panel === 'Комната' && s.info && (
+        <small role="status" className="plan-info">
+          {s.info}
+        </small>
+      )}
       {s.preview ? (
         <Preview key={s.preview} sku={s.preview} />
       ) : roomTab ? (
@@ -581,9 +596,11 @@ export function Right() {
               <Surfaces />
             </>
           )}
-          <button className="wide primary" onClick={() => set({ panel: 'Мебель', sheet: false })}>
-            {s.detail || s.panel === 'Отделка' ? 'Готово' : 'Добавить мебель'}
-          </button>
+          {!s.sketch && (
+            <button className="wide primary" onClick={complete}>
+              {s.detail || s.panel === 'Отделка' ? 'Готово' : 'Добавить мебель'}
+            </button>
+          )}
         </>
       ) : (
         <Contents />

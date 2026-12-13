@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { rad, type Room, type Item } from '../core/model'
+import { axisRect, extent as bounds } from '../core/outline'
+import { rad, type Point, type Room, type Item } from '../core/model'
 export type View = '3d' | 'plan' | 'ortho'
 export type Tool = 'pick' | 'move' | 'turn' | 'pan'
 export class CameraRig {
@@ -56,13 +57,35 @@ export class CameraRig {
       extent = Math.max(w, d)
     const plan = this.view === 'plan'
     this.controls.target.set(0, plan ? 0 : h * 0.25, 0)
-    if (demo && this.view === '3d') {
+    if (demo && axisRect(room) && this.view === '3d') {
       this.perspective.position.set(0, h * 0.633, Math.max(d * 0.76, w * 1.48 - d / 2))
       this.controls.target.set(0, h * 0.633, -d * 0.42)
     } else if (plan) this.ortho.position.set(0, 35000, 0.01)
     else this.camera.position.set(extent * 0.65, h + extent * 0.84, extent * 1.25)
+    const center = bounds(room.vertices)
+    this.camera.position.x += center.x
+    this.camera.position.z += center.z
+    this.controls.target.x += center.x
+    this.controls.target.z += center.z
     this.ortho.zoom = plan ? 4250 / extent : 4100 / Math.max(h, extent)
     this.camera.updateProjectionMatrix()
+    this.controls.update()
+  }
+  frameSketch(points: Point[], force = false) {
+    if (!points.length || this.view !== 'plan') return
+    const box = bounds(points),
+      cam = this.ortho
+    const farX = Math.abs(box.x - cam.position.x) + box.w / 2
+    const farZ = Math.abs(box.z - cam.position.z) + box.d / 2
+    if (!force && farX < (cam.right * 0.88) / cam.zoom && farZ < (cam.top * 0.8) / cam.zoom) return
+    this.controls.target.set(box.x, 0, box.z)
+    cam.position.set(box.x, 35000, box.z + 0.01)
+    cam.zoom = Math.min(
+      force ? 3 : cam.zoom,
+      (cam.right * 1.52) / Math.max(1, box.w),
+      (cam.top * 1.36) / Math.max(1, box.d),
+    )
+    cam.updateProjectionMatrix()
     this.controls.update()
   }
   focus(o: Item) {

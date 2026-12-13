@@ -30,7 +30,16 @@ import {
 } from '../core/catalog'
 import { change, choose, set, useStore, action, note, add, drop, selected } from '../core/store'
 import { fmt, rub, finishes, type Item, type Section } from '../core/model'
-import { distances } from '../core/placement'
+import { axisRect, extent, edges, edge } from '../core/outline'
+import {
+  distances,
+  wallGap,
+  nearestWall,
+  aligned,
+  fitOptions,
+  blocked,
+  problem,
+} from '../core/placement'
 import { cost } from '../core/price'
 import { Field, Count, Seg, Switch, Select, Palette, Thumb } from './controls'
 import { closed } from '../scene/furniture'
@@ -352,26 +361,141 @@ function FinishPanel({ o }: { o: Item }) {
     </>
   )
 }
+function WallTools({ o }: { o: Item }) {
+  const { p, fitGap } = useStore()
+  const { e, d } = nearestWall(o, p.room),
+    [id, pick] = useState('')
+  const [wall, selectWall] = useState('')
+  const target = edge(p.room, wall) ?? e
+  const align = () => {
+    const v = { ...o, ...aligned(o, target) },
+      error = problem(v, p)
+    if (error) note(error)
+    else change(v)
+  }
+  const choices = fitOptions(o, p.room, fitGap)
+  const fit = choices.find((f) => f.e.id === id) ?? choices[0]
+  const issue = fit && (fit.error || problem(fit.item, p))
+  return (
+    <div className="fit">
+      <small>
+        Ближайшая стена {e.i + 1} · {fmt(d)} мм
+      </small>
+      {!axisRect(p.room) && (
+        <Select
+          label="Вдоль стены"
+          v={wall}
+          on={selectWall}
+          options={{
+            '': 'Ближайшая',
+            ...Object.fromEntries(
+              edges(p.room).map((v) => [v.id, '№ ' + (v.i + 1) + ' · ' + fmt(wallGap(o, v)) + ' мм']),
+            ),
+          }}
+        />
+      )}
+      <button className="wide" onClick={align}>
+        Выровнять вдоль стены
+      </button>
+      {fit && (
+        <>
+          <h3>Подогнать под нишу</h3>
+          {choices.length > 1 && (
+            <Select
+              label="Ниша"
+              v={fit.e.id}
+              options={Object.fromEntries(choices.map(({ e }) => [e.id, 'Стена ' + (e.i + 1)]))}
+              on={pick}
+            />
+          )}
+          <small>
+            Ширина {fmt(fit.e.length)} мм · глубина {fmt(fit.depth)} мм
+          </small>
+          <Field
+            label="Зазор с каждой стороны"
+            v={fitGap}
+            min={0}
+            max={100}
+            on={(fitGap) => set({ fitGap })}
+          />
+          <div className="row">
+            Ширина изделия<strong>{fmt(Math.max(0, fit.w))} мм</strong>
+          </div>
+          {o.d > fit.depth && <small>Выступит из ниши на {fmt(o.d - fit.depth)} мм.</small>}
+          {issue && <small>{issue}</small>}
+          <button
+            disabled={!!issue}
+            className="wide primary"
+            onClick={() => {
+              change(fit.item)
+              action('focus')
+            }}
+          >
+            Подогнать размер
+          </button>
+        </>
+      )}
+    </div>
+  )
+}
 function Position({ o }: { o: Item }) {
   const { p, magnet, copy } = useStore()
-  const [l, r, b, f] = distances(o, p.room)
+  const [l, r, b, f] = distances(o, p.room),
+    rect = axisRect(p.room),
+    box = extent(p.room.vertices)
   return (
     <section>
       <p>Перетащите предмет к нужной стене.</p>
       <Field label="Поворот" v={o.angle} min={0} max={360} unit="°" on={(angle) => change({ angle })} />
-      <Field label="До левой стены" v={l} min={0} max={l + r} on={(v) => change({ x: o.x + v - l })} />
-      <Field label="До задней стены" v={b} min={0} max={b + f} on={(v) => change({ z: o.z + v - b })} />
+      {rect ? (
+        <>
+          <Field
+            label="До левой стены"
+            v={l}
+            min={0}
+            max={l + r}
+            on={(v) => change({ x: o.x + v - l })}
+          />
+          <Field
+            label="До задней стены"
+            v={b}
+            min={0}
+            max={b + f}
+            on={(v) => change({ z: o.z + v - b })}
+          />
+        </>
+      ) : (
+        <>
+          <Field
+            label="Центр по X"
+            min={0}
+            max={p.room.w}
+            v={o.x - box.left}
+            on={(x) => change({ x: box.left + x })}
+          />
+          <Field
+            label="Центр по Z"
+            min={0}
+            max={p.room.d}
+            v={o.z - box.back}
+            on={(z) => change({ z: box.back + z })}
+          />
+        </>
+      )}
       {family(o) === 'wall' && (
         <Field label="От пола" v={o.y} min={0} max={p.room.h - o.h} on={(y) => change({ y })} />
       )}
       <Switch label="Привязка" v={magnet} on={(magnet) => set({ magnet })} />
-      <small>
-        До стен, мм
-        <br />
-        Слева {fmt(l)} · справа {fmt(r)}
-        <br />
-        Сзади {fmt(b)} · спереди {fmt(f)}
-      </small>
+      {rect && (
+        <small>
+          До стен, мм
+          <br />
+          Слева {fmt(l)} · справа {fmt(r)}
+          <br />
+          Сзади {fmt(b)} · спереди {fmt(f)}
+        </small>
+      )}
+      <WallTools o={o} />
       <button className="wide" onClick={() => action('focus')}>
         <Focus />В центре кадра
       </button>
@@ -467,6 +591,17 @@ export function Inspector() {
         </>
       )}
       <div className="scroll" ref={scroll}>
+        {blocked(o, s.p.room) && (
+          <div className="opening-warning">
+            Предмет может перекрывать {blocked(o, s.p.room)?.type === 'door' ? 'дверь' : 'окно'}.
+          </div>
+        )}
+        {s.tab === 0 && !axisRect(s.p.room) && (
+          <button className="menu" onClick={() => set({ tab: 3 })}>
+            Расположение{fitOptions(o, s.p.room, s.fitGap).length ? ' и подгонка' : ''}
+            <ChevronRight />
+          </button>
+        )}
         {s.tab === 0 ? (
           <>
             {fixed ? (
@@ -519,10 +654,12 @@ export function Inspector() {
                 )}
               </section>
             )}
-            <button className="menu" onClick={() => set({ tab: 3 })}>
-              Расположение
-              <ChevronRight />
-            </button>
+            {axisRect(s.p.room) && (
+              <button className="menu" onClick={() => set({ tab: 3 })}>
+                Расположение
+                <ChevronRight />
+              </button>
+            )}
             <button className="wide" onClick={() => set({ edit: !s.edit })}>
               <Scan />
               {s.edit ? 'Вернуться в комнату' : 'Редактировать отдельно'}

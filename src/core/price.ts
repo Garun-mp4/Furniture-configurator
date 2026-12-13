@@ -1,6 +1,7 @@
+import { sqm, perimeter, edges, cornerAngle, edge } from './outline'
 import { area, rates } from './tariff'
 import { generate } from './parts'
-import { rub, type Item, type Project, finishes } from './model'
+import { rub, kinds, type Item, type Project, finishes } from './model'
 import { catalog, isRack, isTable, isChest, family } from './catalog'
 const cache = new WeakMap<Item, ReturnType<typeof calculate>>()
 function calculate(o: Item) {
@@ -70,7 +71,40 @@ export const total = (p: Project) => p.items.reduce((s, o) => s + cost(o).total,
 export function summary(p: Project) {
   return [
     p.name,
-    'Комната ' + [p.room.w, p.room.d, p.room.h].join(' × ') + ' мм',
+    'Комната ' + [p.room.w, p.room.d, p.room.h].map(Math.round).join(' × ') + ' мм',
+    'Площадь ' + sqm(p.room) + ' · периметр ' + Math.round(perimeter(p.room)) + ' мм',
+    ...edges(p.room).map(
+      (e) =>
+        'Стена ' +
+        (e.i + 1) +
+        ' · ' +
+        Math.round(e.length) +
+        ' мм, угол в начале ' +
+        Math.round(cornerAngle(p.room, e) * 10) / 10 +
+        '°',
+    ),
+    ...p.room.openings.map(
+      (o) =>
+        (o.type === 'door' ? 'Дверь' : 'Окно') +
+        ' · стена ' +
+        (edge(p.room, o.wall)!.i + 1) +
+        ', отступ ' +
+        Math.round(o.offset) +
+        ' мм, ' +
+        [o.w, o.h].map(Math.round).join(' × ') +
+        ' мм, от пола ' +
+        o.sill +
+        ' мм',
+    ),
+    ...p.room.obstacles.map(
+      (a) =>
+        kinds[a.kind] +
+        ' · ' +
+        [a.w, a.d, a.h].map(Math.round).join(' × ') +
+        ' мм, от пола ' +
+        a.y +
+        ' мм',
+    ),
     ...p.items.map((o, i) =>
       [
         '\n' + (i + 1) + '. ' + catalog[o.sku].name + ' — ' + rub(cost(o).total),

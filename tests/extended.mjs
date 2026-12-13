@@ -48,7 +48,7 @@ try {
   await p.locator('nav button').nth(3).click()
   await click('Новый проект')
   await click('Продолжить')
-  await p.locator('.left .menu').nth(1).click()
+  await p.locator('.left .menu').filter({ hasText: 'Окна и двери' }).click()
   await click('Окно')
   await click('Дверь')
   assert.equal((await read()).room.openings.length, 2)

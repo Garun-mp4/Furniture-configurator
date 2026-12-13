@@ -74,10 +74,43 @@ export const itemSchema = z.object({
 })
 export type Item = z.infer<typeof itemSchema>
 export const walls = ['back', 'right', 'front', 'left'] as const
-export type Wall = (typeof walls)[number]
+export type Wall = string
+export type Point = { x: number; z: number }
+const idSchema = z.string().min(1).max(100)
+const vertexSchema = z.object({ id: idSchema, x: coord, z: coord, locked: z.boolean().optional() })
+export type Vertex = z.infer<typeof vertexSchema>
+export const kinds = {
+  column: 'Колонна',
+  round: 'Круглая колонна',
+  duct: 'Венткороб',
+  pipe: 'Труба',
+  radiator: 'Радиатор',
+  sill: 'Подоконник',
+  partition: 'Перегородка',
+}
+const obstacleSchema = z.object({
+  id: idSchema,
+  kind: z.enum(Object.keys(kinds) as (keyof typeof kinds)[]),
+  x: coord,
+  z: coord,
+  w: mm,
+  d: mm,
+  h: mm,
+  y: mm,
+  angle: coord,
+})
+export type Obstacle = z.infer<typeof obstacleSchema>
+export function rectangle(w: number, d: number): Vertex[] {
+  return walls.map((id, i) => ({
+    id,
+    x: ((i === 0 || i === 3 ? -1 : 1) * w) / 2,
+    z: ((i < 2 ? -1 : 1) * d) / 2,
+  }))
+}
 export const openingSchema = z.object({
-  id: z.string(),
-  wall: z.enum(walls),
+  id: idSchema,
+  wall: idSchema,
+  hinge: z.enum(['left', 'right']).optional(),
   type: z.enum(['window', 'door']),
   offset: mm,
   w: mm,
@@ -86,6 +119,9 @@ export const openingSchema = z.object({
 })
 export type Opening = z.infer<typeof openingSchema>
 export const roomSchema = z.object({
+  id: idSchema,
+  vertices: z.array(vertexSchema).min(3).max(80),
+  obstacles: z.array(obstacleSchema).max(80),
   w: mm,
   d: mm,
   h: mm,
@@ -104,7 +140,7 @@ export const roomSchema = z.object({
 })
 export type Room = z.infer<typeof roomSchema>
 export const projectSchema = z.object({
-  version: z.literal(1),
+  version: z.literal(2),
   name: z.string().max(100),
   room: roomSchema,
   items: z.array(itemSchema).max(150),
@@ -112,9 +148,12 @@ export const projectSchema = z.object({
 export type Project = z.infer<typeof projectSchema>
 export const uid = () =>
   globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2)
-export const emptyRoom = (): Room => ({
-  w: 4100,
-  d: 4700,
+export const emptyRoom = (w = 4100, d = 4700): Room => ({
+  id: uid(),
+  vertices: rectangle(w, d),
+  obstacles: [],
+  w,
+  d,
   h: 2750,
   wall: 'ivory',
   floor: 'ash',
@@ -124,5 +163,5 @@ export const emptyRoom = (): Room => ({
 export const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
 export const fmt = (n: number) => Math.round(n).toLocaleString('ru-RU')
 export const rub = (n: number) => fmt(n) + ' ₽'
-export const span = (room: Room, wall: Wall) => (wall === 'front' || wall === 'back' ? room.w : room.d)
+
 export const rad = (a: number) => (a * Math.PI) / 180

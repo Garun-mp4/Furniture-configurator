@@ -1,5 +1,8 @@
 import * as T from 'three'
-import { fmt, rad, type Item, type Room } from '../core/model'
+import { clipRoom, renderPlan, renderSketch } from './plan'
+import { get } from '../core/store'
+import { axisRect, extent, edges, next } from '../core/outline'
+import { type Point, fmt, rad, type Item, type Room } from '../core/model'
 import { inner, baseHeight } from '../core/catalog'
 type XY = [number, number]
 function hull(points: XY[]) {
@@ -81,75 +84,40 @@ export function overlay(
     c.textBaseline = 'middle'
     c.fillText(text, cx, cy + 1)
   }
-  if (plan) {
-    const a = r.w / 2,
-      b = r.d / 2
-    c.strokeStyle = '#a5a5aa'
-    c.lineWidth = 14
-    c.beginPath()
-    const start = project(-a, 0, -b),
-      end = project(a, 0, b)
-    c.rect(...start, end[0] - start[0], end[1] - start[1])
-    c.stroke()
-    for (const op of r.openings) {
-      const f = (t: number) =>
-        op.wall === 'back'
-          ? project(t - a, 0, -b)
-          : op.wall === 'front'
-            ? project(a - t, 0, b)
-            : op.wall === 'left'
-              ? project(-a, 0, b - t)
-              : project(a, 0, t - b)
-      const startOp = f(op.offset),
-        endOp = f(op.offset + op.w)
-      c.strokeStyle = op.id === opening ? '#06c' : op.type === 'door' ? '#ececf0' : '#6696c4'
-      c.lineWidth = 15
-      c.beginPath()
-      line(startOp, endOp)
-      c.stroke()
-      c.strokeStyle = 'white'
-      c.lineWidth = 10
-      c.stroke()
-      if (op.type === 'door') {
-        const a = startOp,
-          b = endOp,
-          dx = b[0] - a[0],
-          dy = b[1] - a[1],
-          t = Math.atan2(dy, dx)
-        c.beginPath()
-        line(b, [b[0] - dy, b[1] + dx])
-        c.lineWidth = 1.5
-        c.strokeStyle = '#777'
-        c.stroke()
-        c.beginPath()
-        c.arc(...b, Math.hypot(dx, dy), t + Math.PI / 2, t + Math.PI)
-        c.setLineDash([5, 4])
-        c.stroke()
-        c.setLineDash([])
-      }
-    }
+  const projectPoint = (p: Point) => project(p.x, 0, p.z)
+  const sketch = get().sketch
+  if (plan && sketch) {
+    renderSketch(c, w, h, sketch, projectPoint)
+    return
   }
-  if (plan && empty) {
-    c.textAlign = 'center'
-    c.font = '600 24px Inter Variable'
-    c.fillStyle = '#222'
-    c.fillText(((r.w * r.d) / 1e6).toLocaleString('ru-RU') + ' м²', ...project(0, 0, 0))
-  }
+  const box = extent(r.vertices)
   if (grid) {
+    c.save()
+    clipRoom(c, r, projectPoint)
     c.strokeStyle = '#47556855'
     c.lineWidth = 1
     c.beginPath()
-    for (let i = -r.w / 2; i <= r.w / 2; i += 250) line(project(i, 0, -r.d / 2), project(i, 0, r.d / 2))
-    for (let i = -r.d / 2; i <= r.d / 2; i += 250) line(project(-r.w / 2, 0, i), project(r.w / 2, 0, i))
+    for (let i = box.left; i <= box.right; i += 250)
+      line(project(i, 0, box.back), project(i, 0, box.front))
+    for (let i = box.back; i <= box.front; i += 250)
+      line(project(box.left, 0, i), project(box.right, 0, i))
     c.stroke()
+    c.restore()
   }
   const label = (n: number) => fmt(n) + ' мм'
-  if (dims && (!o || plan)) {
-    const a = project(-r.w / 2, 0, -r.d / 2),
-      b = project(r.w / 2, 0, -r.d / 2)
-    dimension(a, b, label(r.w), plan ? 28 : 16, -1)
-    dimension(a, project(-r.w / 2, 0, r.d / 2), label(r.d), plan ? 28 : 16)
-    if (!plan) dimension(b, project(r.w / 2, r.h, -r.d / 2), label(r.h), 18)
+  if (plan) renderPlan(c, w, h, r, projectPoint, opening, dims, empty)
+  if (dims && !o && !plan) {
+    const wall = edges(r).find((e) => e.id === get().target?.id) ?? edges(r)[0]
+    const b = projectPoint(wall.b)
+    dimension(projectPoint(wall.a), b, label(wall.length), 16, -1)
+    dimension(b, project(wall.b.x, r.h, wall.b.z), label(r.h), 18)
+    if (axisRect(r))
+      dimension(
+        projectPoint(wall.a),
+        projectPoint(next(edges(r), wall.i - 1).a),
+        label(next(edges(r), wall.i - 1).length),
+        16,
+      )
   }
   if (!o) return
   const angle = rad(o.angle),

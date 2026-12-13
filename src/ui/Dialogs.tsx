@@ -49,6 +49,11 @@ function Tutorial() {
       'Показать план',
     ],
     [
+      'Задайте форму комнаты',
+      'В разделе «Комната» выберите «Форма комнаты». Попробуйте шаблон или нарисуйте контур. На плане тяните за угол или стену, нажимайте на размеры для точного ввода. Препятствия учитываются при расстановке мебели.',
+      'Выбрать форму',
+    ],
+    [
       'Расставьте мебель',
       'Нажмите на карточку, чтобы добавить предмет. Тяните его по плану. На телефоне в 3D выберите инструмент со стрелками. Удерживайте Alt для отключения привязки.',
       'Открыть каталог',
@@ -61,7 +66,9 @@ function Tutorial() {
   ]
   return (
     <>
-      <small>Шаг {step + 1} из 3</small>
+      <small>
+        Шаг {step + 1} из {pages.length}
+      </small>
       <h3>{pages[step][0]}</h3>
       <p>{pages[step][1]}</p>
       <small>
@@ -76,8 +83,10 @@ function Tutorial() {
         className="wide primary"
         onClick={() => {
           if (step === 0) view('plan')
-          if (step === 1) set({ panel: 'Мебель', sheet: false })
-          if (step === 2) {
+          if (step === 1)
+            set({ panel: 'Комната', detail: 3, id: '', preview: '', sheet: true, compact: false })
+          if (step === 2) set({ panel: 'Мебель', sheet: false })
+          if (step === 3) {
             view('3d')
             close()
           } else go(step + 1)
@@ -219,7 +228,7 @@ export function Dialogs() {
                   if (dialog === 'Очистка')
                     replace({ ...get().p, room: { ...get().p.room, rug: false }, items: [] })
                   else if (dialog === 'Демонстрация') replace(demo(), true)
-                  else replace({ version: 1, name: 'Новый проект', items: [], room: emptyRoom() })
+                  else replace({ version: 2, name: 'Новый проект', items: [], room: emptyRoom() })
                 }}
               >
                 Продолжить

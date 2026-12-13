@@ -1,7 +1,24 @@
 import * as T from 'three'
 import { CameraRig, type Tool } from './camera'
-import { get, room, set } from '../core/store'
-import { clamp, span, type Opening, type Item } from '../core/model'
+import { pickPlan } from './plan'
+import { addExact, adjustObstacle, showRoom, addPoint, cursor } from '../core/layout'
+import { get, room, set, type Target } from '../core/store'
+import {
+  editRecess,
+  recess,
+  moveCorner,
+  moveWall,
+  offset,
+  diff,
+  dot,
+  wrap,
+  degrees,
+  span,
+  edge,
+  along as projectAlong,
+  depth,
+} from '../core/outline'
+import { clamp, type Opening, type Item } from '../core/model'
 export function interaction(
   canvas: HTMLCanvasElement,
   rig: CameraRig,
@@ -25,8 +42,12 @@ export function interaction(
     return ray.ray.intersectPlane(floor, new T.Vector3())
   }
   let opening: Opening | undefined
-  const along = (o: Opening, p: T.Vector3) =>
-    o.wall === 'left' ? -p.z : o.wall === 'right' ? p.z : o.wall === 'back' ? p.x : -p.x
+  let target: (Target & { input?: boolean }) | undefined
+  const tolerance = () => (rig.ortho.right - rig.ortho.left) / (rig.ortho.zoom * canvas.clientWidth)
+  function sketchPoint(e: PointerEvent, q: T.Vector3) {
+    const s = get().sketch!
+    return cursor(s, q, 10 * tolerance(), get().square && !e.altKey)
+  }
   let press:
     | {
         x: number
@@ -51,17 +72,24 @@ export function interaction(
     let anchor = point(e)
     const r = get().p.room
     if (rig.view === 'plan' && anchor) {
-      const pos = anchor
+      const pos = anchor,
+        state = get(),
+        px = tolerance()
+      if (state.sketch) {
+        press = { x: e.clientX, y: e.clientY, id: e.pointerId, anchor, drag: false, move: false }
+        return
+      }
       opening = r.openings.find((o) => {
-        const distance = {
-          left: r.w / 2 + pos.x,
-          right: r.w / 2 - pos.x,
-          back: r.d / 2 + pos.z,
-          front: r.d / 2 - pos.z,
-        }[o.wall]
-        const t = along(o, pos) + span(r, o.wall) / 2
-        return Math.abs(distance) < 105 && t >= o.offset && t <= o.offset + o.w
+        const e = edge(r, o.wall)!,
+          t = projectAlong(e, pos)
+        return Math.abs(depth(e, pos)) <= Math.max(65, px * 9) && t >= o.offset && t <= o.offset + o.w
       })
+      const rect = canvas.getBoundingClientRect()
+      const pick = pickPlan(r, pos, px, [e.clientX - rect.left, e.clientY - rect.top])
+      if (pick && (state.panel === 'Комната' || pick.kind === 'obstacle' || pick.input)) {
+        target = pick
+        if (pick.input || (state.detail === 4 && pick.kind === 'corner')) opening = undefined
+      }
     }
     const hit = ray.intersectObjects(api.meshes(), true).find((h) => h.object.userData.id)
     const item = hit && api.item(hit.object.userData.id)
@@ -80,6 +108,7 @@ export function interaction(
       }
     }
     const move =
+      !!target ||
       !!opening ||
       (!!item && (e.pointerType !== 'touch' || api.tool() !== 'pick' || rig.view === 'plan'))
     press = { id: e.pointerId, x: e.clientX, y: e.clientY, anchor, hit: item, part, drag: false, move }
@@ -90,6 +119,16 @@ export function interaction(
     }
   }
   function motion(e: PointerEvent) {
+    if (get().sketch && rig.view === 'plan' && !press && e.pointerType !== 'touch') {
+      const s = get().sketch!,
+        p = point(e)
+      if (p && !s.close && !s.length) {
+        const hover = sketchPoint(e, p),
+          last = s.points.at(-1)
+        set({ sketch: { ...s, hover, angle: last ? wrap(degrees(diff(hover, last))) : s.angle } })
+      }
+      return
+    }
     if (!press || e.pointerId !== press.id) return
     const { x, y, hit, anchor, move } = press
     if (!press.drag && Math.hypot(x - e.clientX, y - e.clientY) < 5) return
@@ -102,12 +141,51 @@ export function interaction(
         r = get().p.room,
         o = opening
       if (next) {
+        const edgeNow = edge(r, o.wall)!
         const offset = clamp(
-          Math.round(o.offset + along(o, next) - along(o, anchor)),
+          Math.round(o.offset + projectAlong(edgeNow, next) - projectAlong(edgeNow, anchor)),
           0,
           span(r, o.wall) - o.w,
         )
         room({ openings: r.openings.map((v) => (v.id === o.id ? { ...o, offset } : v)) })
+      }
+      return
+    }
+    if (target && anchor) {
+      if (!press.drag) {
+        press.drag = true
+        api.start()
+        set({ target, id: '' })
+      }
+      const pos = point(e),
+        base = get().before!
+      if (!pos || target.input || !base) return
+      const r = base.room,
+        wall = edge(r, target.id),
+        delta = diff(pos, anchor)
+      const grid = (v: number) => Math.round(v / (e.altKey ? 1 : 10)) * (e.altKey ? 1 : 10)
+      const shift = { x: grid(delta.x), z: grid(delta.z) }
+      if (target.kind === 'obstacle') {
+        const a = r.obstacles.find((v) => v.id === target!.id)
+        if (a) adjustObstacle(a, offset(a, shift, 1), base)
+      } else if (wall) {
+        if (target.kind === 'corner')
+          room(moveCorner(r, wall, offset(wall.a, shift, 1), get().square && !e.altKey), base)
+        else {
+          const feature = recess(r, wall)
+          if (feature && Math.abs(dot(delta, wall.u)) > Math.abs(dot(delta, wall.n))) {
+            room(
+              editRecess(
+                r,
+                feature,
+                clamp(feature.offset + grid(dot(delta, wall.u)), 80, feature.full - feature.width - 80),
+                feature.width,
+                feature.depth,
+              ),
+              base,
+            )
+          } else room(moveWall(r, wall, grid(dot(delta, wall.n))), base)
+        }
       }
       return
     }
@@ -137,20 +215,43 @@ export function interaction(
     rig.controls.enablePan = true
     press = undefined
     opening = undefined
+    target = undefined
   }
   function up(e: PointerEvent) {
     touches.delete(e.pointerId)
-    if (opening)
-      set({
-        opening: opening.id,
-        id: '',
-        panel: 'Комната',
-        detail: 1,
-        sheet: true,
-        compact: false,
-        preview: '',
-      })
-    else if (press && !press.drag && e.type === 'pointerup') api.select(press.hit?.id ?? '', press.part)
+    const drawing = get().sketch
+    if (press && e.type === 'pointerup') {
+      if (drawing && rig.view === 'plan') {
+        if (!press.drag && press.anchor && !drawing.close) {
+          if (drawing.length) addExact()
+          else addPoint(sketchPoint(e, press.anchor))
+        }
+      } else if (opening) {
+        set({
+          opening: opening.id,
+          id: '',
+          panel: 'Комната',
+          target: undefined,
+          detail: 1,
+          sheet: true,
+          compact: false,
+          preview: '',
+        })
+      } else if (target) {
+        showRoom(target.kind === 'obstacle' ? 5 : 4, target)
+        if (target.input)
+          requestAnimationFrame(() => {
+            const input = document.querySelector<HTMLInputElement>(
+              '.right input[aria-label="Длина стены"],.right input[aria-label="Ширина"]',
+            )
+            input?.focus()
+            input?.select()
+          })
+      } else if (!press.drag) {
+        if (!press.hit && get().panel === 'Комната') set({ target: undefined })
+        else api.select(press.hit?.id ?? '', press.part)
+      }
+    }
     end()
   }
   const events = { pointerdown: down, pointermove: motion, pointerup: up, pointercancel: up }

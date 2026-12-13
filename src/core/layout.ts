@@ -1,0 +1,282 @@
+import { uid, type Point, type Room, type Obstacle, type Opening } from './model'
+import { action, commit, get, note, room, set, view, type Target, type Sketch } from './store'
+import { findPlace, invalidRoom, overlaps, problem, validOpening } from './placement'
+import {
+  area,
+  edges,
+  offset,
+  diff,
+  degrees,
+  dist,
+  extent,
+  reshape,
+  reattach,
+  transform,
+  preset,
+  wrap,
+  direction,
+  vertex,
+  invalidOutline,
+} from './outline'
+
+export function showRoom(detail: number, target?: Target) {
+  const s = get()
+  set({
+    detail,
+    target,
+    id: '',
+    panel: 'Комната',
+    preview: '',
+    sheet: true,
+    compact: false,
+    tool: 'pick',
+    dims: true,
+    opening: detail === 1 ? s.p.room.openings[0]?.id || '' : '',
+    sketch: undefined,
+  })
+  if (detail === 2) view('3d')
+  else if (s.view !== 'plan' || s.edit) view('plan')
+}
+export function complete() {
+  set({
+    detail: 0,
+    target: undefined,
+    sketch: undefined,
+    panel: get().mobile ? '' : 'Мебель',
+    sheet: false,
+    tool: 'pick',
+    dims: false,
+  })
+  view('3d')
+}
+export function replaceShape(r: Room) {
+  const p = get().p
+  const error = invalidOutline(r)
+  if (error) {
+    note(error)
+    return
+  }
+  const attached = reattach(p.room, r)
+  if (!attached) {
+    note('Не получается разместить проёмы. Сначала измените их размеры.')
+    return
+  }
+  if (room(attached)) {
+    set({ target: undefined, sketch: undefined, detail: 4, opening: '' })
+    action('home')
+    if (p.room.openings.length)
+      note(
+        get().p.items.some((a, i) => a !== p.items[i])
+          ? 'Мебель сдвинута. Проверьте положение предметов и проёмов.'
+          : 'Проверьте положение окон и дверей на новом плане.',
+      )
+  }
+}
+export function applyPreset(name: string) {
+  replaceShape(preset(get().p.room, name))
+}
+export function rotatePlan(mirror: boolean) {
+  const { p } = get(),
+    r = transform(p.room, mirror),
+    c = extent(p.room.vertices)
+  const items = p.items.map((o) => ({
+    ...o,
+    x: mirror ? 2 * c.x - o.x : c.x - o.z + c.z,
+    z: mirror ? o.z : c.z + o.x - c.x,
+    angle: wrap(mirror ? -o.angle : o.angle - 90),
+  }))
+  const next = { ...p, room: r, items }
+  const error = invalidRoom(r) || items.some((o) => problem(o, next))
+  if (error) {
+    note('Не удалось повернуть план. Проверьте расположение предметов.')
+    return
+  }
+  commit(next)
+  set({ target: undefined })
+  action('home')
+}
+export function createOpening(type: Opening['type'], id?: string) {
+  const r = get().p.room
+  for (const e of edges(r)) {
+    if (id && e.id !== id) continue
+    const w = Math.min(880, Math.floor(e.length - 100))
+    if (w < 350) continue
+    for (let offset = 50; offset <= e.length - w; offset += 50) {
+      const o: Opening = {
+        type,
+        wall: e.id,
+        offset,
+        id: uid(),
+        w,
+        sill: type === 'door' ? 0 : 700,
+        h: type === 'door' ? 2050 : 1300,
+      }
+      if (validOpening(o, r) && room({ openings: [...r.openings, o] })) {
+        showRoom(1)
+        set({ opening: o.id })
+        return
+      }
+    }
+  }
+  note('Нет места для проёма на стене.')
+}
+export function addObstacle(kind: Obstacle['kind']) {
+  const p = get().p,
+    r = p.room,
+    c = extent(r.vertices)
+  const [w, d, y, h] = {
+    column: [400, 400, 0, r.h],
+    round: [400, 400, 0, r.h],
+    duct: [500, 350, 0, r.h],
+    pipe: [90, 90, 0, r.h],
+    radiator: [850, 140, 130, 570],
+    sill: [1100, 220, 780, 50],
+    partition: [1600, 130, 0, r.h],
+  }[kind]
+  const obstacle: Obstacle = { id: uid(), kind, x: c.x, z: c.z, w, d, y, h, angle: 0 }
+  const a = findPlace(obstacle, p)
+  if (!a) {
+    note('Нет места для препятствия. Освободите часть пола.')
+    return
+  }
+  if (room({ obstacles: [...r.obstacles, a] })) set({ target: { kind: 'obstacle', id: a.id } })
+}
+export function adjustObstacle(a: Obstacle, patch: Partial<Obstacle>, base = get().p) {
+  const v = { ...a, ...patch }
+  if (a.kind === 'pipe' || a.kind === 'round') v.d = v.w
+  if (base.items.some((o) => overlaps(o, v))) {
+    note('Здесь стоит мебель. Переместите препятствие или мебель.')
+    return
+  }
+  room({ obstacles: base.room.obstacles.map((t) => (t.id === a.id ? v : t)) }, base)
+}
+
+export function startSketch() {
+  showRoom(3)
+  set({ sketch: { points: [], angle: 0, length: '' } })
+  action('home')
+}
+export function undoPoint() {
+  const s = get().sketch
+  if (s)
+    set({ sketch: { ...s, points: s.points.slice(0, -1), close: false, hover: undefined, length: '' } })
+}
+export function cursor(s: Sketch, p: Point, tol: number, magnet: boolean) {
+  const { points } = s,
+    last = points.at(-1)
+  if (points.length >= 3 && dist(points[0], p) < tol * 1.6) return points[0]
+  if (!magnet) return { x: Math.round(p.x), z: Math.round(p.z) }
+  const grid = (v: number) => Math.round(v / 10) * 10
+  let x = grid(p.x),
+    z = grid(p.z)
+  if (last) {
+    const a = degrees(diff(p, last)),
+      near = Math.round(a / 45) * 45
+    if (Math.abs(a - near) < 4) {
+      const q = offset(last, direction(near), grid(dist(p, last)))
+      x = grid(q.x)
+      z = grid(q.z)
+    }
+    for (const old of points) {
+      if (Math.abs(old.x - x) < tol * 0.6) x = old.x
+      if (Math.abs(old.z - z) < tol * 0.6) z = old.z
+    }
+  }
+  return { x, z }
+}
+export function addPoint(p: Point) {
+  const s = get().sketch
+  if (!s || s.close) return
+  const last = s.points.at(-1)
+  if (last && dist(last, p) < 80) {
+    note('Минимальная длина стены — 80 мм.')
+    return
+  }
+  if (s.points.length >= 3 && dist(s.points[0], p) < 0.01) {
+    finishSketch()
+    return
+  }
+  if (s.points.length >= 80) {
+    note('Допускается до 80 углов.')
+    return
+  }
+  set({
+    sketch: {
+      ...s,
+      points: [...s.points, p],
+      hover: undefined,
+      angle: last ? wrap(degrees(diff(p, last)) + 90) : 0,
+      length: '',
+      close: false,
+    },
+  })
+}
+export function addExact() {
+  const s = get().sketch
+  if (!s) return
+  const last = s.points.at(-1)
+  if (!last) {
+    addPoint(extent(get().p.room.vertices))
+    return
+  }
+  const length = Number(s.length)
+  if (!Number.isFinite(length) || length < 80 || length > 22000) {
+    note('Введите длину от 80 до 22 000 мм.')
+    return
+  }
+  addPoint(offset(last, direction(s.angle), length))
+}
+export function finishSketch(correct = false) {
+  const s = get().sketch
+  if (!s || s.points.length < 3) return
+  const pts = s.points.slice()
+  if (pts.length > 3 && dist(pts.at(-1)!, pts[0]) < 100) {
+    if (!correct) {
+      set({ sketch: { ...s, close: true } })
+      return
+    }
+    pts.pop()
+  }
+  if (area(pts) < 0) pts.reverse()
+  const c = extent(pts),
+    base = get().p.room,
+    b = extent(base.vertices)
+  replaceShape(
+    reshape(
+      base,
+      pts.map((p) => vertex({ x: p.x - c.x + b.x, z: p.z - c.z + b.z })),
+    ),
+  )
+}
+export function sketchKey(e: KeyboardEvent) {
+  const s = get().sketch
+  if (!s) return false
+  if ((e.ctrlKey || e.metaKey) && !['KeyZ', 'KeyS'].includes(e.code)) return false
+  if (s.close && e.key === 'Enter') {
+    finishSketch(true)
+    e.preventDefault()
+    return true
+  }
+  if (e.key === 'Escape') set({ sketch: undefined })
+  else if (e.key === 'Backspace' && s.length) set({ sketch: { ...s, length: s.length.slice(0, -1) } })
+  else if (e.key === 'Backspace' || ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ')) undoPoint()
+  else if (e.key === 'Enter') {
+    if (s.length) addExact()
+    else if (s.hover) addPoint(s.hover)
+    else finishSketch()
+  } else if (/^\d$/.test(e.key)) set({ sketch: { ...s, length: (s.length + e.key).slice(0, 5) } })
+  else if (e.key.startsWith('Arrow'))
+    set({
+      sketch: {
+        ...s,
+        angle: (
+          { ArrowUp: 270, ArrowRight: 0, ArrowDown: 90, ArrowLeft: 180 } as Record<string, number>
+        )[e.key],
+      },
+    })
+  else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS')
+    note('Замкните контур, чтобы сохранить проект.')
+  else return false
+  e.preventDefault()
+  return true
+}

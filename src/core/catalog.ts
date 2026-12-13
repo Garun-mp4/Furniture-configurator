@@ -323,7 +323,7 @@ export function make(sku: string): Item {
 }
 export function demo(): Project {
   return {
-    version: 1,
+    version: 2,
     name: 'Мой проект',
     room: {
       ...emptyRoom(),

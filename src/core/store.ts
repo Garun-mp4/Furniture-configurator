@@ -1,7 +1,9 @@
 import { create } from 'zustand'
 import { load, save } from './storage'
 import { demo, make, normalize, catalog } from './catalog'
-import { findPlace, problem, resizeRoom, snap } from './placement'
+import { extent, lockedError, scaleRoom } from './outline'
+import type { Point } from './model'
+import { findPlace, problem, resizeRoom, snap, invalidRoom, blocked } from './placement'
 import { uid, type Item, type Project, type Room } from './model'
 import type { Tool, View } from '../scene/camera'
 import { closed, type Pose } from '../scene/furniture'
@@ -9,7 +11,13 @@ export type Panel = 'Мебель' | 'Комната' | 'Отделка' | 'Пр
 export type Quality = 'Авто' | 'Низкое' | 'Среднее' | 'Высокое'
 export type Dialog =
   'Смета' | 'Управление' | 'Сохранить' | 'Проекты' | 'Новая комната' | 'Очистка' | 'Демонстрация' | ''
+export type Target = { kind: 'corner' | 'wall' | 'obstacle'; id: string }
+export type Sketch = { points: Point[]; hover?: Point; close?: boolean; angle: number; length: string }
 type State = {
+  target?: Target
+  sketch?: Sketch
+  square: boolean
+  fitGap: number
   preview: string
   detail: number
   opening: string
@@ -51,6 +59,8 @@ const p = initial || demo()
 const mobile = typeof matchMedia !== 'undefined' && matchMedia('(max-width: 1000px)').matches
 export const useStore = create<State>(() => ({
   p,
+  square: true,
+  fitGap: 15,
   preview: '',
   detail: 0,
   opening: '',
@@ -89,6 +99,10 @@ export function note(info: string) {
 }
 export const action = (name: string) => set({ action: { name } })
 export function view(v: View) {
+  if (get().sketch && v !== 'plan') {
+    note('Сначала замкните контур или отмените рисование.')
+    return
+  }
   set({ view: v, dims: v === 'plan' || get().dims, edit: false, pose: closed, action: { name: 'view' } })
 }
 export function choose(id: string, section?: number) {
@@ -98,6 +112,7 @@ export function choose(id: string, section?: number) {
   const inside = same && s.pose.inside
   set({
     id,
+    target: undefined,
     preview: '',
     compact: false,
     dims: id && !same ? true : s.dims,
@@ -123,6 +138,8 @@ export function finish() {
     note(warning)
     return
   }
+  if (before !== p && p.items.some((o) => o.id === get().id && blocked(o, p.room)))
+    note('Предмет может перекрывать окно или дверь.')
   if (before !== p) set({ past: history(past, before), future: [] })
   set({ before: undefined })
   persist()
@@ -171,22 +188,37 @@ export function change(update: Partial<Item>, magnet = false) {
   }
   commit({ ...s.p, items: s.p.items.map((i) => (i.id === o.id ? next : i)) })
   if (warning) set({ warning })
+  else if (!s.before && blocked(next, s.p.room)) note('Предмет может перекрывать окно или дверь.')
 }
-export function room(update: Partial<Room>) {
-  const { p } = get(),
-    r = { ...p.room, ...update },
-    next = resizeRoom(p, r)
-  if (next) {
-    commit(next)
-    if (next.items.some((v, i) => v.x !== p.items[i].x || v.z !== p.items[i].z))
-      note('Мебель сдвинута внутрь комнаты. Проверьте план.')
-  } else note('Не хватает места. Измените проёмы или переставьте мебель.')
+export function room(update: Partial<Room>, base = get().before ?? get().p) {
+  const old = base.room
+  let r = { ...old, ...update }
+  if (!update.vertices && (update.w !== undefined || update.d !== undefined))
+    r = scaleRoom(old, r.w, r.d)
+  if (update.h !== undefined)
+    r.obstacles = r.obstacles.map((a) => (a.y === 0 && a.h === old.h ? { ...a, h: r.h } : a))
+  const error = lockedError(old, r) || invalidRoom(r)
+  if (error) {
+    note(error)
+    return false
+  }
+  const next = resizeRoom(base, r)
+  if (!next) {
+    note('Мебель не помещается. Измените габариты или переставьте предметы.')
+    return false
+  }
+  commit(next)
+  if (next.items.some((v, i) => v !== base.items[i]))
+    note('Часть мебели сдвинута внутрь комнаты. Проверьте план.')
+  return true
 }
 export function add(sku: string, source?: Item, fromCatalog = false) {
   const { p } = get()
   const item = source ? { ...source, id: uid() } : make(sku)
   if (!source || fromCatalog) {
-    item.z = -p.room.d / 2 + item.d / 2 + 16
+    const box = extent(p.room.vertices)
+    item.x = box.x
+    item.z = box.back + item.d / 2 + 16
     if (item.h > p.room.h) {
       note('Изделие выше потолка. Уменьшите высоту.')
       return
@@ -201,6 +233,7 @@ export function add(sku: string, source?: Item, fromCatalog = false) {
   commit({ ...p, items: [...p.items, next] })
   set({ edit: false })
   choose(next.id)
+  if (blocked(next, p.room)) note('Предмет может перекрывать окно или дверь.')
   if (fromCatalog) set({ tab: 3, tool: 'move' })
   if (get().view !== 'plan') action('focus')
 }
@@ -216,6 +249,8 @@ export function replace(p: Project, isDemo = false) {
     id: '',
     preview: '',
     detail: 0,
+    target: undefined,
+    sketch: undefined,
     compact: false,
     dims: !isDemo,
     pose: closed,

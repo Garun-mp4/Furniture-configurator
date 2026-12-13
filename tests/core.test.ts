@@ -126,7 +126,7 @@ test('Поворот, касание, стены, привязка, высота
 test('Уменьшение комнаты не удаляет предметы, конфликт проёмов блокируется', () => {
   const p = demo()
   assert.ok(!resizeRoom(p, { ...emptyRoom(), h: 2100 }))
-  const q = resizeRoom(p, { ...emptyRoom(), w: 4000, d: 4000 })!
+  const q = resizeRoom(p, emptyRoom(4000, 4000))!
   assert.equal(q.items.length, p.items.length)
   assert.ok(q.items.every((o) => !problem(o, q)))
   assert.ok(!validOpening({ ...p.room.openings[0], id: 'dup' }, p.room))
