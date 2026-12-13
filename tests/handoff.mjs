@@ -6,7 +6,35 @@ import { mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 
 mkdirSync('artifacts', { recursive: true })
 const origin = 'http://127.0.0.1:4196'
-const server = await preview({ preview: { host: '127.0.0.1', port: 4196, strictPort: true } })
+const { tsImport } = await import('tsx/esm/api')
+const { manager } = await tsImport('../server/telegram.ts', import.meta.url)
+const deliveries = []
+const testApi = manager(
+  { TELEGRAM_BOT_TOKEN: '123:fake', TELEGRAM_CHAT_ID: '999' },
+  async (url, { body }) => {
+    deliveries.push({ url, body })
+    return Response.json(
+      deliveries.length === 1 ? { ok: false } : { ok: true, result: { message_id: 123 } },
+    )
+  },
+)
+const offline = manager({})
+let online = false
+const server = await preview({
+  configFile: false,
+  plugins: [
+    {
+      name: 'test-delivery',
+      enforce: 'pre',
+      configurePreviewServer(s) {
+        s.middlewares.use('/api/project', (req, res) => {
+          void (online ? testApi : offline)(req, res)
+        })
+      },
+    },
+  ],
+  preview: { host: '127.0.0.1', port: 4196, strictPort: true },
+})
 const browser = await chromium.launch({ channel: process.env.CHROME || 'chrome' })
 const errors = []
 const destinations = []
@@ -21,7 +49,15 @@ async function session(mobile = false) {
     page.setDefaultTimeout(15000)
     page.on('pageerror', (e) => errors.push(e.message))
     page.on('console', (m) => {
-      if (m.type() === 'error') errors.push(m.text())
+      if (m.type() === 'error') {
+        if (
+          m.location().url === origin + '/api/project' &&
+          m.text().includes('502 (Bad Gateway)') &&
+          deliveries.length === 1
+        )
+          return
+        errors.push(m.text())
+      }
     })
   })
   // No requests to actual messengers. Exercise normal new-tab navigation using a local response.
@@ -215,6 +251,7 @@ try {
   assert.deepEqual(await saved(page), data)
   console.log('Both simulated chats, invalid ZIP, import and reload OK')
   await web.context().close()
+  online = true
   const mobile = await session(true)
   await mobile.goto(origin)
   await mobile.locator('.hero .current').evaluate((el) => el.decode())
@@ -242,6 +279,28 @@ try {
   await editor.locator('dialog .bundle').waitFor()
   await shot(editor, 'chats-mobile')
   assert(await editor.locator('dialog').evaluate((el) => el.scrollWidth === el.clientWidth))
+  const send = by(editor, 'Отправить проект')
+  const field = editor.getByLabel('Телефон или Telegram для ответа')
+  await field.fill('не номер')
+  assert(await send.isDisabled())
+  await field.fill('@test_reply')
+  const failed = editor.waitForResponse(
+    (r) => r.url() === origin + '/api/project' && r.request().method() === 'POST',
+  )
+  await send.click()
+  assert.equal((await failed).status(), 502)
+  await editor.locator('dialog [role=alert]').waitFor()
+  await send.click()
+  await editor.getByRole('heading', { name: 'Проект отправлен' }).waitFor()
+  assert.equal(deliveries.length, 2)
+  const { url, body } = deliveries[1]
+  assert.equal(url, 'https://api.telegram.org/bot123:fake/sendDocument')
+  assert.equal(body.get('chat_id'), '999')
+  assert(body.get('caption').includes('@test_reply'))
+  const received = unzipSync(new Uint8Array(await body.get('document').arrayBuffer()))
+  assert.deepEqual(Object.keys(received).sort(), Object.keys(files).sort())
+  assert.equal(JSON.parse(strFromU8(received['project.json'])).items.length, 4)
+  console.log('Telegram test API received contact and five files, retry OK')
   await editor.context().close()
   assert.deepEqual(errors, [])
   console.log('Mobile layout, editor, archive and console OK')

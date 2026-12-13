@@ -1,5 +1,14 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv, type ViteDevServer, type PreviewServer } from 'vite'
+import { tsImport } from 'tsx/esm/api'
+async function setup(server: ViteDevServer | PreviewServer) {
+  const { manager } = await tsImport('./server/telegram.ts', import.meta.url)
+  const api = manager(loadEnv(server.config.mode, process.cwd(), 'TELEGRAM_'))
+  server.middlewares.use('/api/project', (req, res) => {
+    void api(req, res)
+  })
+}
 export default defineConfig({
+  plugins: [{ name: 'project-handoff', configureServer: setup, configurePreviewServer: setup }],
   build: {
     rolldownOptions: {
       input: { site: 'index.html', configurator: 'configurator/index.html' },
