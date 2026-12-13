@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { doorSwing } from '../core/door'
 import { at, axisRect, depth, edges, extent, next, dot, degrees } from '../core/outline'
 import { finishes, wood, type Room, rad } from '../core/model'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -42,6 +43,7 @@ export function shadow(w: number, d: number, alpha: number) {
 }
 export function buildRoom(r: Room, floorMap: T.Texture, forest: T.Texture, plan: boolean) {
   const root = new T.Group()
+  const leaves = new Map<string, { leaf: T.Group; angle: number }>()
   const list = edges(r),
     sides: T.Group[] = []
   const rect = axisRect(r),
@@ -207,13 +209,23 @@ export function buildRoom(r: Room, floorMap: T.Texture, forest: T.Texture, plan:
         left = b
         const door = o.type === 'door'
         if (door) {
-          box(g, charcoal, mid, o.h / 2, -35, o.w, o.h, 40)
-          box(g, trim, mid, o.h / 2, -7, o.w - 16, o.h - 16, 32, 3)
+          const { sign, side, sweep } = doorSwing(o, e)
+          const leaf = new T.Group()
+          const pivotX = sign === 1 ? a + 6 : b - 6
+          leaf.position.set(pivotX, 0, side === 1 ? 10 : -wallDepth)
+          g.add(leaf)
+          leaves.set(o.id, { leaf, angle: -sweep * 0.72 })
+          const faceZ = -side * 20
+          box(leaf, trim, mid - pivotX, o.h / 2, faceZ, o.w - 16, o.h - 16, 40, 3).castShadow = true
+          for (const x of [a + 3, b - 3]) box(g, frame, x, o.h / 2, -wallDepth / 2, 6, o.h, wallDepth)
+          box(g, frame, mid, top - 3, -wallDepth / 2, o.w, 6, wallDepth)
           box(g, frame, mid, top, 12, o.w + 106, 58, 25, 3)
           for (const x of [a - 25, b + 25]) box(g, frame, x, top / 2, 12, 56, top, 25, 3)
-          const knob = box(g, charcoal, o.hinge === 'left' ? b - 88 : a + 88, 1010, 31, 56, 56, 40, 20)
-          knob.castShadow = true
-          box(g, charcoal, o.hinge === 'left' ? b - 145 : a + 145, 1010, 58, 145, 21, 24, 9)
+          for (const face of [-1, 1]) {
+            box(leaf, charcoal, sign * (o.w - 94), 1010, faceZ + face * 40, 56, 56, 40, 20).castShadow =
+              true
+            box(leaf, charcoal, sign * (o.w - 151), 1010, faceZ + face * 66, 145, 21, 24, 9)
+          }
         } else {
           const view = new T.MeshBasicMaterial({ map: forest, color: new T.Color(3.2, 3.2, 3.1) })
           const outside = new T.Mesh(new T.PlaneGeometry(o.w, o.h), view)
@@ -284,8 +296,9 @@ export function buildRoom(r: Room, floorMap: T.Texture, forest: T.Texture, plan:
     })
   return {
     root,
-    update(p: T.Vector3, plan: boolean) {
+    update(p: T.Vector3, plan: boolean, preview: string) {
       if (!ceiling) return
+      for (const [id, { leaf, angle }] of leaves) leaf.rotation.y = id === preview ? angle : 0
       ceiling.visible = !plan && p.y < r.h - 35
       list.forEach((e, i) => {
         sides[i].visible = !plan && depth(e, p) >= 0

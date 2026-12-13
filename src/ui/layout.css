@@ -220,6 +220,25 @@
 .fit .primary {
   margin-bottom: 10px;
 }
+.door-settings {
+  padding: 0 0 6px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 6px;
+}
+.door-settings h3 {
+  font-size: 15px;
+  margin-bottom: 10px;
+}
+.door-settings small {
+  line-height: 1.35;
+}
+.door-settings .seg button {
+  font-size: 14px;
+  min-height: 38px;
+}
+.door-settings .wide {
+  font-size: 14px;
+}
 .opening-warning {
   margin: 4px 0;
   color: #884311;

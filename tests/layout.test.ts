@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { emptyRoom, type Room, type Project, type Obstacle } from '../src/core/model'
 import { demo, make } from '../src/core/catalog'
+import { doorSwing } from '../src/core/door'
+import { summary } from '../src/core/price'
 import { parse } from '../src/core/storage'
 import {
   edges,
@@ -147,6 +149,55 @@ test('Колонна, высота подоконника, перекрытие 
   assert.equal(invalidRoom(r), '')
   assert.ok(invalidRoom({ ...r, obstacles: [{ ...column, x: 1900 }] }))
   assert.equal(blocked({ ...o, z: -1600 }, attached)?.id, 'door')
+})
+test('Четыре варианта открывания на прямой и косой стенах, отражение и сохранение', () => {
+  const slant = preset(base, 'Со скосом')
+  for (const [r, e] of [
+    [base, wall(base)],
+    [slant, wall(slant, 1)],
+  ] as const) {
+    for (const hinge of ['left', 'right'] as const)
+      for (const swing of ['in', 'out'] as const) {
+        const o = { ...attached.openings[0], hinge, swing, wall: e.id, offset: 200 }
+        const { pivot, tip, start, sweep } = doorSwing(o, e)
+        const t = hinge === 'left' ? 200 : 1000
+        assert.deepEqual(pivot, at(e, t))
+        assert.deepEqual(tip, at(e, t, swing === 'in' ? 800 : -800))
+        assert.ok(
+          dist(tip, {
+            x: pivot.x + 800 * Math.cos(start + sweep),
+            z: pivot.z + 800 * Math.sin(start + sweep),
+          }) < 0.01,
+        )
+        const room = { ...r, openings: [o] },
+          mirror = transform(room, true)
+        assert.equal(mirror.openings[0].swing, swing)
+        assert.notEqual(mirror.openings[0].hinge, hinge)
+        const p = parse(JSON.stringify(project(room)))
+        assert.deepEqual(p.room.openings, [o])
+        assert.ok(
+          summary(p).includes(
+            'открывание ' +
+              (swing === 'out' ? 'наружу' : 'внутрь') +
+              ', петли ' +
+              (hinge === 'left' ? 'слева' : 'справа'),
+          ),
+        )
+      }
+  }
+})
+test('Зона открывания зависит от петель, порог остаётся свободным для прохода', () => {
+  const door = attached.openings[0]
+  const left = { ...attached, openings: [{ ...door, hinge: 'left' as const }] }
+  const outward = { ...attached, openings: [{ ...door, swing: 'out' as const }] }
+  for (const kind of ['column', 'round'] as const) {
+    const test = { ...column, kind, w: 80, d: 80, x: 1420, z: -1310, angle: 35 }
+    assert.equal(blocked(test, attached)?.id, door.id)
+    assert.equal(blocked(test, left), undefined)
+    assert.equal(blocked(test, outward), undefined)
+    assert.ok(blocked({ ...test, z: -1920 }, outward))
+    assert.equal(blocked({ ...test, y: 2200, h: 200 }, attached), undefined)
+  }
 })
 test('Переход с v1 на v2 и восстановление сложной формы из JSON', () => {
   const p = demo()

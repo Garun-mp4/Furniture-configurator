@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { axisRect, extent as bounds } from '../core/outline'
-import { rad, type Point, type Room, type Item } from '../core/model'
+import { at, edge, axisRect, extent as bounds } from '../core/outline'
+import { rad, type Opening, type Point, type Room, type Item } from '../core/model'
 export type View = '3d' | 'plan' | 'ortho'
 export type Tool = 'pick' | 'move' | 'turn' | 'pan'
 export class CameraRig {
@@ -68,7 +68,34 @@ export class CameraRig {
     this.controls.target.x += center.x
     this.controls.target.z += center.z
     this.ortho.zoom = plan ? 4250 / extent : 4100 / Math.max(h, extent)
+    if (plan) this.fitDoorArcs(room)
     this.camera.updateProjectionMatrix()
+    this.controls.update()
+  }
+  fitDoorArcs(r: Room) {
+    const cam = this.ortho
+    for (const o of r.openings) {
+      if (o.type !== 'door' || o.swing !== 'out') continue
+      const e = edge(r, o.wall)!
+      for (const t of [o.offset, o.offset + o.w]) {
+        const end = at(e, t, -o.w)
+        cam.zoom = Math.min(
+          cam.zoom,
+          (cam.right * 0.88) / Math.max(1, Math.abs(end.x - cam.position.x)),
+          (cam.top * 0.78) / Math.max(1, Math.abs(end.z - cam.position.z)),
+        )
+      }
+    }
+    cam.updateProjectionMatrix()
+  }
+  focusDoor(r: Room, o: Opening) {
+    const e = edge(r, o.wall)!,
+      mid = o.offset + o.w / 2
+    const target = at(e, mid),
+      distance = Math.max(o.h * (this.height < 460 ? 1.95 : 1.64), o.w * 1.95)
+    const p = at(e, mid, distance)
+    this.controls.target.set(target.x, o.h * 0.47, target.z)
+    this.camera.position.set(p.x, Math.min(o.h * 0.8, r.h - 120), p.z)
     this.controls.update()
   }
   frameSketch(points: Point[], force = false) {

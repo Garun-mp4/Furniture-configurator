@@ -69,10 +69,10 @@ export function studio(canvas: HTMLCanvasElement, invalidate: () => void) {
     scene.add(room.root)
     invalidate()
   }
-  function render() {
+  function render(preview: string) {
     // The plan uses its own interactive overlay. Build the wall meshes only in 3D.
     if (planOnly !== (rig.view === 'plan') && current) setRoom(current)
-    room?.update(rig.camera.position, rig.view === 'plan')
+    room?.update(rig.camera.position, rig.view === 'plan', preview)
     gl.render(scene, rig.camera)
   }
   return {

@@ -37,7 +37,7 @@ import {
 } from '../core/store'
 import { download, parse } from '../core/storage'
 import { cost, total } from '../core/price'
-import { Field, Palette, Select, Switch, Thumb } from './controls'
+import { Field, Palette, Seg, Select, Switch, Thumb } from './controls'
 
 function Catalog() {
   const [query, search] = useState(''),
@@ -214,7 +214,11 @@ function RoomPanel() {
     <>
       <h2>Окна и двери</h2>
       <div className="scroll">
-        <p>Переместите проём на плане или введите точное положение.</p>
+        <p>
+          {mode === 'plan'
+            ? 'Переместите проём на плане или введите точное положение.'
+            : 'Переключитесь на план, чтобы перетащить проём.'}
+        </p>
         <section>
           {r.openings.map((o, i) => {
             const change = (patch: Partial<typeof o>) =>
@@ -224,13 +228,47 @@ function RoomPanel() {
                 key={o.id}
                 open={o.id === get().opening || undefined}
                 onToggle={(e) => {
-                  if (e.currentTarget.open && get().opening !== o.id) set({ opening: o.id })
+                  if (e.currentTarget.open) {
+                    if (get().opening !== o.id) set({ opening: o.id })
+                    if (o.type === 'door' && get().mobile)
+                      e.currentTarget.scrollIntoView({ block: 'start' })
+                  } else if (get().opening === o.id) set({ opening: '' })
                 }}
               >
                 <summary>{(o.type === 'door' ? 'Дверь' : 'Окно') + ' ' + (i + 1)}</summary>
                 {[...r.obstacles, ...get().p.items].some((v) => blocks(v, o, r)) && (
                   <div className="opening-warning">
-                    Проверьте проём. Рядом стоит мебель или препятствие.
+                    {o.type === 'door'
+                      ? 'Мебель или препятствие мешает открыванию или проходу.'
+                      : 'Проверьте проём. Рядом стоит мебель или препятствие.'}
+                  </div>
+                )}
+                {o.type === 'door' && (
+                  <div className="door-settings">
+                    <h3>Открывание двери</h3>
+                    <Seg
+                      labels={['Внутрь', 'Наружу']}
+                      index={o.swing === 'out' ? 1 : 0}
+                      on={(i) => {
+                        if (i !== Number(o.swing === 'out')) change({ swing: i ? 'out' : 'in' })
+                      }}
+                    />
+                    <Select
+                      label="Петли"
+                      v={o.hinge ?? 'right'}
+                      options={{ left: 'Слева', right: 'Справа' }}
+                      on={(hinge) => change({ hinge })}
+                    />
+                    <small>Сторона петель указана из комнаты, лицом к двери.</small>
+                    <button
+                      className="wide draw"
+                      onClick={() => {
+                        set({ opening: o.id })
+                        view(mode === 'plan' ? '3d' : 'plan')
+                      }}
+                    >
+                      {mode === 'plan' ? 'Показать открытой в 3D' : 'Вернуться на план'}
+                    </button>
                   </div>
                 )}
                 <Select
@@ -262,14 +300,6 @@ function RoomPanel() {
                   max={r.h - o.sill}
                   on={(h) => change({ h })}
                 />
-                {o.type === 'door' && (
-                  <Select
-                    label="Петли"
-                    v={o.hinge ?? 'right'}
-                    options={{ left: 'Слева', right: 'Справа' }}
-                    on={(hinge) => change({ hinge })}
-                  />
-                )}
                 {o.type === 'window' && (
                   <Field
                     label="Подоконник"

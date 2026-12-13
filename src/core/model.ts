@@ -111,6 +111,7 @@ export const openingSchema = z.object({
   id: idSchema,
   wall: idSchema,
   hinge: z.enum(['left', 'right']).optional(),
+  swing: z.enum(['in', 'out']).optional(),
   type: z.enum(['window', 'door']),
   offset: mm,
   w: mm,

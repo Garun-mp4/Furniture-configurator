@@ -33,6 +33,7 @@ import {
   type Edge,
   type Segment,
 } from './outline'
+import { hitsSwing } from './door'
 import { catalog, family, limits, normalize } from './catalog'
 type Body = Item | Obstacle
 const round = (o: Body) => 'kind' in o && (o.kind === 'pipe' || o.kind === 'round')
@@ -141,7 +142,10 @@ export function aligned(o: Body, e: Edge, center = false) {
 export function blocks(o: Body, a: Opening, r: Room) {
   if (o.y >= a.sill + a.h || o.y + o.h <= a.sill) return false
   const e = edge(r, a.wall)!
-  const d = a.type === 'window' ? 140 : Math.min(900, a.w)
+  if (a.type === 'door' && (round(o) ? hitsSwing(a, e, [o], o.w / 2) : hitsSwing(a, e, footprint(o))))
+    return true
+  // Leave a clear threshold even if the leaf swings away from the furniture.
+  const d = 140
   const zone: Obstacle = {
     id: a.id,
     kind: 'partition',

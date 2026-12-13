@@ -1,4 +1,5 @@
 import type { Point, Room } from '../core/model'
+import { doorSwing } from '../core/door'
 import { fmt } from '../core/model'
 import {
   direction,
@@ -113,13 +114,21 @@ export function renderPlan(
     line(c, a, b, warning ? '#dc6624' : op.id === opening ? blue : door ? '#ececf0' : '#72a2ca', 14)
     line(c, a, b, '#fff', 8)
     if (door) {
-      const left = op.hinge === 'left',
-        pivot = left ? a : b,
-        t = Math.atan2(e.u.z, e.u.x)
-      const tip = project(at(e, op.offset + (left ? 0 : op.w), op.w))
-      line(c, pivot, tip, '#61646c', 1.5)
+      const swing = doorSwing(op, e),
+        pivot = project(swing.pivot),
+        tip = project(swing.tip)
+      const active = op.id === opening
+      const color = warning ? '#cc5712' : active ? blue : '#565b65'
       c.beginPath()
-      c.arc(...pivot, op.w * scale, t + (left ? 0 : Math.PI / 2), t + (left ? Math.PI / 2 : Math.PI))
+      c.moveTo(...pivot)
+      c.arc(...pivot, op.w * scale, swing.start, swing.start + swing.sweep, swing.sweep < 0)
+      c.closePath()
+      c.fillStyle = color + (active ? '22' : '0e')
+      c.fill()
+      line(c, pivot, tip, color, active ? 3 : 2)
+      c.beginPath()
+      c.arc(...pivot, op.w * scale, swing.start, swing.start + swing.sweep, swing.sweep < 0)
+      c.lineWidth = 1.5
       c.setLineDash([5, 4])
       c.stroke()
       c.setLineDash([])
@@ -154,8 +163,16 @@ export function renderPlan(
       const [mx, my] = project(at(e, e.length / 2)),
         active = e === selected
       const gapX = 24 + Math.abs(e.n.x) * (w < 500 ? 11 : 21)
-      const x = Math.min(w - 39, Math.max(39, mx - e.n.x * gapX)),
-        y = Math.max(15, Math.min(h - 15, my - e.n.z * 26))
+      const inward = r.openings.some(
+        (o) =>
+          o.wall === e.id &&
+          o.type === 'door' &&
+          o.swing === 'out' &&
+          Math.abs(e.length / 2 - o.offset - o.w / 2) * scale < (o.w * scale) / 2 + 40,
+      )
+      const side = inward ? 1 : -1
+      const x = Math.min(w - 39, Math.max(39, mx + side * e.n.x * gapX)),
+        y = Math.max(15, Math.min(h - 15, my + side * e.n.z * 26))
       if (
         !active &&
         (e.length * scale < 40 ||

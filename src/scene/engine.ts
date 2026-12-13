@@ -34,6 +34,18 @@ export function mount(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
     active?.dispose()
   }
 }
+function previewDoor(s: ReturnType<typeof get>) {
+  if (
+    s.view !== '3d' ||
+    s.panel !== 'Комната' ||
+    s.detail !== 1 ||
+    s.id ||
+    s.compact ||
+    (s.mobile && !s.sheet)
+  )
+    return
+  return s.p.room.openings.find((o) => o.id === s.opening && o.type === 'door')
+}
 function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
   let raf = 0,
     last = 0,
@@ -147,13 +159,14 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
         invalidate()
         gl.shadowMap.needsUpdate = true
       }
-    app.render()
+    const door = previewDoor(s)
+    app.render(door?.id ?? '')
     overlay(
       labels,
       rig.camera,
       s.p.room,
       selected(),
-      s.dims,
+      s.dims && !door,
       rig.view === 'plan',
       !!s.warning,
       s.pose.inside ? s.pose.section : -1,
@@ -211,6 +224,13 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
       o
     )
       rig.focus(o)
+    const door = previewDoor(s),
+      lastDoor = previewDoor(prev)
+    if (door && (door.id !== lastDoor?.id || door.wall !== lastDoor.wall || cmd === 'view'))
+      rig.focusDoor(s.p.room, door)
+    if (door !== lastDoor) gl.shadowMap.needsUpdate = true
+    if (s.view === 'plan' && !s.before && s.p.room.openings !== (prev.before ?? prev.p).room.openings)
+      rig.fitDoorArcs(s.p.room)
     if (cmd === '+' || cmd === '-') {
       const k = cmd === '+' ? 0.83 : 1.2
       if (rig.view === '3d')
@@ -242,6 +262,7 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
       dirty = true
     if (
       dirty ||
+      door !== lastDoor ||
       s.panel !== prev.panel ||
       s.target !== prev.target ||
       s.sketch !== prev.sketch ||

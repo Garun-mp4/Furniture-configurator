@@ -94,7 +94,14 @@ export function summary(p: Project) {
         [o.w, o.h].map(Math.round).join(' × ') +
         ' мм, от пола ' +
         o.sill +
-        ' мм',
+        ' мм' +
+        (o.type === 'door'
+          ? ', открывание ' +
+            (o.swing === 'out' ? 'наружу' : 'внутрь') +
+            ', петли ' +
+            (o.hinge === 'left' ? 'слева' : 'справа') +
+            ' со стороны комнаты'
+          : ''),
     ),
     ...p.room.obstacles.map(
       (a) =>
