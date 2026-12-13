@@ -1,0 +1,256 @@
+import { create } from 'zustand'
+import { load, save } from './storage'
+import { demo, make, normalize, catalog } from './catalog'
+import { findPlace, problem, resizeRoom, snap } from './placement'
+import { uid, type Item, type Project, type Room } from './model'
+import type { Tool, View } from '../scene/camera'
+import { closed, type Pose } from '../scene/furniture'
+export type Panel = 'Мебель' | 'Комната' | 'Отделка' | 'Проект' | ''
+export type Quality = 'Авто' | 'Низкое' | 'Среднее' | 'Высокое'
+export type Dialog =
+  'Смета' | 'Управление' | 'Сохранить' | 'Проекты' | 'Новая комната' | 'Очистка' | 'Демонстрация' | ''
+type State = {
+  preview: string
+  detail: number
+  opening: string
+  compact: boolean
+  p: Project
+  id: string
+  panel: Panel
+  tab: number
+  view: View
+  tool: Tool
+  pose: Pose
+  edit: boolean
+  grid: boolean
+  dims: boolean
+  magnet: boolean
+  quality: Quality
+  dialog: Dialog
+  past: Project[]
+  future: Project[]
+  before?: Project
+  warning: string
+  info: string
+  saved: string
+  copy?: Item
+  action: { name: string }
+  mobile: boolean
+  sheet: boolean
+  full: boolean
+  restoreError: boolean
+}
+let initial: Project | undefined,
+  error = false
+try {
+  initial = load()
+} catch {
+  error = true
+}
+const p = initial || demo()
+const mobile = typeof matchMedia !== 'undefined' && matchMedia('(max-width: 1000px)').matches
+export const useStore = create<State>(() => ({
+  p,
+  preview: '',
+  detail: 0,
+  opening: '',
+  compact: false,
+  id: '',
+  panel: mobile ? '' : 'Мебель',
+  tab: 0,
+  view: '3d',
+  tool: 'pick',
+  pose: closed,
+  edit: false,
+  grid: false,
+  dims: false,
+  magnet: true,
+  quality: 'Авто',
+  dialog: '',
+  past: [],
+  future: [],
+  warning: '',
+  info: error ? 'Не удалось прочитать сохранение. Проверьте доступ к хранилищу.' : '',
+  saved: initial ? 'Сохранено' : '',
+  action: { name: '' },
+  mobile,
+  sheet: false,
+  full: false,
+  restoreError: error,
+}))
+export const get = useStore.getState,
+  set = useStore.setState
+export const selected = (s = get()) => s.p.items.find((o) => o.id === s.id)
+let timeout: ReturnType<typeof setTimeout>
+export function note(info: string) {
+  clearTimeout(timeout)
+  set({ info })
+  timeout = setTimeout(() => set({ info: '' }), 3800)
+}
+export const action = (name: string) => set({ action: { name } })
+export function view(v: View) {
+  set({ view: v, dims: v === 'plan' || get().dims, edit: false, pose: closed, action: { name: 'view' } })
+}
+export function choose(id: string, section?: number) {
+  const s = get()
+  if (s.edit && id !== s.id) return
+  const same = id === s.id
+  const inside = same && s.pose.inside
+  set({
+    id,
+    preview: '',
+    compact: false,
+    dims: id && !same ? true : s.dims,
+    pose: inside ? { ...s.pose, section: section ?? s.pose.section } : same ? s.pose : closed,
+    tab: inside ? 2 : same ? s.tab : 0,
+    sheet: !!id,
+    warning: '',
+    panel: s.mobile ? '' : s.panel,
+  })
+}
+export function begin() {
+  if (!get().before) set({ before: get().p })
+}
+function history(past: Project[], p: Project) {
+  return [...past.slice(-59), p]
+}
+export function finish() {
+  const { before, p, past, warning } = get()
+  if (!before) return
+  if (warning) {
+    set({ p: before, before: undefined, warning: '' })
+    persist()
+    note(warning)
+    return
+  }
+  if (before !== p) set({ past: history(past, before), future: [] })
+  set({ before: undefined })
+  persist()
+}
+export function commit(p: Project) {
+  const s = get()
+  set({ p, warning: '', saved: '', ...(!s.before ? { past: history(s.past, s.p), future: [] } : {}) })
+}
+export function travel(redo = false) {
+  finish()
+  const s = get(),
+    list = redo ? s.future : s.past,
+    p = list.at(-1)
+  if (!p) return
+  const id = p.items.some((o) => o.id === s.id) ? s.id : ''
+  set({
+    p,
+    id,
+    tab: 0,
+    preview: '',
+    pose: closed,
+    warning: '',
+    edit: false,
+    saved: '',
+    past: redo ? history(s.past, s.p) : list.slice(0, -1),
+    future: redo ? list.slice(0, -1) : history(s.future, s.p),
+  })
+}
+export function change(update: Partial<Item>, magnet = false) {
+  const s = get(),
+    o = selected(s)
+  if (!o) return
+  const { x, z, angle, y, body, front, hardware, decor } = { ...o, ...update }
+  let next = normalize(
+    catalog[o.sku].fixed ? { ...o, x, z, angle, y, body, front, hardware, decor } : { ...o, ...update },
+  )
+  if (magnet && s.magnet) next = snap(next, s.p)
+  if ((next.w !== o.w || next.d !== o.d || next.angle !== o.angle) && problem(next, s.p)) {
+    const alt = findPlace(next, s.p)
+    if (alt && Math.hypot(alt.x - o.x, alt.z - o.z) < Math.max(o.d, o.w) * 0.55) next = alt
+  }
+  const warning = problem(next, s.p)
+  if (warning && !s.before) {
+    note(warning)
+    return
+  }
+  commit({ ...s.p, items: s.p.items.map((i) => (i.id === o.id ? next : i)) })
+  if (warning) set({ warning })
+}
+export function room(update: Partial<Room>) {
+  const { p } = get(),
+    r = { ...p.room, ...update },
+    next = resizeRoom(p, r)
+  if (next) {
+    commit(next)
+    if (next.items.some((v, i) => v.x !== p.items[i].x || v.z !== p.items[i].z))
+      note('Мебель сдвинута внутрь комнаты. Проверьте план.')
+  } else note('Не хватает места. Измените проёмы или переставьте мебель.')
+}
+export function add(sku: string, source?: Item, fromCatalog = false) {
+  const { p } = get()
+  const item = source ? { ...source, id: uid() } : make(sku)
+  if (!source || fromCatalog) {
+    item.z = -p.room.d / 2 + item.d / 2 + 16
+    if (item.h > p.room.h) {
+      note('Изделие выше потолка. Уменьшите высоту.')
+      return
+    }
+    if (item.y + item.h > p.room.h) item.y = p.room.h - item.h
+  }
+  const next = findPlace(item, p)
+  if (!next) {
+    note('Нет свободного места. Увеличьте комнату или передвиньте мебель.')
+    return
+  }
+  commit({ ...p, items: [...p.items, next] })
+  set({ edit: false })
+  choose(next.id)
+  if (fromCatalog) set({ tab: 3, tool: 'move' })
+  if (get().view !== 'plan') action('focus')
+}
+export function drop() {
+  const { p, id } = get()
+  if (!id) return
+  commit({ ...p, items: p.items.filter((o) => o.id !== id) })
+  set({ edit: false, id: '', pose: closed, sheet: false })
+}
+export function replace(p: Project, isDemo = false) {
+  commit(p)
+  set({
+    id: '',
+    preview: '',
+    detail: 0,
+    compact: false,
+    dims: !isDemo,
+    pose: closed,
+    edit: false,
+    sheet: false,
+    dialog: '',
+    view: '3d',
+    action: { name: 'demo' },
+    panel: get().mobile ? '' : isDemo ? 'Мебель' : 'Комната',
+  })
+}
+export function persist() {
+  const { before, p, restoreError } = get()
+  if (before || restoreError) return
+  try {
+    save(p)
+    set({ saved: 'Сохранено' })
+  } catch {
+    set({ saved: 'Ошибка записи' })
+    note('Нет доступа к хранилищу или оно заполнено. Экспортируйте JSON.')
+  }
+}
+let timer: ReturnType<typeof setTimeout>
+useStore.subscribe((s, old) => {
+  if (s.p !== old.p && !s.before) {
+    clearTimeout(timer)
+    timer = setTimeout(persist, 350)
+  }
+})
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => {
+    finish()
+    persist()
+  })
+  window.addEventListener('pointerup', () => finish())
+  window.addEventListener('pointercancel', () => finish())
+  window.addEventListener('blur', () => finish())
+}

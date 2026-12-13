@@ -1,0 +1,382 @@
+import { createRoot } from 'react-dom/client'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  Minus,
+  Plus,
+  ChevronRight,
+  Copy,
+  Sofa,
+  Layers,
+  Box,
+  ChevronDown,
+  CloudCheck,
+  Folder,
+  Grid3X3,
+  Hand,
+  Maximize,
+  Minimize,
+  MousePointer2,
+  Move,
+  Redo2,
+  RotateCw,
+  Ruler,
+  Scan,
+  Trash2,
+  Undo2,
+  PanelsTopLeft,
+  Settings2,
+  Save,
+  Calculator,
+  Cuboid,
+  HelpCircle,
+  House,
+} from 'lucide-react'
+import {
+  useStore,
+  get,
+  set,
+  persist,
+  travel,
+  drop,
+  view,
+  add,
+  change,
+  selected,
+  action,
+  choose,
+  type Panel,
+} from './core/store'
+import { closed } from './scene/furniture'
+import { Left, Right } from './ui/Panels'
+
+import { Dialogs } from './ui/Dialogs'
+import { mount } from './scene/engine'
+import { total } from './core/price'
+import { rub } from './core/model'
+import '@fontsource-variable/inter/index.css'
+import './ui/style.css'
+function Icon({
+  title,
+  children,
+  click,
+  active,
+  disabled,
+}: {
+  title: string
+  children: ReactNode
+  click: () => void
+  active?: boolean
+  disabled?: boolean
+}) {
+  return (
+    <button aria-pressed={active} disabled={disabled} title={title} aria-label={title} onClick={click}>
+      {children}
+    </button>
+  )
+}
+function Scene() {
+  const canvas = useRef<HTMLCanvasElement>(null),
+    labels = useRef<HTMLCanvasElement>(null),
+    [error, fail] = useState(false)
+  useEffect(() => {
+    if (!canvas.current || !labels.current) return
+    if (!canvas.current.getContext('webgl2', { antialias: true })) {
+      fail(true)
+      return
+    }
+    try {
+      return mount(canvas.current, labels.current)
+    } catch (e) {
+      console.error(e)
+      fail(true)
+    }
+  }, [])
+  return (
+    <>
+      <canvas ref={canvas} aria-label="Трёхмерная комната" />
+      <canvas ref={labels} aria-hidden="true" />
+      {error && (
+        <div className="failure">
+          Для 3D нужен WebGL 2. Включите аппаратное ускорение и перезагрузите страницу. Проект можно
+          экспортировать в JSON.
+        </div>
+      )}
+      <div className="lost">
+        Восстановление графики… <button onClick={() => location.reload()}>Перезагрузить</button>
+      </div>
+    </>
+  )
+}
+function panel(p: Panel) {
+  const s = get()
+  const room = p === 'Комната' || p === 'Отделка'
+  set({
+    panel: s.panel === p ? '' : p,
+    sheet: false,
+    compact: false,
+    preview: '',
+    detail: 0,
+    id: '',
+    edit: false,
+    pose: closed,
+    dims: room || s.view === 'plan',
+    tool: 'pick',
+  })
+}
+function Header() {
+  const s = useStore()
+  return (
+    <header>
+      <div className="brand">
+        <button onClick={() => panel('Проект')}>
+          <span>{s.p.name}</span>
+          <ChevronDown />
+        </button>
+        <small>
+          <CloudCheck />
+          {s.saved || 'Автосохранение'}
+        </small>
+      </div>
+      <div className="views">
+        <Icon title="Перспектива" active={s.view !== 'plan'} click={() => view('3d')}>
+          <Box />
+          3D
+        </Icon>
+        <Icon title="Вид сверху" active={s.view === 'plan'} click={() => view('plan')}>
+          <PanelsTopLeft />
+          План
+        </Icon>
+      </div>
+      <div className="actions">
+        <Icon title="Отменить" disabled={!s.past.length} click={() => travel()}>
+          <Undo2 />
+        </Icon>
+        <Icon title="Повторить" disabled={!s.future.length} click={() => travel(true)}>
+          <Redo2 />
+        </Icon>
+        <button className="save" onClick={() => set({ dialog: 'Сохранить' })}>
+          <Save />
+          <span>Сохранить</span>
+        </button>
+        <button className="primary" onClick={() => set({ dialog: 'Смета' })}>
+          <Calculator />
+          <span>
+            К расчёту  {rub(total(s.p))} <ChevronRight />
+          </span>
+        </button>
+      </div>
+    </header>
+  )
+}
+function Nav() {
+  const s = useStore()
+  return (
+    <nav>
+      {(
+        [
+          ['Мебель', <Sofa />],
+          ['Комната', <House />],
+          ['Отделка', <Layers />],
+          ['Проект', <Folder />],
+        ] as const
+      ).map(([v, icon]) => (
+        <button key={v} aria-pressed={s.panel === v} onClick={() => panel(v)}>
+          {icon}
+          {v}
+        </button>
+      ))}
+      <button title="Как пользоваться" onClick={() => set({ dialog: 'Управление' })}>
+        <HelpCircle />
+        Помощь
+      </button>
+      {s.mobile && (
+        <button aria-pressed={s.sheet} onClick={() => set({ sheet: !s.sheet, panel: '' })}>
+          <Settings2 />
+          {s.id ? 'Предмет' : 'Список'}
+        </button>
+      )}
+    </nav>
+  )
+}
+function fullscreen() {
+  const full = !get().full
+  set({ full, sheet: false, panel: '' })
+  if (full) document.documentElement.requestFullscreen?.().catch(() => {})
+  else if (document.fullscreenElement) document.exitFullscreen()
+}
+function Tools() {
+  const s = useStore(),
+    o = selected(s)
+  return (
+    <>
+      {s.edit && (
+        <button className="exit primary" onClick={() => set({ edit: false, pose: closed })}>
+          В комнату
+        </button>
+      )}
+      <div className="toolbar">
+        <div>
+          {' '}
+          <Icon
+            title="Перемещение камеры"
+            active={s.tool === 'pan'}
+            click={() => set({ tool: s.tool === 'pan' ? 'pick' : 'pan' })}
+          >
+            <Hand />
+          </Icon>
+        </div>
+        <div>
+          <Icon title="Выбор" active={s.tool === 'pick'} click={() => set({ tool: 'pick' })}>
+            <MousePointer2 />
+          </Icon>
+          <Icon
+            title="Переместить предмет"
+            active={s.tool === 'move'}
+            click={() => set({ tool: 'move' })}
+          >
+            <Move />
+          </Icon>
+          <Icon
+            title="Поворот · тяните за предмет"
+            active={s.tool === 'turn'}
+            click={() => {
+              set({ tool: s.tool === 'turn' ? 'pick' : 'turn' })
+            }}
+          >
+            <RotateCw />
+          </Icon>
+          <Icon
+            title={o ? 'Фокус на предмете' : 'Исходный вид'}
+            click={() => action(o ? 'focus' : 'home')}
+          >
+            <Scan />
+          </Icon>
+          <Icon title="Размеры" active={s.dims} click={() => set({ dims: !s.dims })}>
+            <Ruler />
+          </Icon>
+          <Icon title="Сетка 250 мм" active={s.grid} click={() => set({ grid: !s.grid })}>
+            <Grid3X3 />
+          </Icon>
+          {o && (
+            <>
+              <Icon title="Дублировать" click={() => add(o.sku, o)}>
+                <Copy />
+              </Icon>
+              <Icon title="Удалить предмет" click={drop}>
+                <Trash2 />
+              </Icon>
+            </>
+          )}
+        </div>
+        <div>
+          <Icon title="Отдалить" click={() => action('-')}>
+            <Minus />
+          </Icon>
+          <Icon title="Приблизить" click={() => action('+')}>
+            <Plus />
+          </Icon>
+        </div>
+      </div>
+      <div className="extra">
+        <Icon
+          title="Обзор комнаты"
+          click={() => {
+            set({ edit: false })
+            action('home')
+          }}
+        >
+          <House />
+        </Icon>
+        <Icon
+          title="Ортографический вид"
+          active={s.view === 'ortho'}
+          click={() => view(s.view === 'ortho' ? '3d' : 'ortho')}
+        >
+          <Cuboid />
+        </Icon>
+        <Icon title="Полный экран" active={s.full} click={fullscreen}>
+          {s.full ? <Minimize /> : <Maximize />}
+        </Icon>
+      </div>
+      {s.tool !== 'pick' && (
+        <small className="hint">
+          {s.tool === 'turn'
+            ? 'Тяните предмет влево или вправо'
+            : s.tool === 'pan'
+              ? 'Перетаскивайте вид'
+              : 'Тяните предмет по полу'}
+        </small>
+      )}
+    </>
+  )
+}
+function keyboard(e: KeyboardEvent) {
+  const s = get(),
+    o = selected(s)
+  if (s.dialog || ['INPUT', 'SELECT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) return
+  if (e.ctrlKey || e.metaKey) {
+    if (e.code === 'KeyZ') travel(e.shiftKey)
+    else if (e.code === 'KeyY') travel(true)
+    else if (e.code === 'KeyS') set({ dialog: 'Сохранить' })
+    else if (e.code === 'KeyD' && o) add(o.sku, o)
+    else return
+    e.preventDefault()
+  } else if (e.key === 'Escape') {
+    if (s.full) set({ full: false })
+    else if (s.edit) set({ edit: false, pose: closed })
+    else {
+      choose('')
+      set({ tool: 'pick' })
+    }
+  } else if (e.key === 'Delete') drop()
+  else if (e.code === 'KeyF') action('focus')
+  else if (e.code === 'KeyR' && o) change({ angle: o.angle + 90 })
+}
+function App() {
+  const s = useStore()
+  useEffect(() => {
+    const media = matchMedia('(max-width: 1000px)')
+    const resize = () =>
+      set({ mobile: media.matches, panel: media.matches ? '' : 'Мебель', sheet: false })
+    media.addEventListener('change', resize)
+    window.addEventListener('keydown', keyboard)
+    document.addEventListener('fullscreenchange', () => set({ full: !!document.fullscreenElement }))
+    if (!s.saved && !s.restoreError) persist()
+    return () => {
+      media.removeEventListener('change', resize)
+      window.removeEventListener('keydown', keyboard)
+    }
+  }, [])
+  const right = s.mobile ? s.sheet : !s.compact,
+    left = s.panel && (!s.mobile || !right)
+  return (
+    <div
+      className={
+        'app ' + (s.full ? 'full ' : '') + (left ? 'has-left ' : '') + (right ? 'has-right' : '')
+      }
+    >
+      {!s.full && <Header />}
+      <main>
+        {!s.full && <Nav />}
+        <div className="stage">
+          <Scene />
+          <Tools />
+          {(s.warning || s.info) && (
+            <div className={'toast ' + (s.warning ? 'warning' : '')} role="status">
+              {s.warning || s.info}
+            </div>
+          )}
+        </div>
+        {!s.full && left && <Left />}
+        {!s.full && right && <Right />}
+        {!s.mobile && s.compact && !s.full && (
+          <button className="reopen" onClick={() => set({ compact: false })}>
+            <Settings2 />
+          </button>
+        )}
+      </main>
+      <Dialogs />
+    </div>
+  )
+}
+createRoot(document.getElementById('root')!).render(<App />)

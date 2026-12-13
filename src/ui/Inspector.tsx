@@ -1,0 +1,574 @@
+import { useEffect, useRef, useState } from 'react'
+import {
+  ChevronRight,
+  Copy,
+  Focus,
+  X,
+  RotateCcw,
+  Trash2,
+  ClipboardPaste,
+  Scan,
+  Layers,
+} from 'lucide-react'
+import {
+  baseHeight,
+  capacity,
+  catalog,
+  doorRange,
+  doorsFor,
+  drawerLimit,
+  family,
+  inner,
+  isChest,
+  isRack,
+  isTable,
+  limits,
+  make,
+  resizeOne,
+  resizeSections,
+  shelfSpace,
+} from '../core/catalog'
+import { change, choose, set, useStore, action, note, add, drop, selected } from '../core/store'
+import { fmt, rub, finishes, type Item, type Section } from '../core/model'
+import { distances } from '../core/placement'
+import { cost } from '../core/price'
+import { Field, Count, Seg, Switch, Select, Palette, Thumb } from './controls'
+import { closed } from '../scene/furniture'
+
+function Dimensions({ o }: { o: Item }) {
+  const [a, b, c, d, e, f] = limits[family(o)]
+  function size(k: 'w' | 'h' | 'd', n: number) {
+    const next = { ...o, [k]: n }
+    if (k === 'h')
+      next.sections = o.sections.map((s) => ({
+        ...s,
+        shelves: s.shelves.map((v) => (v * inner(next)) / inner(o)),
+      }))
+    change(next)
+  }
+  return (
+    <section>
+      <h3>Габариты</h3>
+      <Field label={isTable(o) ? 'Длина' : 'Ширина'} v={o.w} min={a} max={b} on={(v) => size('w', v)} />
+      <Field label="Высота" v={o.h} min={c} max={d} on={(v) => size('h', v)} />
+      <Field
+        label={isTable(o) ? 'Ширина' : 'Глубина'}
+        v={o.d}
+        min={e}
+        max={f}
+        on={(v) => size('d', v)}
+      />
+    </section>
+  )
+}
+function Sections({ o }: { o: Item }) {
+  const pose = useStore((s) => s.pose)
+  const i = Math.min(o.sections.length - 1, Math.max(0, pose.section)),
+    s = o.sections[i]
+  const space = shelfSpace(o, s)
+  const edit = (patch: Partial<Section>) =>
+    change({ sections: o.sections.map((v, j) => (j === i ? { ...v, ...patch } : v)) })
+  const pick = (section: number) => set({ pose: { ...pose, inside: true, section } })
+  const widths = o.sections.map((v) => v.width)
+  return (
+    <section id="sections">
+      <h3>Наполнение</h3>
+      <div className="choices">
+        {o.sections.map((_, j) => (
+          <button key={j} aria-pressed={i === j} onClick={() => pick(j)}>
+            № {j + 1}
+          </button>
+        ))}
+      </div>
+      {widths.length > 1 && (
+        <Field
+          label="Ширина секции"
+          v={s.width}
+          min={230}
+          max={o.w - (widths.length + 1) * o.t - 230 * (widths.length - 1)}
+          on={(v) => {
+            const next = resizeOne(widths, i, v, 230)
+            change({ sections: o.sections.map((s, j) => ({ ...s, width: next[j] })) })
+          }}
+        />
+      )}
+      <Count
+        label="Полки"
+        v={s.shelves.length}
+        min={0}
+        max={space.max}
+        on={(n) => edit({ shelves: Array(n).fill(0) })}
+      />
+      {s.shelves.length > 0 && (
+        <>
+          <Select
+            label="Тип полок"
+            v={s.kind}
+            options={{ board: 'Обычные', glass: 'Стекло', half: 'Узкие' }}
+            on={(kind) => edit({ kind })}
+          />
+          <details>
+            <summary>Высота полок от дна</summary>
+            {s.shelves.map((y, j) => (
+              <Field
+                key={j}
+                label={'Полка ' + (j + 1)}
+                min={Math.ceil((s.shelves[j - 1] ?? space.start) + 100)}
+                max={Math.floor((s.shelves[j + 1] ?? space.end) - 100)}
+                v={y}
+                on={(v) => edit({ shelves: s.shelves.map((h, k) => (k === j ? v : h)) })}
+              />
+            ))}
+            <button className="link" onClick={() => edit({ shelves: s.shelves.map(() => 0) })}>
+              Распределить равномерно
+            </button>
+          </details>
+        </>
+      )}
+      {family(o) === 'wardrobe' && (
+        <>
+          <Count
+            label="Ящики"
+            v={s.drawers}
+            min={0}
+            max={Math.min(6, Math.floor((inner(o) - (s.rod ? 400 : 0) - 100) / 176))}
+            on={(drawers) => edit({ drawers })}
+          />
+          <Switch label="Штанга для одежды" v={s.rod} on={(rod) => edit({ rod })} />
+          {o.mode === 'swing' && (
+            <Switch label="Открытая секция" v={s.open} on={(open) => edit({ open })} />
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+function Wardrobe({ o }: { o: Item }) {
+  const { pose } = useStore(),
+    ward = family(o) === 'wardrobe'
+  const n = o.sections.length,
+    cap = capacity(o)
+  const [min, max] = doorRange(o)
+  function count(v: number) {
+    const next = resizeSections(o, v)
+    if (ward && o.doors.length === n) next.doors = doorsFor(o, v)
+    change(next)
+    set({ pose: { ...pose, section: Math.min(v - 1, pose.section) } })
+  }
+  return (
+    <>
+      <section>
+        <h3>Количество секций</h3>
+        <Seg
+          style="blue"
+          labels={Array.from({ length: Math.min(cap, 5) }, (_, j) => j + 1)}
+          index={n - 1}
+          on={(i) => count(i + 1)}
+        />
+        <details>
+          <summary>Дополнительные настройки</summary>
+          {ward && (
+            <>
+              {o.mode !== 'none' && (
+                <Switch
+                  label="Зеркальная секция"
+                  v={o.doors.some((d) => d.mirror)}
+                  on={(v) =>
+                    change({
+                      doors: o.doors.map((d, i) => ({
+                        ...d,
+                        mirror: v && i === Math.floor(n / 2) % o.doors.length,
+                      })),
+                    })
+                  }
+                />
+              )}
+              <Switch label="Внутренняя подсветка" v={o.light} on={(light) => change({ light })} />
+            </>
+          )}
+          <button
+            className={'wide ' + (pose.inside ? 'primary' : '')}
+            onClick={() => set({ tab: 2, pose: { ...closed, inside: true, section: 0 } })}
+          >
+            <Layers />
+            Настроить наполнение
+            <ChevronRight />
+          </button>
+          {ward && o.mode !== 'none' && (
+            <Switch
+              label="Открыть двери"
+              v={pose.doors}
+              on={(doors) => set({ pose: { ...pose, doors, inside: false, drawers: false } })}
+            />
+          )}
+        </details>
+      </section>
+      <section>
+        <Count label="Перегородки" min={0} max={cap - 1} v={n - 1} on={(v) => count(v + 1)} />
+        {ward ? (
+          <>
+            <Switch label="Антресоль" v={o.loft} on={(loft) => change({ loft })} />
+            <Select
+              label="Двери"
+              v={o.mode}
+              options={{ swing: 'Распашные', slide: 'Раздвижные', none: 'Без дверей' }}
+              on={(mode) => change({ mode })}
+            />
+            {o.mode !== 'none' && !o.sections.some((s) => s.open) && (
+              <Count
+                label="Количество дверей"
+                min={min}
+                max={max}
+                v={o.doors.length}
+                on={(n) => change({ doors: doorsFor(o, n) })}
+              />
+            )}
+          </>
+        ) : (
+          <Switch label="Задняя стенка" v={o.back} on={(back) => change({ back })} />
+        )}
+      </section>
+    </>
+  )
+}
+function Other({ o }: { o: Item }) {
+  return (
+    <section>
+      <h3>Конструкция</h3>
+      {isTable(o) && (
+        <>
+          <Select
+            label="Столешница"
+            v={o.top}
+            options={{ rect: 'Прямая', oval: 'Овальная', soft: 'С фаской' }}
+            on={(top) => change({ top, pedestal: top !== 'oval' && o.pedestal })}
+          />
+          <Select
+            label="Опоры"
+            v={o.legs}
+            options={{ square: 'Прямые', round: 'Круглые', slab: 'Панели', center: 'По центру' }}
+            on={(legs) => change({ legs, pedestal: legs !== 'center' && o.pedestal })}
+          />
+          {o.top !== 'oval' && o.legs !== 'center' && (
+            <Switch label="Тумба" v={o.pedestal} on={(pedestal) => change({ pedestal })} />
+          )}
+        </>
+      )}
+      {(isChest(o) || o.pedestal) && (
+        <>
+          <Count
+            label="Ящики"
+            v={o.heights.length}
+            min={1}
+            max={isTable(o) ? 3 : drawerLimit(o)}
+            on={(n) => change({ heights: Array(n).fill(0) })}
+          />
+          {isChest(o) && (
+            <>
+              <Switch label="Рамочные фасады" v={o.frame} on={(frame) => change({ frame })} />
+              {o.heights.length > 1 && (
+                <details>
+                  <summary>Высота ящиков</summary>
+                  {o.heights.map((v, i) => (
+                    <Field
+                      key={i}
+                      label={'Ящик ' + (i + 1)}
+                      v={v}
+                      min={88}
+                      max={o.h - baseHeight(o) - 2 * o.t - (o.heights.length - 1) * 88}
+                      on={(n) => change({ heights: resizeOne(o.heights, i, n, 88) })}
+                    />
+                  ))}
+                </details>
+              )}
+            </>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+function FinishPanel({ o }: { o: Item }) {
+  const [door, select] = useState(0),
+    j = Math.min(door, o.doors.length - 1),
+    d = o.doors[j]
+  const update = (patch: Partial<typeof d>) =>
+    change({ doors: o.doors.map((v, i) => (i === j ? { ...v, ...patch } : v)) })
+  return (
+    <>
+      <Palette label={isTable(o) ? 'Столешница' : 'Корпус'} v={o.body} on={(body) => change({ body })} />
+      {!isRack(o) && (!isTable(o) || o.pedestal) && (
+        <Palette
+          label="Фасады"
+          v={o.front}
+          on={(front) =>
+            change({ front, doors: o.doors.map((d) => ({ ...d, mat: front, color: undefined })) })
+          }
+        />
+      )}
+      {family(o) === 'wardrobe' && !catalog[o.sku].fixed && (
+        <section>
+          <h3>Двери</h3>
+          <Seg
+            labels={['Распашные', 'Купе', 'Без дверей']}
+            index={o.mode === 'none' ? 2 : o.mode === 'slide' ? 1 : 0}
+            on={(i) => change({ mode: i === 0 ? 'swing' : i === 1 ? 'slide' : 'none' })}
+          />
+          {o.mode !== 'none' && (
+            <>
+              <h3 style={{ marginTop: 16 }}>Отдельные двери</h3>
+              <div className="choices">
+                {o.doors.map((_, i) => (
+                  <button key={i} onClick={() => select(i)} aria-pressed={i === j}>
+                    № {i + 1}
+                  </button>
+                ))}
+              </div>
+              <Palette
+                label={'Дверь ' + (j + 1)}
+                v={d.mat}
+                on={(mat) => update({ mat, color: undefined })}
+              />
+              <label className="row">
+                Цвет двери
+                <input
+                  type="color"
+                  value={d.color || finishes[d.mat][1]}
+                  onChange={(e) => update({ color: e.target.value })}
+                />
+              </label>
+              <Switch label="Зеркало на двери" v={d.mirror} on={(mirror) => update({ mirror })} />
+            </>
+          )}
+        </section>
+      )}
+      {(isTable(o) || o.base === 'feet' || (!isRack(o) && o.handle !== 'none')) && (
+        <Palette
+          label={isTable(o) ? 'Опоры' : 'Фурнитура'}
+          v={o.hardware}
+          on={(hardware) => change({ hardware })}
+        />
+      )}
+    </>
+  )
+}
+function Position({ o }: { o: Item }) {
+  const { p, magnet, copy } = useStore()
+  const [l, r, b, f] = distances(o, p.room)
+  return (
+    <section>
+      <p>Перетащите предмет к нужной стене.</p>
+      <Field label="Поворот" v={o.angle} min={0} max={360} unit="°" on={(angle) => change({ angle })} />
+      <Field label="До левой стены" v={l} min={0} max={l + r} on={(v) => change({ x: o.x + v - l })} />
+      <Field label="До задней стены" v={b} min={0} max={b + f} on={(v) => change({ z: o.z + v - b })} />
+      {family(o) === 'wall' && (
+        <Field label="От пола" v={o.y} min={0} max={p.room.h - o.h} on={(y) => change({ y })} />
+      )}
+      <Switch label="Привязка" v={magnet} on={(magnet) => set({ magnet })} />
+      <small>
+        До стен, мм
+        <br />
+        Слева {fmt(l)} · справа {fmt(r)}
+        <br />
+        Сзади {fmt(b)} · спереди {fmt(f)}
+      </small>
+      <button className="wide" onClick={() => action('focus')}>
+        <Focus />В центре кадра
+      </button>
+      <button className="wide" onClick={() => add(o.sku, o)}>
+        <Copy />
+        Дублировать
+      </button>
+      <button
+        className="wide"
+        onClick={() => {
+          set({ copy: o })
+          note('Настройки скопированы')
+        }}
+      >
+        <ClipboardPaste />
+        Копировать настройки
+      </button>
+      {copy?.sku === o.sku && (
+        <button
+          className="wide"
+          onClick={() => change({ ...copy, id: o.id, x: o.x, z: o.z, y: o.y, angle: o.angle })}
+        >
+          Вставить настройки
+        </button>
+      )}
+      <button
+        className="wide"
+        onClick={() => {
+          change({ ...make(o.sku), id: o.id, x: o.x, z: o.z, y: o.y, angle: o.angle })
+          set({ pose: closed })
+        }}
+      >
+        <RotateCcw />
+        Сбросить настройки
+      </button>
+      <button className="wide" onClick={drop}>
+        <Trash2 />
+        Удалить предмет
+      </button>
+    </section>
+  )
+}
+export function Inspector() {
+  const s = useStore(),
+    o = selected(s)
+  const scroll = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    scroll.current?.scrollTo(0, 0)
+  }, [s.id, s.tab])
+  useEffect(() => {
+    if (s.pose.inside) scroll.current?.querySelector('#sections')?.scrollIntoView({ block: 'nearest' })
+  }, [s.pose.inside, s.pose.section])
+  if (!o) return null
+  const entry = catalog[o.sku],
+    fixed = entry.fixed,
+    ward = family(o) === 'wardrobe',
+    table = isTable(o)
+  const close = () => (s.edit ? set({ edit: false, pose: closed }) : choose(''))
+  const drawers =
+    o.sections.some((v) => v.drawers) || ((isChest(o) || o.pedestal) && o.heights.length > 0)
+  const prev = s.before ?? s.past.at(-1),
+    old = prev?.items.find((i) => i.id === o.id)
+  const delta = old ? cost(o).total - cost(old).total : 0
+  return (
+    <aside className="inspector pane">
+      {s.tab === 3 ? (
+        <h2>Расположение</h2>
+      ) : (
+        <>
+          <div className="product">
+            <Thumb sku={o.sku} />
+            <div>
+              <h3>{entry.name}</h3>
+              <small>{fixed ? 'Готовый' : 'Настраиваемый'}</small>
+            </div>
+            <button title="Закрыть" onClick={close}>
+              <X />
+            </button>
+          </div>
+          <Seg
+            labels={['Размеры', 'Отделка', !fixed && (ward || isRack(o)) ? 'Наполнение' : 'Положение']}
+            index={s.tab}
+            on={(tab) =>
+              set({
+                tab,
+                pose:
+                  tab === 2 && !fixed && (ward || isRack(o))
+                    ? { ...closed, inside: true, section: 0 }
+                    : closed,
+              })
+            }
+          />
+        </>
+      )}
+      <div className="scroll" ref={scroll}>
+        {s.tab === 0 ? (
+          <>
+            {fixed ? (
+              <section>
+                <h3>Фиксированные размеры</h3>
+                {[o.w, o.h, o.d].map(fmt).join(' × ')} мм
+              </section>
+            ) : (
+              <>
+                <Dimensions o={o} />
+                {ward || isRack(o) ? <Wardrobe o={o} /> : <Other o={o} />}
+              </>
+            )}
+            {['desk', 'dresser', 'hanging'].includes(o.sku) && (
+              <Switch label="Предметы декора" v={o.decor} on={(decor) => change({ decor })} />
+            )}
+            {drawers && (
+              <Switch
+                label="Выдвинуть ящики"
+                v={s.pose.drawers}
+                on={(drawers) =>
+                  set({ pose: { ...s.pose, drawers, inside: (ward && drawers) || s.pose.inside } })
+                }
+              />
+            )}
+            {!fixed && (
+              <section>
+                <Field
+                  label="Толщина"
+                  v={o.t}
+                  min={16}
+                  max={table ? 60 : 30}
+                  on={(t) => change({ t })}
+                />
+                {!table && family(o) !== 'wall' && (
+                  <Select
+                    label="Основание"
+                    v={o.base}
+                    options={{ plinth: 'Цоколь', feet: 'Ножки', flat: 'Без опор' }}
+                    on={(base) => change({ base })}
+                  />
+                )}
+                {!isRack(o) && (!table || o.pedestal) && (
+                  <Select
+                    label="Ручки"
+                    v={o.handle}
+                    options={{ bar: 'Скобы', knob: 'Кнопки', none: 'Без ручек' }}
+                    on={(handle) => change({ handle })}
+                  />
+                )}
+              </section>
+            )}
+            <button className="menu" onClick={() => set({ tab: 3 })}>
+              Расположение
+              <ChevronRight />
+            </button>
+            <button className="wide" onClick={() => set({ edit: !s.edit })}>
+              <Scan />
+              {s.edit ? 'Вернуться в комнату' : 'Редактировать отдельно'}
+            </button>
+          </>
+        ) : s.tab === 1 ? (
+          <FinishPanel key={o.id} o={o} />
+        ) : s.tab === 2 && !fixed && (ward || isRack(o)) ? (
+          <>
+            {!fixed && <Sections o={o} />}
+            {drawers && (
+              <Switch
+                label="Выдвинуть ящики"
+                v={s.pose.drawers}
+                on={(drawers) => set({ pose: { ...s.pose, drawers } })}
+              />
+            )}
+          </>
+        ) : (
+          <Position o={o} />
+        )}
+      </div>
+      <footer>
+        <button className="price" onClick={() => set({ dialog: 'Смета' })}>
+          <small>Стоимость изделия</small>
+          <b>{rub(cost(o).total)}</b>
+          {delta !== 0 && (
+            <em>
+              {delta > 0 ? '+' : ''}
+              {rub(delta)}
+            </em>
+          )}
+        </button>
+        <button
+          className="primary"
+          onClick={() => {
+            if (s.tab === 3) set({ tab: 0, tool: 'pick' })
+            else {
+              close()
+              set({ dims: false, tool: 'pick' })
+            }
+          }}
+        >
+          {s.tab === 3 ? (ward ? 'Настроить шкаф' : 'К настройкам') : 'Готово'}
+        </button>
+      </footer>
+    </aside>
+  )
+}

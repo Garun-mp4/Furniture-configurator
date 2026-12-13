@@ -1,0 +1,262 @@
+import * as T from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { Reflector } from 'three/addons/objects/Reflector.js'
+import { finishes, wood, rad, type Item } from '../core/model'
+import { generate, type Part } from '../core/parts'
+import { accents } from './accents'
+import { disposeTree, shadow } from './room'
+
+function geometry(p: Part, lite: boolean) {
+  const { w, h, d } = p
+  if (p.shape === 'round' || p.shape === 'oval' || p.shape === 'rod') {
+    const g = new T.CylinderGeometry(0.5, 0.5, 1, lite ? 16 : 48)
+    if (p.shape === 'rod') g.rotateZ(Math.PI / 2)
+    return g.scale(w, h, d)
+  }
+  const radius = p.shape === 'soft' ? Math.min(h * 0.45, 22) : p.role === 'handle' ? 4 : 1.9
+  const g = lite ? new T.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, 1, radius)
+  const { position, normal, uv } = g.attributes
+  for (let j = 0; j < position.count; j++) {
+    const cx = position.getX(j),
+      cy = position.getY(j),
+      cz = position.getZ(j)
+    const u = Math.abs(normal.getX(j)) > 0.7 ? cz : cx,
+      v = Math.abs(normal.getY(j)) > 0.7 ? cz : cy
+    uv.setXY(j, (h > w ? u : v) / 590 + p.x / 3100, (h > w ? v : u) / 1750 + p.y / 1750)
+  }
+  return g
+}
+export class Library {
+  grain = new T.CanvasTexture(document.createElement('canvas'))
+  mats = new Map<string, T.MeshStandardMaterial>()
+  shapes = new Map<string, { g: T.BufferGeometry; users: number }>()
+  constructor() {
+    this.grain.image.width = 256
+    this.grain.image.height = 1024
+    this.grain.wrapS = this.grain.wrapT = T.MirroredRepeatWrapping
+    this.grain.colorSpace = T.SRGBColorSpace
+    const img = new Image()
+    img.onload = () => {
+      const c = this.grain.image as HTMLCanvasElement
+      c.width = 256
+      c.height = 1024
+      const ctx = c.getContext('2d')!
+      ctx.filter = 'grayscale(1) contrast(.43) brightness(2.04)'
+      ctx.drawImage(img, 343, 0, 110, 1024, 0, 0, 256, 1024)
+      this.grain.needsUpdate = true
+      this.onload()
+    }
+    img.src = '/floor.jpg'
+  }
+  onload = () => {}
+  material(p: Part) {
+    const k = p.mat,
+      grain = wood.includes(k),
+      mirror = k === 'mirror',
+      glass = k === 'glass',
+      metal = k === 'steel' || p.role === 'handle'
+    const id = [k, metal, p.role === 'light', p.color].join()
+    if (!this.mats.has(id)) {
+      const m = new T.MeshStandardMaterial({
+        color: p.color || finishes[k][1],
+        metalness: mirror ? 1 : metal ? 0.72 : 0,
+        roughness: mirror ? 0.035 : k === 'gloss' || glass ? 0.13 : metal ? 0.3 : 0.72,
+        envMapIntensity: mirror ? 2 : metal ? 1 : 0.34,
+        transparent: glass,
+        opacity: glass ? 0.36 : 1,
+        depthWrite: !glass,
+        map: grain ? this.grain : null,
+        emissive: p.role === 'light' ? 0xffdf95 : 0,
+      })
+      // Diffuse falloff along tall panels from the window and the floor.
+      if (!mirror && !metal)
+        m.onBeforeCompile = (s) => {
+          s.vertexShader =
+            'varying vec3 worldPos;\n' +
+            s.vertexShader.replace(
+              '#include <project_vertex>',
+              '#include <project_vertex>\nworldPos=(modelMatrix*vec4(transformed,1.)).xyz;',
+            )
+          s.fragmentShader =
+            'varying vec3 worldPos;\n' +
+            s.fragmentShader.replace(
+              '#include <opaque_fragment>',
+              `
+     float fade=1.-.26*exp(-abs(worldPos.y)/275.);
+     outgoingLight*=fade*(.94+.14*cos((worldPos.x+1100.)*.0012+worldPos.y*.00045));
+     #include <opaque_fragment>`,
+            )
+        }
+      this.mats.set(id, m)
+    }
+    return this.mats.get(id)!
+  }
+  release(mesh: T.Mesh) {
+    const k = mesh.userData.key,
+      rec = this.shapes.get(k)
+    if (rec && --rec.users === 0) {
+      rec.g.dispose()
+      this.shapes.delete(k)
+    }
+    mesh.removeFromParent()
+  }
+  mesh(p: Part, lite: boolean) {
+    const key = [p.w, p.h, p.d, p.shape, p.role === 'handle', lite].join()
+    if (!this.shapes.has(key)) this.shapes.set(key, { g: geometry(p, lite), users: 0 })
+    const rec = this.shapes.get(key)!
+    rec.users++
+    const mesh = new T.Mesh(rec.g, this.material(p))
+    mesh.userData.key = key
+    mesh.receiveShadow = true
+    mesh.castShadow = p.mat !== 'glass'
+    return mesh
+  }
+  prune(models: IterableIterator<Furniture>) {
+    if (this.mats.size < 28) return
+    const used = new Set<T.Material | T.Material[]>()
+    for (const m of models) for (const p of m.pieces) used.add(p.mesh.material)
+    for (const [key, m] of this.mats)
+      if (!used.has(m)) {
+        m.dispose()
+        this.mats.delete(key)
+      }
+  }
+  dispose() {
+    this.grain.dispose()
+    this.mats.forEach((m) => m.dispose())
+    this.shapes.forEach((v) => v.g.dispose())
+    this.onload = () => {}
+  }
+}
+export type Pose = { doors: boolean; drawers: boolean; inside: boolean; section: number }
+export const closed: Pose = { doors: false, drawers: false, inside: false, section: -1 }
+export class Furniture {
+  root = new T.Group()
+  pieces: { mesh: T.Mesh; part: Part; mirror?: Reflector }[] = []
+  decor?: T.Group
+  shade = shadow(1, 1, 0.62)
+  highlight = new T.Mesh(
+    new T.BoxGeometry(),
+    new T.MeshBasicMaterial({ color: 0x0071e3, opacity: 0.13, transparent: true, depthWrite: false }),
+  )
+  simple = false
+  reflect = false
+  item!: Item
+  key = ''
+  pose = closed
+  swing = 0
+  pull = 0
+  constructor(public lib: Library) {
+    this.root.add(this.shade, this.highlight)
+  }
+  update(o: Item, lite: boolean, reflect: boolean) {
+    const { x, y, z, angle, ...config } = o
+    this.simple = lite
+    this.reflect = reflect
+    this.item = o
+    this.root.position.set(x, y, z)
+    this.root.rotation.y = rad(angle)
+    const key = JSON.stringify([config, lite, reflect])
+    if (this.key === key) return
+    this.key = key
+    if (this.decor) disposeTree(this.decor)
+    if (o.decor && !lite) {
+      this.decor = accents(o)
+      this.root.add(this.decor)
+    }
+    const old = this.pieces
+    this.pieces = generate(o).map((part) => {
+      const mesh = this.lib.mesh(part, lite)
+      mesh.userData.id = o.id
+      mesh.userData.section = part.section
+      this.root.add(mesh)
+      let mirror: Reflector | undefined
+      if (
+        part.mat === 'mirror' &&
+        reflect &&
+        (part.role === 'door' || part.role === 'glass') &&
+        part.w > 65 &&
+        part.h > 65
+      ) {
+        mirror = new Reflector(new T.PlaneGeometry(part.w, part.h), {
+          textureWidth: 384,
+          textureHeight: 512,
+          color: 0xbababa,
+          clipBias: 0.001,
+          multisample: 0,
+        })
+        mirror.position.z = part.d / 2 + 0.5
+        mesh.add(mirror)
+        const render = mirror.onBeforeRender.bind(mirror)
+        mirror.onBeforeRender = (...args) => {
+          for (const p of this.pieces) if (p.mirror && p.mirror !== mirror) p.mirror.visible = false
+          render(...args)
+          for (const p of this.pieces) if (p.mirror) p.mirror.visible = true
+        }
+      }
+      return { mesh, part, mirror }
+    })
+    this.clear(old)
+    this.shade.scale.set(o.w + 90, o.d + 140, 1)
+    this.shade.position.y = 12
+    this.shade.visible = !y
+    this.place()
+  }
+  clear(parts: typeof this.pieces) {
+    parts.forEach(({ mesh, mirror }) => {
+      this.lib.release(mesh)
+      if (mirror) {
+        mirror.geometry.dispose()
+        mirror.dispose()
+      }
+    })
+  }
+  place() {
+    const o = this.item,
+      pose = this.pose
+    for (const { mesh, part: p } of this.pieces) {
+      mesh.visible = !(pose.inside && (p.swing || p.slide))
+      const a = (p.swing || 0) * this.swing
+      const pivot = p.pivot || 0,
+        dx = p.x - pivot,
+        dz = p.z - o.d / 2
+      mesh.rotation.y = a
+      mesh.position.set(
+        pivot + dx * Math.cos(a) + dz * Math.sin(a) + (p.slide || 0) * this.swing,
+        p.y,
+        o.d / 2 + dz * Math.cos(a) - dx * Math.sin(a) + (p.pull || 0) * this.pull,
+      )
+    }
+    const i = pose.section,
+      s = o.sections[i]
+    this.highlight.visible = !!s && pose.inside
+    if (s && pose.inside) {
+      this.highlight.scale.set(s.width, o.h - 2 * o.t, 5)
+      this.highlight.position.set(
+        -o.w / 2 + o.t + s.width / 2 + o.sections.slice(0, i).reduce((a, v) => a + v.width + o.t, 0),
+        o.h / 2,
+        o.d / 2,
+      )
+    }
+  }
+  animate(dt: number) {
+    const step = (v: number, on: boolean) => (on ? Math.min(1, v + dt * 2.7) : Math.max(0, v - dt * 2.7))
+    const a = step(this.swing, this.pose.doors),
+      b = step(this.pull, this.pose.drawers)
+    if (a === this.swing && b === this.pull) return false
+    this.swing = a
+    this.pull = b
+    this.place()
+    return true
+  }
+  dispose() {
+    if (this.decor) disposeTree(this.decor)
+    this.root.removeFromParent()
+    this.clear(this.pieces)
+    this.highlight.geometry.dispose()
+    this.highlight.material.dispose()
+    this.shade.material.map?.dispose()
+    this.shade.material.dispose()
+    this.shade.geometry.dispose()
+  }
+}
