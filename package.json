@@ -5,8 +5,6 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "telegram:connect": "node server/connect.mjs",
-    "api": "node --env-file-if-exists=.env.local --import tsx server/start.ts",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "tsx --test tests/*.test.ts",

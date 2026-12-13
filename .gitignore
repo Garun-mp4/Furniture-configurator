@@ -3,6 +3,3 @@ dist/
 artifacts/
 test-results/
 *.local
-.env
-.env.*
-!.env.example
