@@ -89,11 +89,13 @@ export function renderPlan(
   opening: string,
   dims: boolean,
   empty: boolean,
+  exporting = false,
 ) {
   const s = get(),
-    editing = s.panel === 'Комната' && !s.id,
+    editing = !exporting && s.panel === 'Комната' && !s.id,
     target = editing ? s.target : undefined
-  hitLabels = []
+  const labels: Label[] = []
+  if (!exporting) hitLabels = labels
   c.save()
   const box = extent(r.vertices),
     list = edges(r)
@@ -180,7 +182,7 @@ export function renderPlan(
           my < 0 ||
           mx > w ||
           my > h ||
-          hitLabels.some((l) => Math.abs(l.x - x) < 74 && Math.abs(l.y - y) < 30))
+          labels.some((l) => Math.abs(l.x - x) < 74 && Math.abs(l.y - y) < 30))
       )
         continue
       const width = pill(
@@ -190,7 +192,7 @@ export function renderPlan(
         y,
         active,
       )
-      hitLabels.push({ x, y, width, id: e.id })
+      labels.push({ x, y, width, id: e.id })
     }
   }
   c.restore()

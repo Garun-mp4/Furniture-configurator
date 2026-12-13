@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 await mkdir('artifacts', { recursive: true })
 const server = await preview({ preview: { host: '127.0.0.1', port: 4198, strictPort: true } })
 const browser = await chromium.launch({ channel: process.env.CHROME || 'chrome' })
-const url = 'http://127.0.0.1:4198/?profile'
+const url = 'http://127.0.0.1:4198/configurator/?profile'
 const errors = []
 async function open(width, height, touch = false) {
   const p = await browser.newPage({

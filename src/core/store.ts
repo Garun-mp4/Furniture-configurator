@@ -262,11 +262,14 @@ export function replace(p: Project, isDemo = false) {
     panel: get().mobile ? '' : isDemo ? 'Мебель' : 'Комната',
   })
 }
+// Closing an unchanged catalog preview must not overwrite edits saved by a newer tab.
+let persisted: Project | undefined
 export function persist() {
   const { before, p, restoreError } = get()
   if (before || restoreError) return
   try {
-    save(p)
+    if (p !== persisted) save(p)
+    persisted = p
     set({ saved: 'Сохранено' })
   } catch {
     set({ saved: 'Ошибка записи' })

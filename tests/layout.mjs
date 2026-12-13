@@ -5,7 +5,7 @@ import { mkdirSync } from 'node:fs'
 mkdirSync('artifacts', { recursive: true })
 const server = await preview({ preview: { host: '127.0.0.1', port: 4197, strictPort: true } })
 const browser = await chromium.launch({ channel: process.env.CHROME || 'chrome' })
-const url = 'http://127.0.0.1:4197/?profile'
+const url = 'http://127.0.0.1:4197/configurator/?profile'
 const errors = []
 let p
 async function start(mobile = false) {

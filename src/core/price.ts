@@ -1,8 +1,8 @@
-import { sqm, perimeter, edges, cornerAngle, edge } from './outline'
+import { extent, sqm, perimeter, edges, cornerAngle, edge } from './outline'
 import { area, rates } from './tariff'
 import { generate } from './parts'
 import { rub, kinds, type Item, type Project, finishes } from './model'
-import { catalog, isRack, isTable, isChest, family } from './catalog'
+import { baseHeight, catalog, isRack, isTable, isChest, family } from './catalog'
 const cache = new WeakMap<Item, ReturnType<typeof calculate>>()
 function calculate(o: Item) {
   let board = 0,
@@ -68,17 +68,125 @@ export function cost(o: Item) {
   return cache.get(o)!
 }
 export const total = (p: Project) => p.items.reduce((s, o) => s + cost(o).total, 0)
+const mm = (n: number) => Number(n.toFixed(2)).toLocaleString('ru-RU')
+const yn = (v: boolean) => (v ? 'да' : 'нет')
+const size = (...ns: number[]) => ns.map(mm).join(' × ') + ' мм'
+function configuration(o: Item) {
+  const lines = [
+    'Артикул ' + o.sku + ' · ' + (catalog[o.sku].fixed ? 'готовое изделие' : 'по размерам'),
+    'Ширина × высота × глубина · ' + size(o.w, o.h, o.d) + ' · толщина ' + mm(o.t) + ' мм',
+  ]
+  const table = isTable(o),
+    wardrobe = family(o) === 'wardrobe'
+  if (table) {
+    const shape = { rect: 'прямая', oval: 'овальная', soft: 'с фаской' }[o.top]
+    const legs = { square: 'квадратные', round: 'круглые', slab: 'панели', center: 'центральная опора' }[
+      o.legs
+    ]
+    lines.push(
+      'Столешница · ' + shape + ' · ' + finishes[o.body][0],
+      'Опоры · ' + legs + ' · ' + finishes[o.hardware][0] + ' · тумба · ' + yn(o.pedestal),
+    )
+  } else {
+    lines.push(
+      'Корпус · ' + finishes[o.body][0] + ' · задняя стенка · ' + yn(o.back),
+      'Основание · ' + { feet: 'ножки', flat: 'без опор', plinth: 'цоколь' }[o.base],
+    )
+  }
+  if (wardrobe) lines.push('Антресоль · ' + yn(o.loft) + ' · подсветка · ' + yn(o.light))
+  if (wardrobe || isRack(o)) {
+    lines.push('Секций ' + o.sections.length + ' · перегородок ' + (o.sections.length - 1))
+    o.sections.forEach((s, i) => {
+      const info = [
+        'Секция ' + (i + 1) + ' · ширина ' + mm(s.width) + ' мм',
+        'полок ' + s.shelves.length,
+      ]
+      if (s.shelves.length) {
+        info.push(
+          { board: 'обычные', glass: 'стекло', half: 'половинной глубины' }[s.kind],
+          'высоты центров от низа изделия ' +
+            s.shelves.map((n) => mm(n + baseHeight(o) + o.t)).join(' / ') +
+            ' мм',
+        )
+      }
+      if (wardrobe)
+        info.push(
+          'ящиков ' + s.drawers,
+          'штанга · ' + yn(s.rod),
+          'открытая · ' + yn(o.mode === 'none' || s.open),
+        )
+      lines.push(info.join(' · '))
+    })
+  }
+  const drawers = isChest(o) || o.pedestal || (wardrobe && o.sections.some((s) => s.drawers))
+  if (drawers) {
+    lines.push('Фасады ящиков · ' + finishes[o.front][0] + ' · рамочные · ' + yn(o.frame))
+    if (o.heights.length)
+      lines.push(
+        'Ящиков ' + o.heights.length + ' · высоты снизу вверх ' + o.heights.map(mm).join(' / ') + ' мм',
+      )
+  }
+  if (wardrobe) {
+    const doors = generate(o).filter((p) => p.role === 'door')
+    if (!doors.length) lines.push('Без дверей')
+    else {
+      lines.push(
+        (o.mode === 'slide' ? 'Раздвижные двери' : 'Распашные двери') + ' · ' + doors.length + ' шт.',
+      )
+      const visible = o.doors.filter((_, i) => !o.sections[i]?.open)
+      doors.forEach((part, i) => {
+        const d = visible[i]
+        lines.push(
+          'Дверь ' +
+            (i + 1) +
+            ' · ' +
+            size(part.w, part.h, part.d) +
+            ' · ' +
+            finishes[d.mat][0] +
+            (d.color ? ' · ' + d.color : '') +
+            (d.mirror ? ' · зеркало' : ''),
+        )
+      })
+    }
+  }
+  if (drawers || wardrobe)
+    lines.push(
+      'Ручки · ' +
+        { bar: 'скобы', knob: 'кнопки', none: 'нет' }[o.handle] +
+        ' · фурнитура · ' +
+        finishes[o.hardware][0],
+    )
+  lines.push('Декор для просмотра · ' + yn(o.decor))
+  return lines
+}
 export function summary(p: Project) {
+  const r = p.room,
+    box = extent(r.vertices)
+  const coords = (v: { x: number; z: number }) =>
+    'X ' + mm(v.x - box.left) + ' · Z ' + mm(v.z - box.back)
+  const position = (v: { x: number; z: number; y: number; angle: number }) =>
+    'Центр · ' + coords(v) + ' · от пола ' + mm(v.y) + ' мм · поворот ' + mm(v.angle) + '°'
   return [
     p.name,
-    'Комната ' + [p.room.w, p.room.d, p.room.h].map(Math.round).join(' × ') + ' мм',
+    'Размеры в мм. План читается от левого верхнего угла по X вправо и по Z вниз.',
+    'Стены · ' +
+      finishes[r.wall][0] +
+      (r.wallColor ? ' ' + r.wallColor : '') +
+      ' · пол · ' +
+      finishes[r.floor][0] +
+      (r.floorColor ? ' ' + r.floorColor : '') +
+      ' · ковёр · ' +
+      yn(r.rug),
+    'Комната · длина × ширина × высота · ' + size(r.w, r.d, r.h),
     'Площадь ' + sqm(p.room) + ' · периметр ' + Math.round(perimeter(p.room)) + ' мм',
     ...edges(p.room).map(
       (e) =>
         'Стена ' +
         (e.i + 1) +
-        ' · ' +
-        Math.round(e.length) +
+        ' · начало ' +
+        coords(e.a) +
+        ' · длина ' +
+        mm(e.length) +
         ' мм, угол в начале ' +
         Math.round(cornerAngle(p.room, e) * 10) / 10 +
         '°',
@@ -89,11 +197,11 @@ export function summary(p: Project) {
         ' · стена ' +
         (edge(p.room, o.wall)!.i + 1) +
         ', отступ ' +
-        Math.round(o.offset) +
+        mm(o.offset) +
         ' мм, ' +
-        [o.w, o.h].map(Math.round).join(' × ') +
-        ' мм, от пола ' +
-        o.sill +
+        size(o.w, o.h) +
+        ', от пола ' +
+        mm(o.sill) +
         ' мм' +
         (o.type === 'door'
           ? ', открывание ' +
@@ -103,60 +211,12 @@ export function summary(p: Project) {
             ' со стороны комнаты'
           : ''),
     ),
-    ...p.room.obstacles.map(
-      (a) =>
-        kinds[a.kind] +
-        ' · ' +
-        [a.w, a.d, a.h].map(Math.round).join(' × ') +
-        ' мм, от пола ' +
-        a.y +
-        ' мм',
-    ),
+    ...p.room.obstacles.map((a) => kinds[a.kind] + ' · ' + size(a.w, a.d, a.h) + ' · ' + position(a)),
     ...p.items.map((o, i) =>
       [
         '\n' + (i + 1) + '. ' + catalog[o.sku].name + ' — ' + rub(cost(o).total),
-        [o.w, o.h, o.d].join(' × ') + ' мм, толщина ' + o.t + ' мм',
-        finishes[o.body][0] + ', ' + finishes[o.front][0],
-        ...(isRack(o) || family(o) === 'wardrobe' ? o.sections : []).map(
-          (s, i) =>
-            'Секция ' +
-            (i + 1) +
-            ' · ' +
-            Math.round(s.width) +
-            ' мм · полок ' +
-            s.shelves.length +
-            ' · ящиков ' +
-            s.drawers +
-            (s.rod ? ' · штанга' : ''),
-        ),
-        ...(isTable(o)
-          ? [
-              'Столешница ' +
-                { rect: 'прямая', oval: 'овальная', soft: 'с фаской' }[o.top] +
-                ', опоры ' +
-                finishes[o.hardware][0] +
-                (o.pedestal ? ', с тумбой' : ''),
-            ]
-          : ['Основание · ' + { feet: 'ножки', flat: 'без опор', plinth: 'цоколь' }[o.base]]),
-        ...(isChest(o) || o.pedestal
-          ? ['Ящики · ' + o.heights.map((h) => Math.round(h)).join(', ') + ' мм']
-          : []),
-        ...(o.mode === 'none'
-          ? []
-          : [
-              o.mode === 'slide' ? 'Купе' : 'Распашные двери',
-              ...o.doors.map(
-                (d, i) =>
-                  'Дверь ' +
-                  (i + 1) +
-                  ' · ' +
-                  finishes[d.mat][0] +
-                  (d.color ? ' · ' + d.color : '') +
-                  (d.mirror ? ' · зеркало' : ''),
-              ),
-            ]),
-        ...(o.loft ? ['Антресоль'] : []),
-        ...(o.light ? ['Подсветка'] : []),
+        position(o),
+        ...configuration(o),
         ...cost(o).lines.map((l) => l.name + ' ' + rub(l.value)),
       ].join('\n'),
     ),

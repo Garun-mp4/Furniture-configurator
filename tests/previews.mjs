@@ -3,7 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
   const page = await browser.newPage()
-  await page.goto(process.env.URL || 'http://127.0.0.1:5173/')
+  await page.goto(process.env.URL || 'http://127.0.0.1:5173/configurator/')
   const images = await page.evaluate(async () => {
     const T = await import('/node_modules/three/build/three.module.js')
     const { catalog, make } = await import('/src/core/catalog.ts')

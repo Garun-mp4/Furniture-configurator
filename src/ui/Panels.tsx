@@ -35,7 +35,7 @@ import {
   useStore,
   view,
 } from '../core/store'
-import { download, parse } from '../core/storage'
+import { download } from '../core/storage'
 import { cost, total } from '../core/price'
 import { Field, Palette, Seg, Select, Switch, Thumb } from './controls'
 
@@ -403,22 +403,22 @@ function Project() {
           hidden
           ref={input}
           type="file"
-          accept=".json,application/json"
+          accept=".json,.zip,application/json,application/zip,application/x-zip-compressed"
           onChange={async (e) => {
             const file = e.target.files?.[0]
             e.target.value = ''
             if (file)
               try {
-                if (file.size > 2000000) throw Error()
-                replace(parse(await file.text()))
+                const { readProject } = await import('../core/archive')
+                replace(await readProject(file))
               } catch {
-                note('Не удалось открыть проект. Проверьте файл JSON.')
+                note('Не удалось открыть проект. Выберите ZIP из конфигуратора или файл JSON.')
               }
           }}
         />
         <button className="wide" onClick={() => input.current?.click()}>
           <Upload />
-          Импорт JSON
+          Импорт ZIP или JSON
         </button>
       </section>
       <Select

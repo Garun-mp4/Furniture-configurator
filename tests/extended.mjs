@@ -3,7 +3,7 @@ import { preview } from 'vite'
 import assert from 'node:assert/strict'
 const server = await preview({ preview: { host: '127.0.0.1', port: 4199, strictPort: true } })
 const browser = await chromium.launch({ channel: process.env.CHROME || 'chrome' })
-const url = 'http://127.0.0.1:4199/?profile'
+const url = 'http://127.0.0.1:4199/configurator/?profile'
 try {
   const errors = []
   const p = await browser.newPage({ viewport: { width: 1366, height: 768 } })

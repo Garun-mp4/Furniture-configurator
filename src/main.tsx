@@ -1,3 +1,4 @@
+import { catalog } from './core/catalog'
 import { createRoot } from 'react-dom/client'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
@@ -167,9 +168,15 @@ function Header() {
         <Icon title="Повторить" disabled={!!s.sketch || !s.future.length} click={() => travel(true)}>
           <Redo2 />
         </Icon>
-        <button className="save" disabled={!!s.sketch} onClick={() => set({ dialog: 'Сохранить' })}>
+        <button
+          className="save"
+          aria-label="Сохранить проект"
+          title="Сохранить проект"
+          disabled={!!s.sketch}
+          onClick={() => set({ dialog: 'Сохранить' })}
+        >
           <Save />
-          <span>Сохранить</span>
+          <span>Сохранить проект</span>
         </button>
         <button className="primary" onClick={() => set({ dialog: 'Смета' })}>
           <Calculator />
@@ -444,5 +451,9 @@ function App() {
       <Dialogs />
     </div>
   )
+}
+const sku = new URLSearchParams(location.search).get('model')
+if (sku && Object.hasOwn(catalog, sku)) {
+  set({ preview: sku, sheet: true, edit: false, id: '', compact: false })
 }
 createRoot(document.getElementById('root')!).render(<App />)

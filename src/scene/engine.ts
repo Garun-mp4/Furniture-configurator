@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { get, selected, begin, finish, change, choose, useStore, note } from '../core/store'
+import { captureViews, registerCamera } from './snapshots'
 import { Batch } from './batch'
 import { studio } from './studio'
 import { Furniture, Library, closed } from './furniture'
@@ -275,6 +276,15 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
     )
       invalidate()
   })
+  const detachCapture = registerCamera(() => {
+    draw(performance.now())
+    batch.clear()
+    return captureViews(app, get().p, [...objects.values()], () => {
+      sizing()
+      sync()
+      draw(performance.now())
+    })
+  })
   const detach = interaction(canvas, rig, {
     tool: () => get().tool,
     meshes: () =>
@@ -315,6 +325,7 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
       cancelAnimationFrame(raf)
       unsub()
       observer.disconnect()
+      detachCapture()
       detach()
       batch.clear()
       objects.forEach((m) => m.dispose())

@@ -3,8 +3,9 @@ import { X, Trash2, Download } from 'lucide-react'
 import { cost, summary, total } from '../core/price'
 import { catalog, demo } from '../core/catalog'
 import { emptyRoom, fmt, rub } from '../core/model'
-import { download, list, load, remove, save } from '../core/storage'
-import { commit, get, note, replace, set, useStore, view } from '../core/store'
+import { Save } from './Save'
+import { download, list, load, remove } from '../core/storage'
+import { get, replace, set, useStore, view } from '../core/store'
 const close = () => set({ dialog: '' })
 function Estimate() {
   const p = useStore((s) => s.p)
@@ -33,7 +34,14 @@ function Estimate() {
         Предварительный расчёт по демонстрационным тарифам. Конструкция и стоимость требуют проверки у
         производителя.
       </p>
-      <button className="wide primary" onClick={() => download(p.name + ' — смета.txt', summary(p))}>
+      <button
+        className="wide primary"
+        disabled={!!get().sketch}
+        onClick={() => set({ dialog: 'Сохранить' })}
+      >
+        Сохранить проект
+      </button>
+      <button className="wide" onClick={() => download(p.name + ' — смета.txt', summary(p))}>
         <Download />
         Скачать сводку
       </button>
@@ -95,45 +103,6 @@ function Tutorial() {
         {pages[step][2]}
       </button>
     </>
-  )
-}
-function Save() {
-  const p = useStore((s) => s.p),
-    [name, rename] = useState(p.name)
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault()
-        const next = { ...p, name: name.trim() }
-        if (!next.name) return
-        try {
-          save(next, 'p' + Date.now())
-          set({ restoreError: false })
-          commit(next)
-          close()
-          note('Проект сохранён в этом браузере')
-        } catch {
-          note('Хранилище недоступно. Экспортируйте JSON.')
-          close()
-        }
-      }}
-    >
-      <input
-        autoFocus
-        maxLength={100}
-        className="name"
-        aria-label="Название проекта"
-        value={name}
-        onChange={(e) => rename(e.target.value)}
-      />
-      <p>
-        Отдельная копия останется в этом браузере. Для переноса на другое устройство используйте экспорт
-        JSON.
-      </p>
-      <button className="wide primary" disabled={!name.trim()}>
-        Сохранить копию
-      </button>
-    </form>
   )
 }
 function Saved() {
@@ -198,7 +167,7 @@ export function Dialogs() {
     >
       <article>
         <h2>
-          {dialog}
+          {dialog === 'Сохранить' ? 'Сохранить проект' : dialog}
           <button title="Закрыть" onClick={close}>
             <X />
           </button>

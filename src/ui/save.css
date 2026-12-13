@@ -1,0 +1,111 @@
+.save-project label {
+  display: block;
+  color: #57575e;
+  font-size: 13px;
+  margin: 6px 0 20px;
+}
+.save-project .name {
+  display: block;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  margin-top: 8px;
+}
+.save-project .save-option,
+.bundle {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  background: var(--canvas);
+  text-decoration: none;
+  color: var(--ink);
+  gap: 14px;
+  padding: 17px 14px;
+  border-radius: 16px;
+  margin-top: 10px;
+  width: 100%;
+  font-size: 16px;
+}
+.save-project svg {
+  width: 21px;
+  height: 21px;
+  flex: none;
+  color: var(--accent);
+}
+.save-project strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.save-project div {
+  min-width: 0;
+}
+.save-project .save-option svg:last-child {
+  width: 17px;
+  color: var(--muted);
+  margin-left: auto;
+}
+.save-project small {
+  display: block;
+  font-size: 13px;
+  line-height: 1.35;
+  color: #65656b;
+  margin-top: 4px;
+}
+.save-project .save-option:hover {
+  background: #e8eff8;
+}
+.save-project .share-project {
+  background: var(--accent);
+  color: white;
+}
+.save-project .share-project:hover {
+  background: #005aba;
+}
+.save-project .share-project :is(small, svg, svg:last-child) {
+  color: #fff;
+}
+.save-project p {
+  font-size: 15px;
+  line-height: 1.47;
+  color: #48484e;
+}
+.save-project [role='status'] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  margin-bottom: 0;
+  font-size: 14px;
+}
+.save-project [role='alert'] {
+  color: #a12716;
+}
+.save-project .back {
+  color: var(--accent);
+  gap: 6px;
+  min-height: 44px;
+}
+.save-project .retry {
+  margin: 12px auto 0;
+}
+.save-project .bundle {
+  border-block: 1px solid var(--line);
+  border-radius: 0;
+  background: white;
+  font-size: 14px;
+  margin-bottom: 18px;
+}
+.save-project h3 {
+  margin: 8px 0;
+  font-size: 21px;
+}
+@media (max-width: 480px) {
+  dialog article:has(.save-project) {
+    padding: 20px;
+  }
+  .save-project .save-option {
+    gap: 10px;
+    padding: 15px 11px;
+    font-size: 15px;
+  }
+}
