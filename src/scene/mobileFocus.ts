@@ -39,6 +39,7 @@ export function framing(o: Item, width: number, height: number, fov: number, res
 export function mobileFocus(rig: CameraRig, canvas: HTMLCanvasElement, invalidate: () => void) {
   let tracking: Item | undefined
   let peek = false
+  let reserveBar = false
   let origin: Pose | undefined
   let motion: { from: Pose; to?: Pose; start: number } | undefined
   const reduce = matchMedia('(prefers-reduced-motion: reduce)')
@@ -53,25 +54,54 @@ export function mobileFocus(rig: CameraRig, canvas: HTMLCanvasElement, invalidat
   canvas.addEventListener('pointermove', manual, true)
   canvas.addEventListener('wheel', cancel, true)
   function update(s: State, prev: State, cmd: string) {
-    peek = s.level === 'peek' && !s.full
+    // The guide borrows the camera. Resume pending catalog framing on exit.
+    if (s.guide) return
+    peek = s.mobile && s.level === 'peek' && !s.full
+    reserveBar = !s.mobile
     const o = selected(s)
     if (
-      !s.mobile ||
-      s.guide ||
+      (!s.mobile && cmd === 'focus') ||
       s.view !== '3d' ||
       s.edit ||
       cmd === 'home' ||
       cmd === 'view' ||
       cmd === 'demo' ||
-      s.edit !== prev.edit
+      (s.edit !== prev.edit && !s.preview && cmd !== 'placed')
     ) {
       cancel()
       return
     }
-    const editing = o && s.level !== 'peek' && s.tab !== 3
+    if (cmd === 'compare') {
+      // A replacement in the same spot must not reframe the comparison.
+      if (motion && tracking)
+        motion.to = framing(tracking, rig.width, rig.height, rig.perspective.fov, reserveBar ? 150 : 0)
+      tracking = undefined
+      if (prev.preview && o && (o.h > prev.preview.h * 1.35 || o.w > prev.preview.w * 1.35)) {
+        const to = framing(o, rig.width, rig.height, rig.perspective.fov, reserveBar ? 150 : 0)
+        if (to.p.distanceTo(to.t) > rig.camera.position.distanceTo(rig.controls.target) * 1.1) {
+          motion = { from: rig.snapshot(), to, start: performance.now() }
+          invalidate()
+        }
+      }
+      return
+    }
+    if (cmd === 'settle') {
+      cancel()
+      return
+    }
+    if (prev.preview && !s.preview && cmd !== 'placed') {
+      const to = origin
+      cancel()
+      if (to) {
+        motion = { from: rig.snapshot(), to, start: performance.now() }
+        invalidate()
+      }
+      return
+    }
+    const editing = o && (s.preview || (s.mobile && s.level !== 'peek' && s.tab !== 3))
     if (
-      (editing && (prev.level === 'peek' || prev.tab === 3 || prev.id !== o.id)) ||
-      (o && cmd === 'focus')
+      (editing && (prev.level === 'peek' || (!s.preview && prev.tab === 3) || prev.id !== o.id)) ||
+      (o && ((s.mobile && cmd === 'focus') || cmd === 'placed' || cmd === 'try'))
     ) {
       origin = editing ? (origin ?? rig.snapshot()) : undefined
       tracking = o
@@ -82,7 +112,7 @@ export function mobileFocus(rig: CameraRig, canvas: HTMLCanvasElement, invalidat
       (!o ||
         tracking.id !== o.id ||
         (s.level === 'peek' && prev.level !== 'peek') ||
-        (s.tab === 3 && prev.tab !== 3))
+        (!s.preview && s.tab === 3 && prev.tab !== 3))
     ) {
       const to = origin
       cancel()
@@ -97,7 +127,11 @@ export function mobileFocus(rig: CameraRig, canvas: HTMLCanvasElement, invalidat
   }
   function tick(now: number) {
     if (!motion && !tracking) return
-    const reserve = peek ? Math.min(rig.height * 0.33, rig.width > rig.height ? 88 : 68) : 0
+    const reserve = reserveBar
+      ? Math.min(150, rig.height * 0.3)
+      : peek
+        ? Math.min(rig.height * 0.33, rig.width > rig.height ? 88 : 68)
+        : 0
     const to =
       motion?.to ?? (tracking && framing(tracking, rig.width, rig.height, rig.perspective.fov, reserve))
     if (!to || rig.view !== '3d') return

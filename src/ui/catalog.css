@@ -1,0 +1,292 @@
+.catalog-tip {
+  margin: 0 2px 12px;
+  line-height: 1.36;
+  font-size: 13px;
+}
+.card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: auto;
+  min-height: 94px;
+  padding: 10px 8px;
+  gap: 9px;
+  transition:
+    background 0.16s,
+    border-color 0.16s,
+    box-shadow 0.16s;
+}
+.card > div {
+  min-width: 0;
+}
+.card .thumb {
+  transition: transform 0.19s;
+  width: clamp(48px, 4.2vw, 72px);
+  user-select: none;
+}
+.try-model {
+  text-align: left;
+  line-height: 1.22;
+  cursor: grab;
+}
+.try-model:active {
+  transform: none;
+}
+.try-model:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+}
+.card:has(.try-model:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.card small {
+  font-size: clamp(10.5px, 0.8vw, 12px);
+  letter-spacing: -0.025em;
+}
+.card-price {
+  display: block;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  margin-top: 3px;
+}
+.card-price svg {
+  width: 13px;
+  height: 13px;
+  margin-left: 6px;
+  color: var(--muted);
+  vertical-align: -1px;
+}
+.card .quick-add {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  background: #e2edfd;
+  color: var(--accent);
+  border-radius: 50%;
+}
+.quick-add:before {
+  content: '';
+  position: absolute;
+  inset: -5px;
+}
+.quick-add svg {
+  width: 19px;
+  height: 19px;
+  stroke-width: 2;
+}
+@media (hover: hover) {
+  .card:has(.try-model:hover) .thumb {
+    transform: scale(1.04);
+  }
+  .quick-add:hover:not(:disabled) {
+    background: var(--accent);
+    color: white;
+  }
+}
+.card.dragging {
+  box-shadow: 0 4px 14px #00224a22;
+  background: #eef5ff;
+}
+body:has(.dragging) * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+.stage:has(.drag-status) :is(.toolbar, .extra, .try-bar, .toast, .added-note, .hint) {
+  display: none;
+}
+.try-bar,
+.added-note,
+.drag-status,
+.try-label {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  background: #fffe;
+  backdrop-filter: blur(16px);
+  border: 1px solid #fff9;
+  box-shadow:
+    0 2px 6px #0001,
+    0 6px 24px #121d3314;
+  border-radius: 32px;
+  gap: 12px;
+  padding: 7px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 14px);
+}
+.try-bar {
+  bottom: 84px;
+  padding-left: 22px;
+}
+.try-bar strong {
+  font-size: 17px;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+}
+.try-bar small {
+  font-size: 12px;
+  line-height: 1.15;
+}
+.cancel-try {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: #67676c;
+}
+.added-note {
+  padding: 5px 12px 5px 15px;
+  gap: 7px;
+  font-weight: 500;
+  z-index: 2;
+}
+@media (min-width: 1001px) {
+  .added-note {
+    bottom: 84px;
+  }
+}
+.added-note svg {
+  width: 17px;
+  color: var(--accent);
+  stroke-width: 2.5;
+}
+.added-note button {
+  height: 35px;
+  color: var(--accent);
+  font-weight: 600;
+  padding: 0 6px;
+}
+.try-label,
+.drag-status {
+  top: 10px;
+  font-weight: 500;
+  pointer-events: none;
+  padding: 7px 14px;
+}
+.drag-status {
+  top: 16px;
+  text-align: center;
+}
+.drag-status.invalid {
+  color: #b32317;
+}
+.try-label {
+  color: var(--ink);
+  font-size: 12px;
+  padding: 4px 12px;
+}
+@container (max-width:420px) {
+  .try-bar {
+    padding-left: 12px;
+    gap: 4px;
+    bottom: 84px;
+  }
+  .try-bar strong {
+    font-size: 14px;
+  }
+  .try-bar .primary {
+    font-size: 13px;
+    padding: 0 11px;
+  }
+}
+@media (min-width: 1001px) and (max-width: 1250px) {
+  header .views {
+    left: min(50%, 100% - 604px);
+  }
+}
+@media (max-width: 1250px) and (min-width: 1001px) {
+  .card {
+    gap: 6px;
+    padding: 8px 6px;
+  }
+  .card .thumb {
+    width: 46px;
+  }
+  .card .quick-add {
+    width: 28px;
+    height: 28px;
+  }
+}
+@media (max-width: 1000px) {
+  .catalog-tip {
+    font-size: 12px;
+    margin: 0 0 8px;
+    text-align: center;
+  }
+  .try-model {
+    cursor: pointer;
+    justify-content: start;
+  }
+  .app[data-menu] .card .quick-add {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    width: 32px;
+    height: 32px;
+  }
+  .app[data-menu] .card .thumb {
+    height: clamp(68px, 10dvh, 106px);
+    padding-right: 11px;
+  }
+  .app[data-menu] .cards {
+    grid-auto-rows: max-content;
+  }
+  .app[data-menu] .card {
+    gap: 5px;
+    min-height: min-content;
+  }
+  .app[data-menu] .card > div {
+    flex: auto;
+  }
+  .app[data-menu] .card small {
+    line-height: 1.25;
+  }
+  .app[data-menu] .card-price {
+    padding-top: 2px;
+  }
+  .app[data-menu] .card .thumb {
+    align-self: center;
+  }
+  .added-note {
+    font-size: 13px;
+    gap: 4px;
+    top: 8px;
+  }
+  .try-label {
+    top: 8px;
+    left: 8px;
+    transform: none;
+    animation: none;
+  }
+}
+@media (max-height: 700px) {
+  .catalog-tip {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .try-bar,
+  .added-note,
+  .try-label {
+    animation: action-in 0.2s ease-out;
+  }
+  .quick-add .lucide-check {
+    animation: checked 0.25s ease-out;
+  }
+}
+@keyframes action-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+@keyframes checked {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}

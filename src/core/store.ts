@@ -2,6 +2,8 @@ import { create } from 'zustand'
 import { example } from './examples'
 import { load, save } from './storage'
 import { demo, make, normalize, catalog } from './catalog'
+import { placementIssue, suggestPlace, compareAt } from './catalogPlacement'
+import { playCue } from './sound'
 import { extent, lockedError, scaleRoom } from './outline'
 import type { Point } from './model'
 import { findPlace, problem, resizeRoom, snap, invalidRoom, blocked } from './placement'
@@ -26,7 +28,10 @@ type State = {
   sketch?: Sketch
   square: boolean
   fitGap: number
-  preview: string
+  preview?: Item
+  added?: Item
+  sound: boolean
+  catalogTip: boolean
   detail: number
   opening: string
   compact: boolean
@@ -72,12 +77,29 @@ try {
   error = true
 }
 const p = initial || sample || demo()
+function flag(key: string) {
+  try {
+    return localStorage.getItem('mebel:' + key) !== 'off'
+  } catch {
+    return true
+  }
+}
+export function preference(key: 'sound' | 'catalogTip', value: boolean) {
+  try {
+    localStorage.setItem('mebel:' + key, value ? 'on' : 'off')
+  } catch {
+    /* Session only */
+  }
+  set(key === 'sound' ? { sound: value } : { catalogTip: value })
+  if (key === 'sound' && value) playCue('place')
+}
 const mobile = typeof matchMedia !== 'undefined' && matchMedia('(max-width: 1000px)').matches
 export const useStore = create<State>(() => ({
   p,
   square: true,
   fitGap: 15,
-  preview: '',
+  sound: flag('sound'),
+  catalogTip: flag('catalogTip'),
   detail: 0,
   opening: '',
   compact: false,
@@ -107,7 +129,7 @@ export const useStore = create<State>(() => ({
 }))
 export const get = useStore.getState,
   set = useStore.setState
-export const selected = (s = get()) => s.p.items.find((o) => o.id === s.id)
+export const selected = (s = get()) => s.preview ?? s.p.items.find((o) => o.id === s.id)
 let timeout: ReturnType<typeof setTimeout>
 export function note(info: string) {
   clearTimeout(timeout)
@@ -124,20 +146,26 @@ export function view(v: View) {
 }
 export function choose(id: string, section?: number) {
   const s = get()
+  if (s.preview) {
+    if (id === s.id && s.pose.inside && section !== undefined)
+      set({ pose: { ...s.pose, section }, tab: 2 })
+    return
+  }
   if (s.edit && id !== s.id) return
   const same = id === s.id
   const inside = same && s.pose.inside
   set({
     id,
     target: undefined,
-    preview: '',
+    preview: undefined,
+    added: same ? s.added : undefined,
     compact: false,
-    dims: id && !same ? true : s.mobile && !id && s.view !== 'plan' ? false : s.dims,
+    dims: id && !same ? true : !id && s.view !== 'plan' && s.panel !== 'Комната' ? false : s.dims,
     pose: inside ? { ...s.pose, section: section ?? s.pose.section } : same ? s.pose : closed,
     tab: inside ? 2 : same ? s.tab : 0,
     sheet: !!id,
     level: same ? s.level : 'peek',
-    tool: s.mobile && !same ? 'pick' : s.tool,
+    tool: !id || (s.mobile && !same) ? 'pick' : s.tool,
     warning: '',
     panel: s.mobile ? '' : s.panel,
   })
@@ -150,7 +178,7 @@ export function setLevel(level: Level) {
   })
 }
 export function begin() {
-  if (!get().before) set({ before: get().p })
+  if (!get().preview && !get().before) set({ before: get().p })
 }
 function history(past: Project[], p: Project) {
   return [...past.slice(-59), p]
@@ -172,9 +200,16 @@ export function finish() {
 }
 export function commit(p: Project) {
   const s = get()
-  set({ p, warning: '', saved: '', ...(!s.before ? { past: history(s.past, s.p), future: [] } : {}) })
+  set({
+    p,
+    added: undefined,
+    warning: '',
+    saved: '',
+    ...(!s.before ? { past: history(s.past, s.p), future: [] } : {}),
+  })
 }
 export function travel(redo = false) {
+  if (get().preview) return
   finish()
   const s = get(),
     list = redo ? s.future : s.past,
@@ -187,7 +222,7 @@ export function travel(redo = false) {
     sheet: s.mobile && !id && !s.panel && !s.preview ? false : s.sheet,
     tool: s.mobile && !id ? 'pick' : s.tool,
     tab: 0,
-    preview: s.mobile ? s.preview : '',
+    added: undefined,
     pose: closed,
     warning: '',
     edit: false,
@@ -195,6 +230,8 @@ export function travel(redo = false) {
     past: redo ? history(s.past, s.p) : list.slice(0, -1),
     future: redo ? list.slice(0, -1) : history(s.future, s.p),
   })
+  if (s.sound && p.items.length !== s.p.items.length)
+    playCue(p.items.length < s.p.items.length ? 'undo' : 'place')
 }
 export function change(update: Partial<Item>, magnet = false) {
   const s = get(),
@@ -205,6 +242,11 @@ export function change(update: Partial<Item>, magnet = false) {
     catalog[o.sku].fixed ? { ...o, x, z, angle, y, body, front, hardware, decor } : { ...o, ...update },
   )
   if (magnet && s.magnet) next = snap(next, s.p)
+  if (s.preview) {
+    if (next.d !== o.d || next.w !== o.w) next = compareAt(next, o, s.p) ?? next
+    set({ preview: next, warning: placementIssue(next, s.p) })
+    return
+  }
   if ((next.w !== o.w || next.d !== o.d || next.angle !== o.angle) && problem(next, s.p)) {
     const alt = findPlace(next, s.p)
     if (alt && Math.hypot(alt.x - o.x, alt.z - o.z) < Math.max(o.d, o.w) * 0.55) next = alt
@@ -240,30 +282,105 @@ export function room(update: Partial<Room>, base = get().before ?? get().p) {
     note('Часть мебели сдвинута внутрь комнаты. Проверьте план.')
   return true
 }
-export function add(sku: string, source?: Item, fromCatalog = false) {
-  const { p } = get()
-  const item = source ? { ...source, id: uid() } : make(sku)
-  if (!source || fromCatalog) {
-    const box = extent(p.room.vertices)
-    item.x = box.x
-    item.z = box.back + item.d / 2 + 16
-    if (item.h > p.room.h) {
-      note('Изделие выше потолка. Уменьшите высоту.')
-      return
-    }
-    if (item.y + item.h > p.room.h) item.y = p.room.h - item.h
-  }
-  const next = findPlace(item, p)
-  if (!next) {
-    note('Нет свободного места. Увеличьте комнату или передвиньте мебель.')
+let addedTimer: ReturnType<typeof setTimeout>
+export function previewModel(sku: string) {
+  const { p, preview: previous } = get()
+  if (previous?.sku === sku) return
+  const o = make(sku)
+  const center = extent(p.room.vertices)
+  const item = suggestPlace(o, p, previous) ?? { ...o, x: center.x, z: center.z }
+  const moved =
+    !previous || Math.hypot(previous.x - item.x, previous.z - item.z) > Math.max(item.w, item.d) * 0.6
+  set({
+    preview: item,
+    id: item.id,
+    sheet: true,
+    compact: false,
+    tab: 0,
+    level: 'work',
+    target: undefined,
+    edit: false,
+    pose: closed,
+    tool: 'pick',
+    dims: true,
+    added: undefined,
+    info: '',
+    warning: placementIssue(item, p),
+    action: { name: moved ? 'try' : 'compare' },
+  })
+}
+export function cancelPreview() {
+  const s = get()
+  if (!s.preview) return
+  set({
+    preview: undefined,
+    id: '',
+    sheet: false,
+    pose: closed,
+    edit: false,
+    warning: '',
+    info: '',
+    tool: 'pick',
+    dims: s.view === 'plan',
+    tab: 0,
+    action: { name: 'untry' },
+  })
+}
+export function placeItem(item: Item, via: 'quick' | 'drag' | 'preview' | 'copy') {
+  const { p, past, mobile, sound, catalogTip } = get()
+  if (p.items.length >= 150) {
+    note('В проекте уже 150 предметов. Удалите один, чтобы добавить новый.')
     return
   }
-  commit({ ...p, items: [...p.items, next] })
-  set({ edit: false })
-  choose(next.id)
-  if (blocked(next, p.room)) note('Предмет может перекрывать окно или дверь.')
-  if (fromCatalog) set({ tab: get().mobile ? 0 : 3, tool: 'move' })
-  if (get().view !== 'plan') action('focus')
+  const error = via === 'copy' ? problem(item, p) : placementIssue(item, p)
+  if (error) {
+    note(error)
+    return
+  }
+  const next = { ...p, items: [...p.items, item] }
+  set({
+    p: next,
+    past: history(past, p),
+    future: [],
+    saved: '',
+    added: item,
+    id: item.id,
+    preview: undefined,
+    edit: false,
+    sheet: true,
+    compact: false,
+    target: undefined,
+    pose: closed,
+    level: 'peek',
+    tab: via === 'preview' && !mobile ? 3 : 0,
+    tool: via === 'copy' ? 'pick' : 'move',
+    warning: '',
+    info: '',
+    dims: true,
+    panel: mobile ? '' : get().panel,
+    action: { name: via === 'quick' || via === 'copy' ? 'placed' : 'settle' },
+  })
+  if (catalogTip && via !== 'copy') preference('catalogTip', false)
+  if (sound) playCue('place')
+  clearTimeout(addedTimer)
+  addedTimer = setTimeout(() => set({ added: undefined }), 3500)
+  if (via === 'copy' && blocked(item, p.room)) note('Предмет может перекрывать окно или дверь.')
+}
+export function confirmPreview() {
+  const { preview } = get()
+  if (preview) placeItem(preview, 'preview')
+}
+export function add(sku: string, source?: Item) {
+  const { p, preview } = get()
+  if (preview && source) return
+  if (preview?.sku === sku) return confirmPreview()
+  const item = source ? findPlace({ ...source, id: uid() }, p) : suggestPlace(make(sku), p)
+  if (!item) {
+    if (!source) previewModel(sku)
+    note('Нет свободного места. Измените размеры или передвиньте мебель.')
+    return
+  }
+  placeItem(item, source ? 'copy' : 'quick')
 }
 export function resetItem() {
   const o = selected()
@@ -272,6 +389,7 @@ export function resetItem() {
   set({ pose: closed })
 }
 export function drop() {
+  if (get().preview) return cancelPreview()
   const { p, id } = get()
   if (!id) return
   commit({ ...p, items: p.items.filter((o) => o.id !== id) })
@@ -281,7 +399,8 @@ export function replace(p: Project, isDemo = false) {
   commit(p)
   set({
     id: '',
-    preview: '',
+    preview: undefined,
+    added: undefined,
     tool: 'pick',
     detail: 0,
     target: undefined,

@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react'
 import {
+  Check,
+  LockKeyhole,
   ChevronRight,
   Search,
   SlidersHorizontal,
@@ -23,7 +25,7 @@ import { Grip } from './Mobile'
 import { startGuide } from './Guide'
 import { Inspector } from './Inspector'
 import { Ruler, Grid2X2, Layers, Folder, Grid3X3 } from 'lucide-react'
-import { catalog, groups, make, limits, normalize, family } from '../core/catalog'
+import { catalog, groups, make, family } from '../core/catalog'
 import { span, edges, sqm, perimeter, axisRect } from '../core/outline'
 import { finishes, fmt, rub } from '../core/model'
 import { createOpening, showRoom, complete } from '../core/layout'
@@ -31,6 +33,8 @@ import { blocks, roomLimits } from '../core/placement'
 import {
   action,
   add,
+  previewModel,
+  preference,
   choose,
   get,
   note,
@@ -56,7 +60,9 @@ function Catalog() {
     [group, filter] = useState('Все'),
     [type, kind] = useState(''),
     [filters, toggle] = useState(false)
-  const active = useStore((s) => s.preview || selected(s)?.sku)
+  const active = useStore((s) => selected(s)?.sku)
+  const added = useStore((s) => s.added)
+  const tip = useStore((s) => s.catalogTip && !s.guide)
   const order = ['swing', 'dresser', 'desk', 'rack', 'bedside']
   const rank = (k: string) => (order.includes(k) ? order.indexOf(k) : 100)
   const list = Object.entries(catalog)
@@ -120,22 +126,46 @@ function Catalog() {
           <ChevronRight />
         </button>
       </div>
+      {tip && (
+        <small className="catalog-tip">
+          {phone
+            ? 'Нажмите для примерки · Плюс для добавления'
+            : 'Нажмите для примерки или перетащите модель в комнату.'}
+        </small>
+      )}
       <div className="scroll cards">
         {list.map(([sku, e]) => (
-          <button
-            className={'card ' + (active === sku ? 'selected' : '')}
-            key={sku}
-            title={'Посмотреть · ' + e.name}
-            onClick={() => set({ preview: sku, sheet: true, edit: false, id: '', compact: false })}
-          >
+          <div className={'card ' + (active === sku ? 'selected' : '')} key={sku}>
             <Thumb sku={sku} />
             <div>
-              <strong>{e.name}</strong>
-              <small>{e.fixed ? 'Готовый' : 'Настраиваемый'}</small>
-              {phone && <span className="card-price">{basePrice(sku)}</span>}
+              <button
+                className="try-model"
+                title={
+                  'Примерить · ' + e.name + (e.fixed ? ' · Готовая модель' : ' · Настраиваемая модель')
+                }
+                data-catalog={phone ? undefined : sku}
+                onClick={() => previewModel(sku)}
+              >
+                <strong>{e.name}</strong>
+              </button>
+              <small title={e.fixed ? 'Готовая модель' : 'Настраиваемая модель'}>
+                {[e.w, e.h, e.d].map((n) => (n / 10).toLocaleString('ru-RU')).join(' × ')} см
+              </small>
+              <span className="card-price">
+                {basePrice(sku)}
+                {e.fixed && <LockKeyhole role="img" aria-label="Фиксированные размеры" />}
+              </span>
             </div>
-            <ChevronRight />
-          </button>
+            <button
+              type="button"
+              className="quick-add"
+              aria-label={'Добавить · ' + e.name}
+              title="Добавить в комнату"
+              onClick={() => add(sku)}
+            >
+              {added?.sku === sku ? <Check /> : <Plus />}
+            </button>
+          </div>
         ))}
         {!list.length && (
           <p>
@@ -375,14 +405,14 @@ function Surfaces() {
   )
 }
 function Project() {
-  const { p, quality, mobile } = useStore()
+  const { p, quality, mobile, sound } = useStore()
   const input = useRef<HTMLInputElement>(null)
   return (
     <div className="scroll">
       <button
         className="menu"
         aria-pressed="true"
-        onClick={() => set({ sheet: true, id: '', preview: '', compact: false })}
+        onClick={() => set({ sheet: true, id: '', preview: undefined, compact: false })}
       >
         <Folder />
         {mobile ? 'Мебель в комнате · ' + p.items.length : 'Состав проекта'}
@@ -456,6 +486,7 @@ function Project() {
           Импорт ZIP или JSON
         </button>
       </section>
+      <Switch label="Звуки интерфейса" v={sound} on={(value) => preference('sound', value)} />
       <Select
         label="Графика"
         v={quality}
@@ -498,7 +529,7 @@ function Menu({ finish, example }: { finish: boolean; example: boolean }) {
           disabled={!!sketch}
           aria-pressed={i === (example ? 3 : get().mobile ? -1 : detail)}
           onClick={() => {
-            if (finish) set({ detail: i, sheet: true, compact: false, id: '', preview: '' })
+            if (finish) set({ detail: i, sheet: true, compact: false, id: '', preview: undefined })
             else showRoom(i)
           }}
         >
@@ -532,40 +563,6 @@ export function Left({ example, hidden }: { example?: 'Комната' | 'Меб
         <Menu finish={panel === 'Отделка'} example={!!example} />
       )}
     </aside>
-  )
-}
-function Preview({ sku }: { sku: string }) {
-  const [o, update] = useState(() => make(sku)),
-    e = catalog[sku]
-  const [a, b, c, d, f, g] = limits[family(o)]
-  return (
-    <>
-      <h2>{e.name}</h2>
-      <div className="scroll preview">
-        <Thumb sku={sku} />
-        <p>
-          {e.fixed
-            ? 'Готовая модель с фиксированными размерами.'
-            : 'Настраиваемая модель. Размеры и отделку можно изменить.'}
-        </p>
-        {e.fixed ? (
-          [o.w, o.h, o.d].map(fmt).join(' × ') + ' мм'
-        ) : (
-          <>
-            <Field label="Ширина" v={o.w} min={a} max={b} on={(w) => update(normalize({ ...o, w }))} />
-            <Field label="Высота" v={o.h} min={c} max={d} on={(h) => update(normalize({ ...o, h }))} />
-            <Field label="Глубина" v={o.d} min={f} max={g} on={(d) => update(normalize({ ...o, d }))} />
-          </>
-        )}
-      </div>
-      <footer>
-        <small>Стоимость изделия</small>
-        <b>{rub(cost(o).total)}</b>
-        <button className="wide primary" onClick={() => add(sku, o, true)}>
-          Добавить в комнату
-        </button>
-      </footer>
-    </>
   )
 }
 function Contents() {
@@ -648,7 +645,7 @@ export function Right() {
         className="fold"
         hidden={!!s.sketch}
         title={s.mobile && s.panel ? 'Назад' : 'Закрыть панель'}
-        onClick={() => set({ compact: true, sheet: false, preview: '' })}
+        onClick={() => set({ compact: true, sheet: false, preview: undefined })}
       >
         {s.mobile && s.panel ? <ChevronLeft /> : <X />}
       </button>
@@ -657,9 +654,7 @@ export function Right() {
           {s.info}
         </small>
       )}
-      {s.preview ? (
-        <Preview key={s.preview} sku={s.preview} />
-      ) : roomTab ? (
+      {roomTab ? (
         <>
           {s.panel === 'Комната' ? (
             <RoomPanel />

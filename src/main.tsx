@@ -3,6 +3,8 @@ import { catalog } from './core/catalog'
 import { createRoot } from 'react-dom/client'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
+  X,
+  Check,
   Minus,
   Plus,
   ChevronRight,
@@ -34,6 +36,9 @@ import {
   House,
 } from 'lucide-react'
 import {
+  previewModel,
+  confirmPreview,
+  cancelPreview,
   useStore,
   get,
   set,
@@ -57,13 +62,14 @@ import { MobileTools, MobileHeader, useKeyboard } from './ui/Mobile'
 import { Guide, startGuide, firstVisit } from './ui/Guide'
 import { Dialogs } from './ui/Dialogs'
 import { mount } from './scene/engine'
-import { total } from './core/price'
+import { cost, total } from './core/price'
 import { rub } from './core/model'
 import '@fontsource-variable/inter/index.css'
 import './ui/style.css'
 import './ui/layout.css'
 import './ui/guide.css'
 import './ui/mobile.css'
+import './ui/catalog.css'
 function Icon({
   title,
   children,
@@ -148,7 +154,9 @@ function panel(p: Panel) {
     sheet: false,
     level: 'work',
     compact: false,
-    preview: '',
+    preview: undefined,
+    warning: '',
+    added: undefined,
     detail: 0,
     target: undefined,
     sketch: undefined,
@@ -188,12 +196,16 @@ function Header() {
       <div className="actions">
         <Icon
           title="Отменить"
-          disabled={s.sketch ? !s.sketch.points.length : !s.past.length}
+          disabled={!!s.preview || (s.sketch ? !s.sketch.points.length : !s.past.length)}
           click={() => (s.sketch ? undoPoint() : travel())}
         >
           <Undo2 />
         </Icon>
-        <Icon title="Повторить" disabled={!!s.sketch || !s.future.length} click={() => travel(true)}>
+        <Icon
+          title="Повторить"
+          disabled={!!s.preview || !!s.sketch || !s.future.length}
+          click={() => travel(true)}
+        >
           <Redo2 />
         </Icon>
         <button
@@ -337,7 +349,7 @@ function Tools() {
           <Icon title="Сетка 250 мм" active={s.grid} click={() => set({ grid: !s.grid })}>
             <Grid3X3 />
           </Icon>
-          {o && (
+          {o && !s.preview && (
             <>
               <Icon title="Дублировать" click={() => add(o.sku, o)}>
                 <Copy />
@@ -378,7 +390,7 @@ function Tools() {
           {s.full ? <Minimize /> : <Maximize />}
         </Icon>
       </div>
-      {s.tool !== 'pick' && (
+      {s.tool !== 'pick' && !s.added && (
         <small className="hint">
           {s.tool === 'turn'
             ? 'Тяните предмет влево или вправо'
@@ -399,6 +411,7 @@ function keyboard(e: KeyboardEvent) {
     ['INPUT', 'SELECT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)
   )
     return
+  if (s.preview && e.key === 'Escape' && !s.full) return cancelPreview()
   if (sketchKey(e) || s.sketch) return
   if (e.ctrlKey || e.metaKey) {
     if (e.code === 'KeyZ') travel(e.shiftKey)
@@ -417,6 +430,38 @@ function keyboard(e: KeyboardEvent) {
   } else if (e.key === 'Delete') drop()
   else if (e.code === 'KeyF') action('focus')
   else if (e.code === 'KeyR' && o) change({ angle: o.angle + 90 })
+}
+function CatalogActions() {
+  const s = useStore(),
+    o = s.preview
+  if (s.guide) return null
+  if (o && !s.mobile)
+    return (
+      <div className="try-bar">
+        <div>
+          <small>Примерка</small>
+          <strong>{rub(cost(o).total)}</strong>
+        </div>
+        <button className="primary" disabled={!!s.warning} onClick={confirmPreview}>
+          Добавить в комнату
+        </button>
+        <button className="cancel-try" title="Отменить примерку" onClick={cancelPreview}>
+          <X />
+        </button>
+      </div>
+    )
+  if (o && s.mobile && !s.full && !s.warning && !s.info)
+    return <small className="try-label">Примерка</small>
+  if (!s.added || s.warning || s.info || s.id !== s.added.id || s.p.items.at(-1) !== s.added) return null
+  return (
+    <div className="added-note" role="status">
+      <Check />
+      Мебель добавлена
+      <button aria-label="Отменить добавление" onClick={() => travel()}>
+        Отменить
+      </button>
+    </div>
+  )
 }
 function App() {
   const s = useStore()
@@ -470,6 +515,7 @@ function App() {
         <div className="stage">
           <Scene />
           <Tools />
+          <CatalogActions />
           {!menu && (!roomNote || s.warning) && (s.warning || s.info) && (
             <div className={'toast ' + (s.warning ? 'warning' : '')} role="status">
               {s.warning || s.info}
@@ -497,6 +543,6 @@ function App() {
 }
 const sku = new URLSearchParams(location.search).get('model')
 if (sku && Object.hasOwn(catalog, sku)) {
-  set({ preview: sku, sheet: true, edit: false, id: '', compact: false })
+  previewModel(sku)
 }
 createRoot(document.getElementById('root')!).render(<App />)

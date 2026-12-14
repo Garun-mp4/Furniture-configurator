@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { CameraRig, type Tool } from './camera'
+import { playCue } from '../core/sound'
 import { pickPlan } from './plan'
 import { addExact, adjustObstacle, showRoom, addPoint, cursor } from '../core/layout'
 import { get, room, set, type Target } from '../core/store'
@@ -71,7 +72,7 @@ export function interaction(
     floor.constant = 0
     let anchor = point(e)
     const r = get().p.room
-    if (rig.view === 'plan' && anchor) {
+    if (rig.view === 'plan' && anchor && !get().preview) {
       const pos = anchor,
         state = get(),
         px = tolerance()
@@ -219,7 +220,23 @@ export function interaction(
   }
   function up(e: PointerEvent) {
     touches.delete(e.pointerId)
-    const drawing = get().sketch
+    const state = get()
+    if (
+      e.type === 'pointerup' &&
+      press?.drag &&
+      press.hit &&
+      state.sound &&
+      state.before &&
+      state.p !== state.before &&
+      !state.warning &&
+      !opening &&
+      !target
+    ) {
+      const from = press.hit
+      const o = state.p.items.find((item) => item.id === from.id)
+      if (o && Math.hypot(o.x - from.x, o.z - from.z) > 20) playCue('move')
+    }
+    const drawing = state.sketch
     if (press && e.type === 'pointerup') {
       if (drawing && rig.view === 'plan') {
         if (!press.drag && press.anchor && !drawing.close) {
@@ -236,7 +253,7 @@ export function interaction(
           sheet: true,
           level: 'work',
           compact: false,
-          preview: '',
+          preview: undefined,
         })
       } else if (target) {
         showRoom(target.kind === 'obstacle' ? 5 : 4, target)

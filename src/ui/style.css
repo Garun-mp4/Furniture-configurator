@@ -668,12 +668,6 @@ em {
   right: 0;
   bottom: 7px;
 }
-.preview .thumb {
-  width: 100%;
-  height: clamp(130px, 24vh, 240px);
-  background: #fafafc;
-  margin-bottom: 18px;
-}
 details {
   border-bottom: 1px solid #eee;
 }
@@ -1053,12 +1047,6 @@ dialog p {
   .price em {
     position: static;
   }
-  .preview .thumb {
-    height: 98px;
-    width: 98px;
-    float: left;
-    margin: 0 10px 0 0;
-  }
   .menu {
     min-height: 44px;
   }
@@ -1078,9 +1066,6 @@ dialog p {
 @media (max-width: 650px) {
   .pane {
     height: 44dvh;
-  }
-  .pane .preview p {
-    font-size: 13px;
   }
   footer > small {
     display: none;

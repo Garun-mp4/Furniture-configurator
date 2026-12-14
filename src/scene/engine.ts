@@ -1,11 +1,15 @@
 import * as T from 'three'
 import { get, selected, begin, finish, change, choose, useStore, note, set } from '../core/store'
 import { captureViews, registerCamera } from './snapshots'
+import { extent } from '../core/outline'
+import { bounds } from '../core/placement'
+import type { Project } from '../core/model'
 import { Batch } from './batch'
 import { studio } from './studio'
 import { Furniture, Library, closed } from './furniture'
 import { overlay } from './overlay'
 import { mobileFocus } from './mobileFocus'
+import { catalogDrag } from './catalogDrag'
 import { interaction } from './interaction'
 import type { CameraRig } from './camera'
 
@@ -62,6 +66,14 @@ function previewDoor(s: ReturnType<typeof get>) {
     return
   return s.p.room.openings.find((o) => o.id === s.opening && o.type === 'door')
 }
+function openFront(p: Project) {
+  if (p.room.w > p.room.d * 1.1) return false
+  const center = extent(p.room.vertices)
+  return !p.items.some(
+    (o) => o.z > center.z && o.y + o.h > p.room.h * 0.5 && Math.abs(o.x - center.x) < bounds(o).x + 160,
+  )
+}
+
 function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
   let raf = 0,
     last = 0,
@@ -109,6 +121,32 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
     draw(performance.now())
   })
   observer.observe(canvas)
+  let reveal = ''
+  let arrival = 0
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)')
+  // Keep the focused piece visible if the camera ends up behind another
+  // cabinet. Restore occluders automatically as soon as the sightline clears.
+  const sight = new T.Ray(),
+    box = new T.Box3(),
+    hit = new T.Vector3(),
+    point = new T.Vector3()
+  function obscures(model: Furniture, target: Furniture) {
+    const camera = rig.camera.position
+    const parent = model.root
+    point.copy(target.root.position)
+    point.y += target.item.h / 2
+    const end = parent.worldToLocal(point)
+    parent.worldToLocal(sight.origin.copy(camera))
+    sight.direction.subVectors(end, sight.origin).normalize()
+    const { w, h, d } = model.item
+    box.min.set(-w / 2, 0, -d / 2)
+    box.max.set(w / 2, h, d / 2)
+    return (
+      box.containsPoint(sight.origin) ||
+      (!!sight.intersectBox(box, hit) &&
+        sight.origin.distanceToSquared(hit) < sight.origin.distanceToSquared(end))
+    )
+  }
   function sync() {
     const s = get(),
       lvl = quality()
@@ -123,14 +161,15 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
       })
       lib.mats.forEach((m) => (m.needsUpdate = true))
     }
+    const items = s.preview ? [...s.p.items, s.preview] : s.p.items
     const group = s.p.items.length > 10 && !s.edit
     if (!group || s.p.items.some((o) => o.id !== s.id && objects.get(o.id)?.item !== o)) batch.clear()
     for (const [id, m] of objects)
-      if (!s.p.items.some((o) => o.id === id)) {
+      if (!items.some((o) => o.id === id)) {
         m.dispose()
         objects.delete(id)
       }
-    for (const o of s.p.items) {
+    for (const o of items) {
       let model = objects.get(o.id)
       if (!model) {
         model = new Furniture(lib)
@@ -155,7 +194,7 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
       }
       if (changed) model.place()
     }
-    batch.update(group ? [...objects.values()].filter((m) => m.item.id !== s.id) : [])
+    batch.update(group ? [...objects.values()].filter((m) => m.item.id !== s.id && m.root.visible) : [])
     lib.prune(objects.values())
     gl.shadowMap.needsUpdate = true
     dirty = false
@@ -183,21 +222,47 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
         invalidate()
         gl.shadowMap.needsUpdate = true
       }
-    focus.tick(t)
+    if (!s.guide) focus.tick(t)
+    const active = objects.get(s.id)
+    if (active && reveal === s.id && !s.edit && !drag.active()) {
+      let changed = false
+      for (const m of objects.values()) {
+        if (m === active) continue
+        const visible = rig.view !== '3d' || !obscures(m, active)
+        if (m.root.visible !== visible) {
+          m.root.visible = visible
+          changed = true
+        }
+      }
+      if (changed) {
+        gl.shadowMap.needsUpdate = true
+        if (s.p.items.length > 10)
+          batch.update([...objects.values()].filter((m) => m !== active && m.root.visible))
+      }
+      if (arrival) {
+        const f = T.MathUtils.clamp((t - arrival) / 185, 0, 1)
+        active.root.position.y = active.item.y + 26 * (1 - f) ** 3
+        active.shade.material.opacity = 0.62 * (0.35 + 0.65 * f)
+        if (f === 1) arrival = 0
+        else invalidate()
+      }
+    }
+    const ghost = drag.current()
     const door = previewDoor(s)
     app.render(door?.id ?? '')
     overlay(
       labels,
       rig.camera,
       s.p.room,
-      selected(),
-      (s.dims || s.guide?.view === 'plan') && !door,
+      ghost?.item ?? selected(),
+      !!ghost || ((s.dims || s.guide?.view === 'plan') && !door),
       rig.view === 'plan',
-      !!s.warning,
+      ghost ? !!ghost.issue : !!s.warning,
       s.pose.inside ? s.pose.section : -1,
       s.grid,
       s.detail === 1 ? s.opening : '',
-      !s.p.items.length,
+      !s.p.items.length && !s.preview && !ghost,
+      !!ghost,
     )
     frames++
   }
@@ -217,6 +282,24 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
   const unsub = useStore.subscribe((s, prev) => {
     const o = selected(s),
       cmd = s.action !== prev.action ? s.action.name : ''
+    if (
+      !s.id &&
+      reveal &&
+      !prev.preview &&
+      rig.view === '3d' &&
+      !prev.edit &&
+      [...objects.values()].some((m) => !m.root.visible)
+    )
+      rig.home(s.p.room)
+    if (s.id !== prev.id || cmd === 'settle' || cmd === 'placed') {
+      const old = objects.get(prev.id)
+      if (old) {
+        old.root.position.y = old.item.y
+        old.shade.material.opacity = 0.62
+      }
+      reveal = s.preview || cmd === 'settle' || cmd === 'placed' ? s.id : ''
+      arrival = reveal && !reduce.matches ? performance.now() : 0
+    }
     if (s.p.room !== prev.p.room) roomDirty = true
     if (s.edit !== prev.edit) {
       if (s.edit && o) {
@@ -239,12 +322,11 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
       rig.switch(s.view)
       rig.home(
         s.p.room,
-        (cmd === 'demo' || cmd === 'home' || cmd === 'view') &&
-          s.view === '3d' &&
-          s.p.room.w <= s.p.room.d * 1.1,
+        (cmd === 'demo' || cmd === 'home' || cmd === 'view') && s.view === '3d' && openFront(s.p),
       )
     }
     focus.update(s, prev, cmd)
+    if ((cmd === 'placed' || cmd === 'try') && o && s.view !== '3d') rig.home(s.p.room)
     if (cmd === 'focus' && o && (!s.mobile || s.view !== '3d' || s.edit)) rig.focus(o)
     const door = previewDoor(s),
       lastDoor = previewDoor(prev)
@@ -272,7 +354,7 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
         beforePreview ??= rig.snapshot()
         if (rig.view !== s.guide.view) {
           rig.switch(s.guide.view)
-          rig.home(s.p.room, s.guide.view === '3d' && s.p.room.w <= s.p.room.d * 1.1)
+          rig.home(s.p.room, s.guide.view === '3d' && openFront(s.p))
         }
       } else if (beforePreview) {
         rig.restore(beforePreview)
@@ -289,6 +371,7 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
       sizing()
     }
     if (
+      s.preview !== prev.preview ||
       s.p !== prev.p ||
       s.pose !== prev.pose ||
       s.id !== prev.id ||
@@ -320,11 +403,12 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
       draw(performance.now())
     })
   })
+  const drag = catalogDrag(canvas, rig, scene, lib, invalidate, () => objects)
   const detach = interaction(canvas, rig, {
     tool: () => get().tool,
     meshes: () =>
       [...objects.values()]
-        .filter((m) => m.root.visible)
+        .filter((m) => m.root.visible && (!get().preview || m.item.id === get().id))
         .flatMap((m) =>
           m.pieces.filter((p) => p.mesh.visible || p.mesh.userData.batched).map((p) => p.mesh),
         ),
@@ -339,7 +423,7 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
   app.setRoom(s.p.room)
   rig.switch(s.view)
   rig.tool(s.tool)
-  rig.home(s.p.room, s.view === '3d' && s.p.room.w <= s.p.room.d * 1.1)
+  rig.home(s.p.room, s.view === '3d' && openFront(s.p))
   if (import.meta.env.DEV || location.search.includes('profile')) {
     Object.assign(canvas, {
       stats: () => ({
@@ -352,6 +436,10 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
       }),
     })
   }
+  if (s.preview) {
+    reveal = s.id
+    focus.update(s, s, 'try')
+  }
   invalidate()
   return {
     rig,
@@ -361,6 +449,7 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
       unsub()
       observer.disconnect()
       focus.dispose()
+      drag.dispose()
       detachCapture()
       detach()
       batch.clear()

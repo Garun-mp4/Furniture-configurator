@@ -91,7 +91,7 @@ export async function captureViews(
   let images: Promise<Uint8Array[]>
   try {
     for (const { m } of states) {
-      m.root.visible = true
+      m.root.visible = p.items.some((o) => o.id === m.item.id)
       m.pose = closed
       m.pull = m.swing = 0
       m.place()

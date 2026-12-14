@@ -118,7 +118,9 @@ export function overlaps(a: Body, b: Body) {
 export function distances(o: Body, r: Room) {
   const b = bounds(o),
     box = extent(r.vertices)
-  return [o.x - b.x - box.left, box.right - o.x - b.x, o.z - b.z - box.back, box.front - o.z - b.z]
+  return [o.x - b.x - box.left, box.right - o.x - b.x, o.z - b.z - box.back, box.front - o.z - b.z].map(
+    (d) => (Math.abs(d) < eps ? 0 : d),
+  )
 }
 export function wallGap(o: Body, e: Edge) {
   if (round(o)) return gap(e, o) - o.w / 2

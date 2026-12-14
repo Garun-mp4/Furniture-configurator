@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { clipRoom, renderPlan, renderSketch } from './plan'
+import { footprint, wallGap } from '../core/placement'
+import { closest, dist } from '../core/outline'
 import { get } from '../core/store'
 import { axisRect, extent, edges, next } from '../core/outline'
 import { type Point, fmt, rad, type Item, type Room } from '../core/model'
@@ -35,6 +37,7 @@ export function overlay(
   grid: boolean,
   opening: string,
   empty: boolean,
+  dragging = false,
 ) {
   const c = canvas.getContext('2d')!,
     w = canvas.clientWidth,
@@ -138,6 +141,19 @@ export function overlay(
   c.strokeStyle = bad ? '#d3351d' : '#006fff'
   c.lineWidth = 2.4
   c.stroke()
+  if (dragging) {
+    const corners = footprint(o)
+    const walls = edges(r)
+      .map((e) => ({ e, d: wallGap(o, e) }))
+      .sort((a, b) => a.d - b.d)
+    for (const { e, d } of walls.slice(0, 2)) {
+      if (d < 5) continue
+      const a = corners.reduce((a, b) => (dist(a, closest(e, a)) < dist(b, closest(e, b)) ? a : b))
+      const b = closest(e, a)
+      dimension(projectPoint(a), projectPoint(b), label(dist(a, b)), 0)
+    }
+    return
+  }
   if (!dims) return
   const s = o.sections[section]
   const left = s ? -a + o.t + o.sections.slice(0, section).reduce((a, v) => a + v.width + o.t, 0) : -a

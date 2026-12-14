@@ -26,7 +26,7 @@ export function showRoom(detail: number, target?: Target) {
     target,
     id: '',
     panel: 'Комната',
-    preview: '',
+    preview: undefined,
     sheet: true,
     level: 'work',
     compact: false,

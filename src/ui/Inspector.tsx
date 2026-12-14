@@ -29,6 +29,7 @@ import {
   shelfSpace,
 } from '../core/catalog'
 import {
+  cancelPreview,
   resetItem,
   change,
   choose,
@@ -455,7 +456,7 @@ function WallTools({ o }: { o: Item }) {
   )
 }
 function Position({ o }: { o: Item }) {
-  const { p, magnet, copy } = useStore()
+  const { p, magnet, copy, preview } = useStore()
   const [l, r, b, f] = distances(o, p.room),
     rect = axisRect(p.room),
     box = extent(p.room.vertices)
@@ -515,10 +516,12 @@ function Position({ o }: { o: Item }) {
       <button className="wide" onClick={() => action('focus')}>
         <Focus />В центре кадра
       </button>
-      <button className="wide" onClick={() => add(o.sku, o)}>
-        <Copy />
-        Дублировать
-      </button>
+      {!preview && (
+        <button className="wide" onClick={() => add(o.sku, o)}>
+          <Copy />
+          Дублировать
+        </button>
+      )}
       <button
         className="wide"
         onClick={() => {
@@ -541,10 +544,12 @@ function Position({ o }: { o: Item }) {
         <RotateCcw />
         Сбросить настройки
       </button>
-      <button className="wide" onClick={drop}>
-        <Trash2 />
-        Удалить предмет
-      </button>
+      {!preview && (
+        <button className="wide" onClick={drop}>
+          <Trash2 />
+          Удалить предмет
+        </button>
+      )}
     </section>
   )
 }
@@ -563,14 +568,18 @@ export function Inspector() {
     fixed = entry.fixed,
     ward = family(o) === 'wardrobe',
     table = isTable(o)
-  const close = () => (s.edit ? set({ edit: false, pose: closed }) : choose(''))
+  const close = () =>
+    s.preview ? cancelPreview() : s.edit ? set({ edit: false, pose: closed }) : choose('')
   const drawers =
     o.sections.some((v) => v.drawers) || ((isChest(o) || o.pedestal) && o.heights.length > 0)
   const prev = s.before ?? s.past.at(-1),
     old = prev?.items.find((i) => i.id === o.id)
   const delta = old ? cost(o).total - cost(old).total : 0
   return (
-    <aside className="inspector pane" data-isolated={s.edit || undefined}>
+    <aside
+      className={'inspector pane' + (s.preview ? ' preview' : '')}
+      data-isolated={s.edit || undefined}
+    >
       {s.mobile && <ItemHeading delta={delta} />}
       {s.tab === 3 ? (
         s.mobile ? null : (
@@ -583,11 +592,16 @@ export function Inspector() {
               <Thumb sku={o.sku} />
               <div>
                 <h3>{entry.name}</h3>
-                <small>{fixed ? 'Готовый' : 'Настраиваемый'}</small>
+                <small>
+                  {s.preview ? 'Примерка · ' : ''}
+                  {fixed ? 'Готовый' : 'Настраиваемый'}
+                </small>
               </div>
-              <button title="Закрыть" onClick={close}>
-                <X />
-              </button>
+              {!s.preview && (
+                <button title="Закрыть" onClick={close}>
+                  <X />
+                </button>
+              )}
             </div>
           )}
           <Seg
@@ -606,7 +620,12 @@ export function Inspector() {
         </>
       )}
       <div className="scroll" ref={scroll}>
-        {blocked(o, s.p.room) && (
+        {s.preview && s.tab === 3 && (
+          <button className="wide" onClick={() => set({ tab: 0 })}>
+            К настройкам
+          </button>
+        )}
+        {!s.preview && blocked(o, s.p.room) && (
           <div className="opening-warning">
             Предмет может перекрывать {blocked(o, s.p.room)?.type === 'door' ? 'дверь' : 'окно'}.
           </div>
@@ -675,10 +694,12 @@ export function Inspector() {
                 <ChevronRight />
               </button>
             )}
-            <button className="wide" onClick={() => set({ edit: !s.edit })}>
-              <Scan />
-              {s.edit ? 'Вернуться в комнату' : 'Редактировать отдельно'}
-            </button>
+            {!s.preview && (
+              <button className="wide" onClick={() => set({ edit: !s.edit })}>
+                <Scan />
+                {s.edit ? 'Вернуться в комнату' : 'Редактировать отдельно'}
+              </button>
+            )}
           </>
         ) : s.tab === 1 ? (
           <FinishPanel key={o.id} o={o} />
@@ -697,7 +718,7 @@ export function Inspector() {
           <Position o={o} />
         )}
       </div>
-      {!s.mobile && (
+      {!s.mobile && !s.preview && (
         <footer>
           <button className="price" onClick={() => set({ dialog: 'Смета' })}>
             <small>Стоимость изделия</small>

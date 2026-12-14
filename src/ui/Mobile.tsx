@@ -1,10 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent } from 'react'
 import {
   ChevronDown,
+  ChevronLeft,
   Copy,
   Cuboid,
   Ellipsis,
   Grid3X3,
+  Volume2,
+  VolumeX,
   House,
   Maximize,
   Minimize,
@@ -22,6 +25,9 @@ import {
   Save,
 } from 'lucide-react'
 import {
+  cancelPreview,
+  confirmPreview,
+  preference,
   resetItem,
   action,
   add,
@@ -153,6 +159,9 @@ export function MobileHeader({ fullscreen }: { fullscreen: () => void }) {
           <Cuboid />
           Ортографический вид
         </button>
+        <button aria-pressed={s.sound} onClick={() => preference('sound', !s.sound)}>
+          {s.sound ? <Volume2 /> : <VolumeX />} Звуки интерфейса
+        </button>
         <button onClick={fullscreen}>
           <Maximize />
           Полный экран
@@ -169,14 +178,14 @@ export function MobileHeader({ fullscreen }: { fullscreen: () => void }) {
       <div className="phone-history">
         <button
           aria-label="Отменить"
-          disabled={s.sketch ? !s.sketch.points.length : !s.past.length}
+          disabled={!!s.preview || (s.sketch ? !s.sketch.points.length : !s.past.length)}
           onClick={() => (s.sketch ? undoPoint() : travel())}
         >
           <Undo2 />
         </button>
         <button
           aria-label="Повторить"
-          disabled={!!s.sketch || !s.future.length}
+          disabled={!!s.preview || !!s.sketch || !s.future.length}
           onClick={() => travel(true)}
         >
           <Redo2 />
@@ -204,6 +213,7 @@ export function MobileTools({ fullscreen }: { fullscreen: () => void }) {
         <Minimize />
       </button>
     )
+  if (s.preview && !s.guide) return null
   if (s.guide ? s.guide.step !== 3 : !o || s.level !== 'peek') return null
   return (
     <>
@@ -343,6 +353,7 @@ export function Grip({ room = false }: { room?: boolean }) {
       !room &&
       !d.side &&
       !get().edit &&
+      !get().preview &&
       d.pane.offsetHeight < 124 &&
       get().level !== 'peek'
     )
@@ -380,10 +391,18 @@ export function ItemHeading({ delta }: { delta: number }) {
       <div className="phone-title">
         <button
           className="phone-close"
-          aria-label={peek ? 'Снять выделение' : 'Свернуть настройки'}
-          onClick={() => (peek ? choose('') : setLevel('peek'))}
+          aria-label={
+            s.preview
+              ? s.panel
+                ? 'Назад'
+                : 'Закрыть панель'
+              : peek
+                ? 'Снять выделение'
+                : 'Свернуть настройки'
+          }
+          onClick={() => (s.preview ? cancelPreview() : peek ? choose('') : setLevel('peek'))}
         >
-          {peek ? <X /> : <ChevronDown />}
+          {s.preview && s.panel ? <ChevronLeft /> : peek || s.preview ? <X /> : <ChevronDown />}
         </button>
         <button
           className="phone-cost"
@@ -403,7 +422,10 @@ export function ItemHeading({ delta }: { delta: number }) {
         </button>
         <button
           className="primary"
+          aria-label={s.preview ? 'Добавить в комнату' : undefined}
+          disabled={!!(s.preview && s.warning)}
           onClick={() => {
+            if (s.preview) return confirmPreview()
             if (peek) return setLevel('work')
             if (s.tab === 3) return set({ tab: 0, tool: 'pick' })
             if (s.edit) return set({ edit: false, pose: closed, tab: 0 })
@@ -411,7 +433,15 @@ export function ItemHeading({ delta }: { delta: number }) {
             set({ dims: false, tool: 'pick' })
           }}
         >
-          {peek ? 'Настроить' : s.tab === 3 ? 'К настройкам' : s.edit ? 'В комнату' : 'Готово'}
+          {s.preview
+            ? 'Добавить'
+            : peek
+              ? 'Настроить'
+              : s.tab === 3
+                ? 'К настройкам'
+                : s.edit
+                  ? 'В комнату'
+                  : 'Готово'}
         </button>
       </div>
     </div>

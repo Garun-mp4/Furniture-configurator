@@ -209,6 +209,7 @@
     container: inspector / size;
     padding: 0 14px 6px;
   }
+  .inspector.preview,
   .inspector[data-isolated] {
     min-height: 176px;
   }
@@ -488,16 +489,6 @@
   .app[data-menu] .left[data-panel='Проект'] {
     height: min(716px, 100% - 12px);
   }
-  .app[data-menu] .right:has(.preview) {
-    height: min(560px, 100% - 12px);
-  }
-  .app[data-menu] .preview .thumb {
-    float: none;
-    margin: 0 auto 12px;
-    width: 100%;
-    height: clamp(112px, 20dvh, 170px);
-    border-radius: 16px;
-  }
   .app[data-menu] .search button {
     width: 42px;
     height: 44px;
@@ -600,9 +591,6 @@
     display: none;
   }
   .app[data-keyboard] .right[data-room] > .primary {
-    display: none;
-  }
-  .app[data-keyboard] .right .preview .thumb {
     display: none;
   }
   .app[data-keyboard][data-menu] .pane {
@@ -769,9 +757,6 @@
   .app[data-menu] .card .thumb {
     height: 80px;
   }
-  .app[data-menu] .preview .thumb {
-    height: 98px;
-  }
   .app .pane {
     min-width: 0;
   }
@@ -858,9 +843,6 @@
   }
   .app .right[data-room] > .wide.primary {
     margin-top: 4px;
-  }
-  .app[data-menu] .right .preview .thumb {
-    display: none;
   }
   .app[data-menu] .left:has(.cards) {
     padding-top: 2px;
