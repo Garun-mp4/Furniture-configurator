@@ -55,9 +55,13 @@ import {
 import { cost } from '../core/price'
 import { Field, Count, Seg, Switch, Select, Palette, Thumb } from './controls'
 import { closed } from '../scene/furniture'
+import {offer,productKey,commerce,itemName} from '../core/commerce'
+import {dimension} from '../platform/products'
 
 function Dimensions({ o }: { o: Item }) {
-  const [a, b, c, d, e, f] = limits[family(o)]
+  const p=offer(o)
+  const ranges=p?(['w','h','d'] as const).map(a=>dimension(p,a,o.variant)):null
+  const [a, b, c, d, e, f] = ranges?ranges.flatMap(r=>[r.min,r.max]):limits[family(o)]
   function size(k: 'w' | 'h' | 'd', n: number) {
     const next = { ...o, [k]: n }
     if (k === 'h')
@@ -70,13 +74,14 @@ function Dimensions({ o }: { o: Item }) {
   return (
     <section>
       <h3 className="size-title">Габариты</h3>
-      <Field label={isTable(o) ? 'Длина' : 'Ширина'} v={o.w} min={a} max={b} on={(v) => size('w', v)} />
-      <Field label="Высота" v={o.h} min={c} max={d} on={(v) => size('h', v)} />
+      <Field label={isTable(o) ? 'Длина' : 'Ширина'} v={o.w} min={a} max={b} step={ranges?.[0].step} on={(v) => size('w', v)} />
+      <Field label="Высота" v={o.h} min={c} max={d} step={ranges?.[1].step} on={(v) => size('h', v)} />
       <Field
         label={isTable(o) ? 'Ширина' : 'Глубина'}
         v={o.d}
         min={e}
         max={f}
+        step={ranges?.[2].step}
         on={(v) => size('d', v)}
       />
     </section>
@@ -117,7 +122,7 @@ function Sections({ o }: { o: Item }) {
         label="Полки"
         v={s.shelves.length}
         min={0}
-        max={space.max}
+        max={Math.min(space.max,offer(o)?.shelves??12)}
         on={(n) => edit({ shelves: Array(n).fill(0) })}
       />
       {s.shelves.length > 0 && (
@@ -152,10 +157,10 @@ function Sections({ o }: { o: Item }) {
             label="Ящики"
             v={s.drawers}
             min={0}
-            max={Math.min(6, Math.floor((inner(o) - (s.rod ? 400 : 0) - 100) / 176))}
+            max={Math.min(offer(o)?.drawers??6,6, Math.floor((inner(o) - (s.rod ? 400 : 0) - 100) / 176))}
             on={(drawers) => edit({ drawers })}
           />
-          <Switch label="Штанга для одежды" v={s.rod} on={(rod) => edit({ rod })} />
+          {offer(o)?.rod!==false&&<Switch label="Штанга для одежды" v={s.rod} on={(rod) => edit({ rod })} />}
           {o.mode === 'swing' && (
             <Switch label="Открытая секция" v={s.open} on={(open) => edit({ open })} />
           )}
@@ -165,13 +170,15 @@ function Sections({ o }: { o: Item }) {
   )
 }
 function Wardrobe({ o }: { o: Item }) {
+  const product=offer(o)
   const { pose } = useStore(),
     ward = family(o) === 'wardrobe'
   const n = o.sections.length,
-    cap = capacity(o)
+    cap = Math.min(capacity(o),product?.maxSections??8)
   const [min, max] = doorRange(o)
   function count(v: number) {
     const next = resizeSections(o, v)
+    if(product)next.sections=next.sections.map(s=>({...s,drawers:Math.min(s.drawers,product.drawers),rod:s.rod&&product.rod,shelves:s.shelves.slice(0,product.shelves)}))
     if (ward && o.doors.length === n) next.doors = doorsFor(o, v)
     change(next)
     set({ pose: { ...pose, section: Math.min(v - 1, pose.section) } })
@@ -190,7 +197,7 @@ function Wardrobe({ o }: { o: Item }) {
           <summary>Дополнительные настройки</summary>
           {ward && (
             <>
-              {o.mode !== 'none' && (
+              {o.mode !== 'none' && product?.mirror!==false && (
                 <Switch
                   label="Зеркальная секция"
                   v={o.doors.some((d) => d.mirror)}
@@ -204,7 +211,7 @@ function Wardrobe({ o }: { o: Item }) {
                   }
                 />
               )}
-              <Switch label="Внутренняя подсветка" v={o.light} on={(light) => change({ light })} />
+              {product?.light!==false&&<Switch label="Внутренняя подсветка" v={o.light} on={(light) => change({ light })} />}
             </>
           )}
           <button
@@ -228,11 +235,11 @@ function Wardrobe({ o }: { o: Item }) {
         <Count label="Перегородки" min={0} max={cap - 1} v={n - 1} on={(v) => count(v + 1)} />
         {ward ? (
           <>
-            <Switch label="Антресоль" v={o.loft} on={(loft) => change({ loft })} />
+            {product?.loft!==false&&<Switch label="Антресоль" v={o.loft} on={(loft) => change({ loft })} />}
             <Select
               label="Двери"
               v={o.mode}
-              options={{ swing: 'Распашные', slide: 'Раздвижные', none: 'Без дверей' }}
+              options={Object.fromEntries((product?.modes??['swing','slide','none'] as const).map(k=>[k,{swing:'Распашные',slide:'Раздвижные',none:'Без дверей'}[k]])) as Record<Item['mode'],string>}
               on={(mode) => change({ mode })}
             />
             {o.mode !== 'none' && !o.sections.some((s) => s.open) && (
@@ -281,7 +288,7 @@ function Other({ o }: { o: Item }) {
             label="Ящики"
             v={o.heights.length}
             min={1}
-            max={isTable(o) ? 3 : drawerLimit(o)}
+            max={Math.min(offer(o)?.drawers??7,isTable(o) ? 3 : drawerLimit(o))}
             on={(n) => change({ heights: Array(n).fill(0) })}
           />
           {isChest(o) && (
@@ -310,21 +317,28 @@ function Other({ o }: { o: Item }) {
   )
 }
 function FinishPanel({ o }: { o: Item }) {
+  const product=offer(o)
+  const fixed=product?.variants.find(v=>v.id===o.variant)?.finish
+  const choices=fixed?[fixed]:product?.finishes
   const frontFirst = useStore((s) => s.mobile) && !isTable(o)
   const body = (
-    <Palette label={isTable(o) ? 'Столешница' : 'Корпус'} v={o.body} on={(body) => change({ body })} />
+    <Palette choices={choices} label={isTable(o) ? 'Столешница' : 'Корпус'} v={o.body} on={(body) => change({ body })} />
   )
   const [door, select] = useState(0),
     j = Math.min(door, o.doors.length - 1),
     d = o.doors[j]
   const update = (patch: Partial<typeof d>) =>
     change({ doors: o.doors.map((v, i) => (i === j ? { ...v, ...patch } : v)) })
+  if(o.asset&&product)return <>{!product.slots.length&&<p>У изделия фиксированные материалы.</p>}
+    {product.slots.map(slot=><section key={slot.index}><Palette label={slot.name} choices={slot.finishes} v={o.slots?.[slot.index]||slot.finishes[0]} on={m=>change({slots:{...o.slots,[slot.index]:m}})}/>
+      <button className="wide" onClick={()=>{const slots={...o.slots};delete slots[slot.index];change({slots})}}>Вернуть исходный материал</button></section>)}</>
   return (
     <>
       {!frontFirst && body}
       {!isRack(o) && (!isTable(o) || o.pedestal) && (
         <Palette
           label="Фасады"
+          choices={choices}
           v={o.front}
           on={(front) =>
             change({ front, doors: o.doors.map((d) => ({ ...d, mat: front, color: undefined })) })
@@ -335,11 +349,11 @@ function FinishPanel({ o }: { o: Item }) {
       {family(o) === 'wardrobe' && !catalog[o.sku].fixed && (
         <section>
           <h3>Двери</h3>
-          <Seg
+          {!product&&<Seg
             labels={['Распашные', 'Купе', 'Без дверей']}
             index={o.mode === 'none' ? 2 : o.mode === 'slide' ? 1 : 0}
             on={(i) => change({ mode: i === 0 ? 'swing' : i === 1 ? 'slide' : 'none' })}
-          />
+          />}
           {o.mode !== 'none' && (
             <>
               <h3 style={{ marginTop: 16 }}>Отдельные двери</h3>
@@ -352,18 +366,19 @@ function FinishPanel({ o }: { o: Item }) {
               </div>
               <Palette
                 label={'Дверь ' + (j + 1)}
+                choices={choices}
                 v={d.mat}
                 on={(mat) => update({ mat, color: undefined })}
               />
-              <label className="row">
+              {!product&&<label className="row">
                 Цвет двери
                 <input
                   type="color"
                   value={d.color || finishes[d.mat][1]}
                   onChange={(e) => update({ color: e.target.value })}
                 />
-              </label>
-              <Switch label="Зеркало на двери" v={d.mirror} on={(mirror) => update({ mirror })} />
+              </label>}
+              {product?.mirror!==false&&<Switch label="Зеркало на двери" v={d.mirror} on={(mirror) => update({ mirror })} />}
             </>
           )}
         </section>
@@ -532,7 +547,7 @@ function Position({ o }: { o: Item }) {
         <ClipboardPaste />
         Копировать настройки
       </button>
-      {copy?.sku === o.sku && (
+      {copy && productKey(copy) === productKey(o) && (
         <button
           className="wide"
           onClick={() => change({ ...copy, id: o.id, x: o.x, z: o.z, y: o.y, angle: o.angle })}
@@ -564,7 +579,8 @@ export function Inspector() {
     if (s.pose.inside) scroll.current?.querySelector('#sections')?.scrollIntoView({ block: 'nearest' })
   }, [s.pose.inside, s.pose.section])
   if (!o) return null
-  const entry = catalog[o.sku],
+  const product=offer(o)
+  const entry = commerce?.list[productKey(o)]??catalog[o.sku],
     fixed = entry.fixed,
     ward = family(o) === 'wardrobe',
     table = isTable(o)
@@ -589,7 +605,7 @@ export function Inspector() {
         <>
           {!s.mobile && (
             <div className="product">
-              <Thumb sku={o.sku} />
+              <Thumb sku={productKey(o)} />
               <div>
                 <h3>{entry.name}</h3>
                 <small>
@@ -638,6 +654,7 @@ export function Inspector() {
         )}
         {s.tab === 0 ? (
           <>
+            {product&&!!product.variants.length&&<Select label="Исполнение" v={o.variant!} options={Object.fromEntries(product.variants.map(v=>[v.id,v.name]))} on={variant=>change({variant})}/>}
             {fixed ? (
               <section>
                 <h3>Фиксированные размеры</h3>
@@ -723,7 +740,7 @@ export function Inspector() {
           <button className="price" onClick={() => set({ dialog: 'Смета' })}>
             <small>Стоимость изделия</small>
             <b>{rub(cost(o).total)}</b>
-            {delta !== 0 && (
+            {Number.isFinite(delta)&&delta !== 0 && (
               <em>
                 {delta > 0 ? '+' : ''}
                 {rub(delta)}

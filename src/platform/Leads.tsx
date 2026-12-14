@@ -1,0 +1,118 @@
+import {useState} from 'react'
+import {ArrowLeft,Download,FileText,Search} from 'lucide-react'
+import {download} from '../core/storage'
+import {finishes,type Project} from '../core/model'
+import {type Workplace,useQuery,api,date} from './api'
+import {External,Field,Loading,Select,Text} from './common'
+import {Breakdown} from './Checkout'
+import {labelAmount,type Quote} from './schema'
+import {csv,sources,stages,disputes,localTime,utcTime} from './reportUtils'
+import './leads.css'
+
+type Lead={id:string;customer:{name:string;phone:string;comment:string};manager:string|null;next_at:number|null;city:string;source:keyof typeof sources;created:number;stage:keyof typeof stages;versions:number}
+type Entry={id:string;project:Project;quote:Quote;author:string;created:number}
+type Activity={id:number;actor:string;type:string;created:number;data:{stage?:keyof typeof stages;note?:string;name?:string;comment?:string;city?:string;refusal?:string;reason?:string;link?:string;expires?:number;category?:keyof typeof disputes}}
+type Detail=Lead & {updated:number;verified:number;trial:number;campaign:string;zone_version:number;policy:number;until:number;refusal:string;projects:Entry[];activity:Activity[];dispute?:{decision?:string;reason:string;comment:string};quota:{reason:string;delta:number;created:number}[]}
+function managers(w:Workplace){return Object.fromEntries(w.data.members.filter(m=>m.role!=='editor').map(m=>[m.id,m.email]))}
+function clientSummary(row:Entry){
+  const {quote:q,project:p}=row
+  return [
+    'Проект мебели · версия '+row.id.slice(0,8),
+    ...q.items.map((line,i)=>{
+      const item=p.items[i]
+      return line.name+' · '+line.sku+' · '+[item.w,item.h,item.d].join(' × ')+' мм · '+(item.asset?'готовая модель':finishes[item.body][0])+' · '+labelAmount(line.amount)
+    }),
+    'Доставка '+labelAmount(q.delivery),'Монтаж '+labelAmount(q.assembly),
+    (q.partial?'Известная часть ':'Предварительно ')+labelAmount(q.total),
+  ].join('\n')
+}
+export function Leads({w}:{w:Workplace}){
+  const [id,show]=useState(''),[search,set]=useState(''),[manager,assign]=useState(''),[stage,filter]=useState(''),[source,via]=useState('')
+  const [from,start]=useState(''),[to,end]=useState(''),[board,toggle]=useState(false)
+  const q=useQuery<Lead[]>(w.path+'/leads')
+  if(id)return <Card w={w} id={id} back={()=>{show('');q.refresh();w.refresh()}}/>
+  if(!q.data)return <Loading error={q.error} retry={q.refresh}/>
+  const staff=managers(w),zone=w.data.company.timezone,owner=w.data.role==='owner'
+  const rows=q.data.filter(l=>(!stage||l.stage===stage)&&(!manager||l.manager===manager)&&(!source||source===l.source)
+    &&(!from||l.created>=utcTime(from+'T00:00',zone))&&(!to||l.created<utcTime(to+'T23:59',zone)+60000)
+    &&[l.customer.name,l.city,l.customer.phone,l.id].join(' ').toLowerCase().includes(search.toLowerCase().trim()))
+  function exportRows(){
+    const table=[['Номер','Дата','Имя','Телефон','Регион','Источник','Этап','Ответственный','Следующий шаг'],
+      ...rows.map(l=>[l.id,date(l.created,zone),l.customer.name,l.customer.phone,l.city,sources[l.source],stages[l.stage],staff[l.manager||''],date(l.next_at,zone)])]
+    download('Заявки.csv',csv(table),'text/csv;charset=utf-8')
+  }
+  return <section className="pf-stack"><div className="pf-card pf-stack">
+    <div className="pf-toolbar"><Field label="Поиск по номеру, имени или городу" value={search} on={set} type="search"/><Select label="Этап" options={{'':'Все',...stages}} value={stage} on={filter}/>
+    <Select label="Источник" value={source} options={{'':'Все',...sources}} on={via}/></div>
+    <div className="pf-toolbar"><Field type="date" label="С даты" value={from} on={start}/><Field type="date" label="По дату" value={to} on={end}/><Select label="Менеджер" options={{'':'Все',...staff}} value={manager} on={assign}/></div>
+    <div className="pf-row between"><div className="pf-segments"><button aria-pressed={!board} onClick={()=>toggle(false)}>Таблица</button><button aria-pressed={board} onClick={()=>toggle(true)}>Воронка</button></div>
+      <span>{rows.length} обращений</span><button onClick={q.refresh}>Обновить</button>{owner&&<button disabled={!rows.length} onClick={exportRows}><Download/>Скачать CSV</button>}</div>
+  </div>
+  {!rows.length?<div className="pf-card"><h2>Нет заявок по этим условиям</h2><p>Новые проекты появятся здесь после подтверждения телефона и отправки.</p></div>:
+    board?<div className="pf-board">{Object.entries(stages).map(([k,name])=>{
+      const list=rows.filter(l=>l.stage===k)
+      return <section key={k}><h3>{name} · {list.length}</h3>{list.map(l=><button key={l.id} onClick={()=>show(l.id)}><b>№ {l.id.slice(0,8)} · {l.customer.name||l.customer.phone}</b><span>{l.city}</span><small>{date(l.created,zone)}</small></button>)}</section>
+    })}</div>:<div className="pf-list pf-card"><table><thead><tr>{['Заявка','Контакт','Город','Этап','Менеджер','Действие до'].map(s=><th key={s}>{s}</th>)}</tr></thead><tbody>
+      {rows.map(l=><tr key={l.id}><td><button className="pf-link" onClick={()=>show(l.id)}>№ {l.id.slice(0,8)}</button><small>{date(l.created,zone)}</small></td>
+        <td>{l.customer.name}<a href={'tel:'+l.customer.phone}>{l.customer.phone}</a></td><td>{l.city}<small>{sources[l.source]}</small></td><td>{stages[l.stage]}<small>Версий · {l.versions}</small></td><td>{staff[l.manager||'']||'Не назначен'}</td>
+        <td className={l.next_at&&l.next_at<Date.now()?'pf-red':''}>{date(l.next_at,zone)}</td></tr>)}</tbody></table></div>}
+  </section>
+}
+function Card({w,id,back}:{w:Workplace;id:string;back:()=>void}){
+  const q=useQuery<Detail>(w.path+'/leads/'+id)
+  return <div className="pf-stack"><div className="pf-row"><button onClick={back}><ArrowLeft/>К заявкам</button><button onClick={q.refresh}>Обновить карточку</button></div>
+    {q.data?<Editor key={q.data.updated} w={w} detail={q.data} refresh={()=>{q.refresh();w.refresh()}}/>:<Loading error={q.error} retry={q.refresh}/>}</div>
+}
+const activityLabels:Record<string,string>={received:'Проект принят',repeat:'Повтор с того же номера',version:'Создана копия',shared:'Создана ссылка',edit:'Изменена карточка',dispute:'Подан спор',decision:'Спор рассмотрен'}
+function Editor({w,detail:l,refresh}:{w:Workplace;detail:Detail;refresh:()=>void}){
+  const base=w.path+'/leads/'+l.id
+  const staff=managers(w),zone=w.data.company.timezone
+  const [stage,set]=useState(l.stage),[manager,assign]=useState(l.manager||''),[next,plan]=useState(l.next_at?localTime(l.next_at,zone):''),[note,write]=useState(''),[refusal,reason]=useState(l.refusal||'')
+  const [category,choose]=useState<keyof typeof disputes>('duplicate'),[comment,explain]=useState('')
+  const [url,link]=useState(''),[days,period]=useState(7)
+  const [version,open]=useState(l.projects[0]?.id)
+  const row=l.projects.find(p=>p.id===version)
+  const owner=w.data.role==='owner'
+  return <div className="pf-stack">
+    <div className="pf-split"><section className="pf-card pf-stack">
+      <small>Заявка № {l.id.slice(0,8)} · {date(l.created,zone)}</small>
+      <h2>{l.customer.name||'Покупатель'}</h2><a href={'tel:'+l.customer.phone}>{l.customer.phone}</a><p>{l.city} · {sources[l.source]} {l.campaign}</p>
+      <p className="pf-prose">{l.customer.comment}</p>
+      <div className="pf-alert good">Система подтвердила номер {date(l.verified,zone)}. Зона проверена по версии {l.zone_version}.</div>
+      <strong>{l.trial?'Тест · '+(l.quota.length>1?'зачёт отменён':'место учтено'):'Оплаченный период'}</strong>
+      {l.quota.map(q=><small key={q.delta}>{date(q.created,zone)} · {q.reason}</small>)}
+    </section>
+    <section className="pf-card pf-stack"><h2>Работа менеджера</h2>
+      <div className="pf-split"><Select label="Этап сделки" options={stages} value={stage} on={set}/><Select label="Ответственный" value={manager} options={{'':'Не назначен',...staff}} on={assign}/></div>
+      {stage==='declined'&&<Field label="Причина отказа" value={refusal} on={reason}/>}
+      <Field label={'Следующее действие · '+zone} type="datetime-local" value={next} on={plan}/>
+      <Text label="Заметка команды" value={note} on={write} maxLength={2500}/>
+      <button className="pf-primary" disabled={w.busy} onClick={()=>w.run(async()=>{
+        await api(base,{stage,manager:manager||null,next:next?utcTime(next,zone):null,note,refusal,updated:l.updated})
+        refresh()
+      },'Карточка обновлена')}>Сохранить изменения</button>
+    </section></div>
+    {row&&<section className="pf-card pf-stack">
+      <div className="pf-row between"><h2>Снимок проекта</h2><Select label="Версия" value={row.id} on={v=>{open(v);link('')}} options={Object.fromEntries(l.projects.map(p=>[p.id,date(p.created,zone)+' · '+(p.author==='customer'?'Покупатель':'Команда')+' · '+p.id.slice(0,6)]))}/></div>
+      <div className="pf-split"><div className="pf-stack">
+        {row.project.items.map((o,i)=><div className="pf-item" key={o.id}><div><b>{row.quote.items[i].name} · {row.quote.items[i].sku}</b><small>{[o.w,o.h,o.d].join(' × ')} мм · {o.asset?'Готовая модель':finishes[o.body][0]+' / '+finishes[o.front][0]}</small></div></div>)}
+        <External className="pf-btn pf-primary" href={'/editor?company='+w.data.company.id+'&project='+row.id}>Открыть копию в 3D</External>
+        <button onClick={()=>download('Сводка проекта.txt',clientSummary(row))}><FileText/>Сводка для клиента</button>
+      </div><div className="pf-order"><Breakdown q={row.quote}/><small>Прайс и каталог версии {row.quote.release}. Оригинал покупателя сохраняется без изменений.</small></div></div>
+      <div className="pf-toolbar"><Field label="Срок ссылки в днях" type="number" value={days} on={v=>period(+v)} min={1} max={30}/>
+        <button onClick={()=>w.run(async()=>{const r=await api<{url:string}>(base+'/share',{id:row.id,days});link(r.url);refresh()})}>Создать ссылку только для чтения</button></div>
+      {url&&<div className="pf-stack"><a href={url} target="_blank" rel="noopener noreferrer">{url}</a><button onClick={()=>w.run(()=>navigator.clipboard.writeText(url),'Ссылка скопирована')}>Копировать ссылку</button></div>}
+    </section>}
+    {l.trial&&owner&&<section className="pf-card pf-stack"><h2>Спор по зачёту</h2>
+      {l.dispute?<><strong>{!l.dispute.decision?'На рассмотрении':l.dispute.decision==='approved'?'Зачёт отменён':'Отклонено'}</strong><p>{l.dispute.comment}</p><p>{l.dispute.reason}</p></>:Date.now()<=l.until?<>
+        <p>Оспорить можно до {date(l.until,zone)}. До решения остаток не меняется.</p>
+        <Select label="Основание спора" value={category} on={choose} options={disputes}/>
+        <Text label="Обоснование без личных данных" value={comment} on={explain} maxLength={1200}/>
+        <button onClick={()=>w.run(async()=>{await api(base+'/dispute',{category,comment});refresh()})}>Оспорить зачёт</button></>:<p>Срок подачи спора истёк.</p>}</section>}
+    <section className="pf-card pf-stack"><h2>История</h2>{l.activity.map(a=><div className="pf-item" key={a.id}><div><b>{activityLabels[a.type]||a.type}</b>
+      <p>{a.data.stage&&stages[a.data.stage]} {a.data.note} {a.data.refusal} {a.data.reason} {a.data.name} {a.data.comment} {a.data.city}</p>
+      <small>{date(a.created,zone)} · {a.actor==='system'?'Система':a.actor==='operator'?'Владелец Forma':staff[a.actor]||'Участник команды'}</small></div>
+      {a.data.link&&w.data.links.some(s=>s.id===a.data.link)&&<button onClick={()=>w.run(async()=>{await api(w.path+'/revoke',{id:a.data.link});link('');refresh()})}>Отозвать ссылку</button>}
+    </div>)}</section>
+  </div>
+}

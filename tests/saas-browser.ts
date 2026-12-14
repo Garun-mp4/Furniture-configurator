@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
 import {chromium,type Page} from 'playwright'
+import {provision} from '../server/identity'
+import {URI,type TOTP} from 'otpauth'
 import {server} from '../server/http'
 import {DB} from '../server/db'
 import {config,token} from '../server/config'
@@ -98,6 +100,79 @@ try{
     await page.setViewportSize({width,height})
     await shot('shop-'+width)
   }
+  async function send(p:Page,phone:string,before:number){
+    await click('Получить точный расчёт',p)
+    await p.getByLabel('Где установить или доставить мебель').selectOption({index:1})
+    await fill('Телефон',phone,p)
+    await p.getByLabel('Согласен на обработку данных для расчёта проекта').check()
+    await shot('request-'+before,p)
+    await click('Получить код',p)
+    await p.getByLabel('Код из SMS').waitFor()
+    await fill('Код из SMS',await code('sms'),p)
+    await click('Подтвердить номер',p)
+    await button('Отправить проект в Мастерская дерева',p).waitFor()
+    assert.equal(db.value('SELECT count(*) FROM leads'),before)
+    await click('Отправить проект в Мастерская дерева',p)
+    await p.getByText('Проект отправлен').waitFor()
+    assert.equal(db.value('SELECT count(*) FROM leads'),before+1)
+  }
+  await page.locator('[data-kind=hero]').getByRole('button',{name:'Орех'}).click()
+  await page.locator('[data-kind=hero]').getByRole('slider').press('ArrowRight')
+  await page.locator('[data-kind=hero]').getByRole('link',{name:'Рассчитать в 3D'}).click()
+  await click('Пропустить')
+  await click('Добавить в комнату')
+  await page.getByText('48 000 ₽',{exact:false}).first().waitFor()
+  await shot('tenant-editor')
+  await page.getByTitle('Предварительная смета').click()
+  await send(page,'+79259990001',0)
+  const project=JSON.parse(db.value<string>('SELECT project FROM projects'))
+  assert.equal(project.items[0].body,'walnut')
+  assert.equal(project.items[0].w,1801)
+  const mobile=await browser.newPage({viewport:{width:360,height:740},isMobile:true,hasTouch:true})
+  watch(mobile)
+  await mobile.addInitScript(`{
+    const orig=HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext=function(type,...args){
+      return type==='webgl2'?null:Reflect.apply(orig,this,[type,...args])
+    }
+  }`)
+  await mobile.goto(origin+'/s/master-test/edit')
+  await mobile.getByText('Расчёт без 3D',{exact:false}).waitFor()
+  await send(mobile,'+79259990002',1)
+  await mobile.close()
+  console.log('PASS commercial WebGL and no-WebGL intake, independent confirmation and submit')
+  const id=db.value<string>('SELECT id FROM companies')
+  await page.goto(origin+'/app?company='+id+'&tab=leads')
+  await page.locator('tbody button').first().waitFor()
+  await shot('inbox')
+  await click('Воронка')
+  await page.locator('.pf-board button').first().click()
+  await page.getByText('Тест · место учтено').waitFor()
+  await shot('manager')
+  await page.getByLabel('Этап сделки').selectOption('measure')
+  await fill('Заметка команды','Замер согласован')
+  await click('Сохранить изменения')
+  await page.getByText('Карточка обновлена').waitFor()
+  await click('Создать ссылку только для чтения')
+  await button('Копировать ссылку').waitFor()
+  await click('Отозвать ссылку')
+  await page.getByText('Отозвать ссылку').waitFor({state:'hidden'})
+  await click('Аналитика')
+  await page.locator('.pf-metric').first().waitFor()
+  await shot('analytics')
+  const operator='control@example.test',pass=token(),setup=await provision(db,operator,pass)
+  const totp=URI.parse(setup.uri) as TOTP
+  await page.goto(origin+'/control')
+  await fill('Электронная почта',operator);await fill('Пароль',pass);await fill('Код из приложения',totp.generate())
+  await click('Войти')
+  await button('Компании').waitFor()
+  await shot('control')
+  await click('Компании');await click('Мастерская дерева')
+  await page.getByText('Заявки и квота').waitFor()
+  const card=await page.locator('body').innerText()
+  assert(!card.includes('+79259990002')&&card.includes('•••'))
+  await shot('company')
+  console.log('PASS manager, lead history, analytics, share and revoke, TOTP login and masked company card')
   assert.deepEqual(errors,[])
   console.log('PASS registration, OTP, resume, tested price, publication, storefront WebGL, widths 360–1440')
 }catch(e){

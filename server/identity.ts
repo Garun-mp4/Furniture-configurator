@@ -27,7 +27,7 @@ const cookie=(db:DB,realm:Realm)=>(db.cfg.local?'':'__Host-')+'forma_'+realm
 export function loginSession(db:DB,req:FastifyRequest,res:FastifyReply,user:string,realm:Realm){
   const secret=token(),life=realm==='business'?day*30:hour*4
   const hash=db.hash(realm,secret)
-  db.run('INSERT INTO sessions VALUES(?,?,?,?,?,?,?,?,?)',uid(),hash,user,realm,db.now,db.now,db.now+life,realm==='operator'?db.now:0,
+  db.run('INSERT INTO sessions VALUES(?,?,?,?,?,?,?,?,?)',uid(),hash,user,realm,db.now,db.now,db.now+life,0,
     String(req.headers['user-agent']||'').slice(0,160))
   res.setCookie(cookie(db,realm),secret,{httpOnly:true,secure:!db.cfg.local,path:'/',sameSite:'strict',maxAge:life/1000})
 }

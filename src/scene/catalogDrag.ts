@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { catalog, make } from '../core/catalog'
+import { commerce,createItem,productKey,hasProduct } from '../core/commerce'
 import { droppedAt, placementIssue } from '../core/catalogPlacement'
 import type { Item, Point } from '../core/model'
 import { edges, along, depth, dot, inside } from '../core/outline'
@@ -36,7 +36,7 @@ export function catalogDrag(
     if (
       !button ||
       !sku ||
-      !Object.hasOwn(catalog, sku) ||
+      !hasProduct(sku) || commerce?.store.site.limited ||
       drag ||
       !e.isPrimary ||
       e.button !== 0 ||
@@ -50,7 +50,7 @@ export function catalogDrag(
       pointer: e.pointerId,
       x: e.clientX,
       y: e.clientY,
-      original: preview?.sku === sku ? preview : make(sku),
+      original: preview&&productKey(preview) === sku ? preview : createItem(sku),
     }
   }
   function blockClick(e: MouseEvent) {

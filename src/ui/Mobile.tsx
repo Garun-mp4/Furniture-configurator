@@ -1,3 +1,4 @@
+import {itemName} from '../core/commerce'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent } from 'react'
 import {
   ChevronDown,
@@ -409,7 +410,7 @@ export function ItemHeading({ delta }: { delta: number }) {
           aria-label="Предварительная смета"
           onClick={() => set({ dialog: 'Смета' })}
         >
-          <strong>{!peek && s.tab === 3 ? 'Расположение' : catalog[o.sku].name}</strong>
+          <strong>{!peek && s.tab === 3 ? 'Расположение' : itemName(o)}</strong>
           <span>
             ≈ {rub(cost(o).total)}
             {delta !== 0 && (

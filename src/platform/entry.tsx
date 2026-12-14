@@ -8,6 +8,10 @@ const path=location.pathname
 const root=document.getElementById('root')!
 async function bootstrap(){
   const shop=document.documentElement.dataset.shop
+  if(path==='/project'||path==='/editor'){
+    const {openSaved}=await import('./Editor')
+    return openSaved(root)
+  }
   if(shop||path==='/preview'){
     const {openShop}=await import('./Shop')
     return openShop(root,shop)
@@ -15,6 +19,10 @@ async function bootstrap(){
   await import('./platform.css')
   const info=await api<Info>('info')
   const app=createRoot(root)
+  if(path==='/control'){
+    const {Control}=await import('./Control')
+    app.render(<div className="pf"><Control info={info}/></div>);return
+  }
   if(path==='/business'){
     const {Marketing}=await import('./Account')
     app.render(<div className="pf"><Marketing info={info}/></div>)

@@ -8,6 +8,7 @@ import {catalog,normalize} from '../core/catalog'
 import {finishes,type Finish,type Item} from '../core/model'
 import {axisNames,axes,dimension,productItem,roomWith} from './products'
 import {editorUrl,photo,picked,storefront,type Store} from './shopContext'
+import {track,tracking} from './tracking'
 
 export async function openShop(root:HTMLElement,slug?:string) {
   const key=slug?undefined:location.hash.slice(1)
@@ -18,6 +19,12 @@ export async function openShop(root:HTMLElement,slug?:string) {
     const link=document.createElement('link')
     link.rel='icon';link.href=s.media(data.icon);document.head.append(link)
   }
+  const params=new URLSearchParams(location.search)
+  if(location.pathname.endsWith('/edit')||location.pathname.endsWith('/embed')||location.pathname.endsWith('/form')||key&&params.has('edit')){
+    const {openEditor}=await import('./Editor')
+    return openEditor(root,s)
+  }
+  track(s,'visit')
   await import('./platform.css')
   await import('./shop.css')
   createRoot(root).render(<Shop store={s}/>)

@@ -1,5 +1,6 @@
 import './favicon'
 import { catalog } from './core/catalog'
+import {commerce,productKey} from './core/commerce'
 import { createRoot } from 'react-dom/client'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
@@ -62,7 +63,7 @@ import { MobileTools, MobileHeader, useKeyboard } from './ui/Mobile'
 import { Guide, startGuide, firstVisit } from './ui/Guide'
 import { Dialogs } from './ui/Dialogs'
 import { mount } from './scene/engine'
-import { cost, total } from './core/price'
+import { cost, totalLabel } from './core/price'
 import { rub } from './core/model'
 import '@fontsource-variable/inter/index.css'
 import './ui/style.css'
@@ -114,7 +115,7 @@ function Scene() {
       const scene = mount(canvas.current, labels.current)
       engine.current = scene
       // mount schedules the first draw before we open the guide.
-      const ready = requestAnimationFrame(firstVisit)
+      const ready = commerce?.readonly||commerce?.store.site.limited ? 0 : requestAnimationFrame(firstVisit)
       return () => {
         cancelAnimationFrame(ready)
         engine.current = null
@@ -227,7 +228,7 @@ function Header() {
         >
           <Calculator />
           <span>
-            К расчёту  {rub(total(s.p))} <ChevronRight />
+            К расчёту  {totalLabel(s.p)} <ChevronRight />
           </span>
         </button>
       </div>
@@ -403,6 +404,7 @@ function Tools() {
   )
 }
 function keyboard(e: KeyboardEvent) {
+  if(commerce?.readonly)return
   const s = get(),
     o = selected(s)
   if (
@@ -490,6 +492,13 @@ function App() {
     }
   }, [])
   useKeyboard(s.mobile)
+  if(commerce?.readonly)return <div className="app">
+    <header className="read-tools"><b>{commerce.store.site.name}</b>
+      <button onClick={()=>view('3d')}>3D</button><button onClick={()=>view('plan')}>План</button>
+      <button onClick={()=>action('home')}>Обзор</button><button className="primary" onClick={()=>set({dialog:'Смета'})}>Смета</button>
+    </header>
+    <main><div className="stage"><Scene/></div></main><Dialogs/>
+  </div>
   const roomNote = s.mobile && !s.full && s.sheet && s.panel === 'Комната' && !s.id
   const right = s.mobile ? s.sheet : !s.compact,
     left = s.panel && (!s.mobile || !right)
@@ -542,7 +551,8 @@ function App() {
   )
 }
 const sku = new URLSearchParams(location.search).get('model')
-if (sku && Object.hasOwn(catalog, sku)) {
+if(commerce?.initial)previewModel(productKey(commerce.initial),commerce.initial)
+if (!commerce && sku && Object.hasOwn(catalog, sku)) {
   previewModel(sku)
 }
 createRoot(document.getElementById('root')!).render(<App />)

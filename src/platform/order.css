@@ -1,0 +1,23 @@
+.pf.pf-order{min-height:0;margin:6px 0 16px;font-size:14px;letter-spacing:-.01em;line-height:1.45}
+.pf.pf-order.pf-stack{display:flex;flex-direction:column;gap:14px}
+.pf.pf-order .pf-field{flex:none}
+.pf.pf-order .pf-field input,.pf.pf-order .pf-field select,.pf.pf-order .pf-field textarea{font-size:16px;max-width:none;height:auto}
+.pf .pf-order-lines>div,.pf .pf-order-lines details>div,.pf .pf-order-lines summary{display:flex;gap:10px;justify-content:space-between;padding:8px 0}
+.pf .pf-order-lines details{border-bottom:1px solid var(--line);margin:0}
+.pf .pf-order-lines summary span:before{content:'＋ ';color:var(--brand)}
+.pf .pf-order-lines details[open] summary span:before{content:'− '}
+.pf .pf-order-lines>div:last-child{font-size:18px}
+.pf .pf-order-lines b{white-space:nowrap;min-width:fit-content}
+.pf.pf-order button{width:auto;height:auto}
+.pf.pf-order .pf-check input{width:18px;height:18px;min-height:0}
+.pf.pf-order h3{margin:0 0 5px}
+.pf.pf-order p{margin:0}
+.pf.pf-order .pf-alert{margin:0}
+.pf.pf-order form{margin:0}
+.pf.pf-order .pf-prose{max-height:210px;overflow:auto}
+.pf.pf-order button.pf-primary{min-height:46px}
+.pf.pf-order b{font-size:14px;letter-spacing:inherit}
+.read-tools{display:flex;align-items:center;gap:12px;padding:12px 18px}
+.read-tools b{margin-right:auto;overflow:hidden;font-size:16px;text-overflow:ellipsis;white-space:nowrap}
+.read-tools button{padding:10px 14px;border-radius:20px;background:#fff}
+body:has(.app .pf){background:#fff}

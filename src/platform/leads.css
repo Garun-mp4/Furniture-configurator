@@ -1,0 +1,7 @@
+.pf .pf-board{display:grid;grid-template-columns:repeat(7,minmax(214px,1fr));gap:10px;overflow:auto;padding-bottom:24px}
+.pf .pf-board section{display:flex;flex-direction:column;gap:12px;padding:12px;background:#e9edf3;border-radius:16px;min-height:320px}
+.pf .pf-board button{flex-direction:column;align-items:flex-start;text-align:left;padding:14px}
+.pf .pf-board h3{font-size:15px;padding:6px}
+.pf .pf-board section:nth-child(6){background:#e2f2eb}
+.pf .pf-board section:nth-child(7){background:#f4e9e9}
+.pf .pf-list td>a{display:block;white-space:nowrap}

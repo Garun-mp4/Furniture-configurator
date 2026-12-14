@@ -26,6 +26,7 @@ import { startGuide } from './Guide'
 import { Inspector } from './Inspector'
 import { Ruler, Grid2X2, Layers, Folder, Grid3X3 } from 'lucide-react'
 import { catalog, groups, make, family } from '../core/catalog'
+import {commerce,productKey,itemName} from '../core/commerce'
 import { span, edges, sqm, perimeter, axisRect } from '../core/outline'
 import { finishes, fmt, rub } from '../core/model'
 import { createOpening, showRoom, complete } from '../core/layout'
@@ -46,11 +47,12 @@ import {
   view,
 } from '../core/store'
 import { download } from '../core/storage'
-import { cost, total } from '../core/price'
+import { cost, totalLabel } from '../core/price'
 import { Field, Palette, Seg, Select, Switch, Thumb } from './controls'
 
 const cardPrices = new Map<string, string>()
 function basePrice(sku: string) {
+  if(commerce)return commerce.list[sku].price
   if (!cardPrices.has(sku)) cardPrices.set(sku, rub(cost(make(sku)).total))
   return cardPrices.get(sku)
 }
@@ -60,18 +62,19 @@ function Catalog() {
     [group, filter] = useState('Все'),
     [type, kind] = useState(''),
     [filters, toggle] = useState(false)
-  const active = useStore((s) => selected(s)?.sku)
+  const active = useStore((s) => selected(s)&&productKey(selected(s)!))
   const added = useStore((s) => s.added)
   const tip = useStore((s) => s.catalogTip && !s.guide)
   const order = ['swing', 'dresser', 'desk', 'rack', 'bedside']
   const rank = (k: string) => (order.includes(k) ? order.indexOf(k) : 100)
-  const list = Object.entries(catalog)
+  const list = Object.entries(commerce?.list??catalog as typeof catalog) as [string,(typeof catalog)[string]][]
+  const filtered = list
     .sort(([a], [b]) => rank(a) - rank(b))
     .filter(
-      ([, e]) =>
-        (group === 'Все' || groups[e.family] === group) &&
+      ([key, e]) =>
+        (group === 'Все' || (commerce?.list[key]?.category??groups[e.family]) === group) &&
         (!type || (type === 'fixed') === !!e.fixed) &&
-        (e.name + ' ' + groups[e.family]).toLowerCase().includes(query.trim().toLowerCase()),
+        (e.name + ' ' + (commerce?.list[key]?.category??groups[e.family])).toLowerCase().includes(query.trim().toLowerCase()),
     )
   const rail = useRef<HTMLDivElement>(null)
   return (
@@ -97,7 +100,7 @@ function Catalog() {
       )}
       <div className="categories">
         <div ref={rail}>
-          {['Все', ...Object.values(groups)].map((v) => (
+          {['Все', ...(commerce?[...new Set(Object.values(commerce.list).map(e=>e.category))]:Object.values(groups))].map((v) => (
             <button
               key={v}
               aria-pressed={group === v}
@@ -134,7 +137,7 @@ function Catalog() {
         </small>
       )}
       <div className="scroll cards">
-        {list.map(([sku, e]) => (
+        {filtered.map(([sku, e]) => (
           <div className={'card ' + (active === sku ? 'selected' : '')} key={sku}>
             <Thumb sku={sku} />
             <div>
@@ -163,11 +166,11 @@ function Catalog() {
               title="Добавить в комнату"
               onClick={() => add(sku)}
             >
-              {added?.sku === sku ? <Check /> : <Plus />}
+              {added&&productKey(added) === sku ? <Check /> : <Plus />}
             </button>
           </div>
         ))}
-        {!list.length && (
+        {!filtered.length && (
           <p>
             Ничего не найдено.{' '}
             <button
@@ -422,7 +425,7 @@ function Project() {
         <>
           <button className="wide" onClick={() => set({ dialog: 'Смета' })}>
             <Calculator />
-            Смета · ≈ {rub(total(p))}
+            Смета · ≈ {totalLabel(p)}
           </button>
           <button className="wide" onClick={() => set({ dialog: 'Сохранить' })}>
             <Save />
@@ -448,10 +451,11 @@ function Project() {
           Очистить комнату
         </button>
       )}
-      <button className="wide" onClick={() => set({ dialog: 'Демонстрация' })}>
+      {!commerce&&<button className="wide" onClick={() => set({ dialog: 'Демонстрация' })}>
         <Armchair />
         Демокомната
-      </button>
+      </button>}
+      {commerce&&<p>Проект использует каталог «{commerce.store.site.name}». Откройте прежний JSON или ZIP без привязки к компании в демо Forma.</p>}
       <section>
         <button className="wide" onClick={() => action('png')}>
           <Image />
@@ -476,8 +480,8 @@ function Project() {
               try {
                 const { readProject } = await import('../core/archive')
                 replace(await readProject(file))
-              } catch {
-                note('Не удалось открыть проект. Выберите ZIP из конфигуратора или файл JSON.')
+              } catch (e) {
+                note(commerce&&e instanceof Error&&e.message.length<160?e.message:'Не удалось открыть проект. Выберите ZIP из конфигуратора или файл JSON.')
               }
           }}
         />
@@ -581,10 +585,10 @@ function Contents() {
               action('focus')
             }}
           >
-            <Thumb sku={o.sku} />
+            <Thumb sku={productKey(o)} />
             <div>
               <strong>
-                {(
+                {commerce?itemName(o):(
                   { wardrobe: 'Шкаф', desk: 'Стол', chest: 'Комод', wall: 'Полка' } as Record<
                     string,
                     string
@@ -600,7 +604,7 @@ function Contents() {
         {!project && (
           <>
             <button className="row" onClick={() => set({ dialog: 'Смета' })}>
-              Предварительно<strong>{rub(total(p))}</strong>
+              Предварительно<strong>{totalLabel(p)}</strong>
             </button>
             <button className="menu" onClick={() => set({ panel: 'Комната', detail: 0, dims: true })}>
               Настроить комнату
@@ -612,7 +616,7 @@ function Contents() {
       {project ? (
         <footer>
           <small>Предварительная стоимость</small>
-          <b>{rub(total(p))}</b>
+          <b>{totalLabel(p)}</b>
           <button className="wide primary" onClick={() => set({ dialog: 'Сохранить' })}>
             Сохранить проект
           </button>

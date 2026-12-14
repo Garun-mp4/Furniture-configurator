@@ -1,5 +1,6 @@
 import { extent, sqm, perimeter, edges, cornerAngle, edge } from './outline'
 import { area, rates } from './tariff'
+import { commerce,itemName,offer } from './commerce'
 import { generate } from './parts'
 import { rub, kinds, type Item, type Project, finishes } from './model'
 import { baseHeight, catalog, isRack, isTable, isChest, family } from './catalog'
@@ -68,16 +69,35 @@ function compute(o:Item,area:typeof import('./tariff').area,rates:typeof import(
   return { lines, total: lines.reduce((s, l) => s + l.value, 0), square }
 }
 export function cost(o: Item) {
+  if(commerce){
+    const line=commerce.lines.get(o)
+    if(line)return {lines:line.lines,total:line.amount??NaN,square:line.square}
+    return {lines:[],total:Infinity,square:0}
+  }
   if (!cache.has(o)) cache.set(o, calculate(o))
   return cache.get(o)!
 }
-export const total = (p: Project) => p.items.reduce((s, o) => s + cost(o).total, 0)
+export const total = (p: Project) => {
+  if(!commerce||!p.items.length)return p.items.reduce((s,o)=>s+cost(o).total,0)
+  const amounts=p.items.map(o=>cost(o).total)
+  if(amounts.some(n=>n===Infinity))return Infinity
+  if(amounts.every(Number.isNaN))return NaN
+  const fees=commerce.quote||commerce.store.site
+  return amounts.reduce((s,n)=>s+(n||0),0)+fees.assembly+fees.delivery
+}
+export const totalLabel=(p:Project)=> {
+  const n=total(p)
+  return (Number.isFinite(n)&&commerce&&p.items.some(o=>Number.isNaN(cost(o).total))?'от ':'')+rub(n)
+}
 const mm = (n: number) => Number(n.toFixed(2)).toLocaleString('ru-RU')
 const yn = (v: boolean) => (v ? 'да' : 'нет')
 const size = (...ns: number[]) => ns.map(mm).join(' × ') + ' мм'
 function configuration(o: Item) {
+  const product=offer(o)
+  const sku=product?.variants.find(v=>v.id===o.variant)?.sku||product?.sku||o.sku
+  if(o.asset)return ['Артикул '+sku+' · готовая модель',size(o.w,o.h,o.d),...Object.entries(o.slots||{}).map(([k,v])=>'Материал '+k+' · '+finishes[v][0])]
   const lines = [
-    'Артикул ' + o.sku + ' · ' + (catalog[o.sku].fixed ? 'готовое изделие' : 'по размерам'),
+    'Артикул ' + sku + ' · ' + (catalog[o.sku].fixed ? 'готовое изделие' : 'по размерам'),
     'Ширина × высота × глубина · ' + size(o.w, o.h, o.d) + ' · толщина ' + mm(o.t) + ' мм',
   ]
   const table = isTable(o),
@@ -218,13 +238,14 @@ export function summary(p: Project) {
     ...p.room.obstacles.map((a) => kinds[a.kind] + ' · ' + size(a.w, a.d, a.h) + ' · ' + position(a)),
     ...p.items.map((o, i) =>
       [
-        '\n' + (i + 1) + '. ' + catalog[o.sku].name + ' — ' + rub(cost(o).total),
+        '\n' + (i + 1) + '. ' + itemName(o) + ' — ' + rub(cost(o).total),
         position(o),
         ...configuration(o),
         ...cost(o).lines.map((l) => l.name + ' ' + rub(l.value)),
       ].join('\n'),
     ),
-    '\nПредварительная стоимость ' + rub(total(p)),
-    'Демонстрационные тарифы',
+    ...(commerce&&p.items.length?['Доставка '+rub((commerce.quote||commerce.store.site).delivery),'Монтаж '+rub((commerce.quote||commerce.store.site).assembly)]:[]),
+    '\nПредварительная стоимость ' + totalLabel(p),
+    commerce?commerce.store.site.name+' · версия '+(commerce.quote?.release??commerce.store.site.release)+(commerce.quote?.partial?' · часть позиций по запросу':''):'Демонстрационные тарифы',
   ].join('\n')
 }

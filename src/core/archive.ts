@@ -1,4 +1,5 @@
 import { studioName } from '../contact'
+import { commerce } from './commerce'
 import { zipSync, unzipSync, strToU8, strFromU8 } from 'fflate'
 import type { Project } from './model'
 import { summary } from './price'
@@ -12,11 +13,11 @@ export const archiveName = (project: Project) =>
     .trim()
     .slice(0, 85) || 'Проект') +
   ' — ' +
-  studioName +
+  (commerce?.store.site.name??studioName) +
   '.zip'
 export function pack(project: Project, pictures: Snapshots) {
   const text = [
-    'Проект мебели · ' + studioName,
+    'Проект мебели · ' + (commerce?.store.site.name??studioName),
     'Откройте ZIP целиком или project.json в разделе «Проект → Импорт ZIP или JSON».',
     'Изображения показывают два ракурса комнаты и план сверху. Размеры указаны в миллиметрах.',
     '',

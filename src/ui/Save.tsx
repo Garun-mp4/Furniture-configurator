@@ -14,6 +14,7 @@ import { chatLink, contacts } from '../contact'
 import { commit, note, set, useStore } from '../core/store'
 import { download, save } from '../core/storage'
 import { freshKey } from '../core/drafts'
+import {commerce} from '../core/commerce'
 import { snapshotProject } from '../scene/snapshots'
 import './save.css'
 
@@ -39,6 +40,7 @@ export function Save() {
     if (disabled) return
     try {
       save(project, freshKey('p'))
+      commerce?.track('save')
       set({ restoreError: false, dialog: '' })
       commit(project)
       note('Проект сохранён в этом браузере')
@@ -179,7 +181,7 @@ export function Save() {
             </div>
             <ChevronRight />
           </button>
-          <button
+          {!commerce&&<button
             className="save-option share-project"
             disabled={disabled}
             aria-label="Отправить менеджеру"
@@ -191,7 +193,8 @@ export function Save() {
               <small>Через Telegram или WhatsApp</small>
             </div>
             <ChevronRight />
-          </button>
+          </button>}
+          {commerce&&<button className="save-option" onClick={()=>set({dialog:'Смета'})}><Send/><div><strong>Открыть смету</strong><small>{commerce.store.site.name}</small></div><ChevronRight/></button>}
         </>
       )}
       {busy && <p role="status">Готовим снимки и собираем архив…</p>}

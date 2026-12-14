@@ -2,6 +2,8 @@ import { create } from 'zustand'
 import { example } from './examples'
 import { load } from './storage'
 import { draftWriter, freshKey, initialDraft } from './drafts'
+import {commerce,createItem,productKey,realProject} from './commerce'
+import {fixedItem} from './catalog'
 import { demo, make, normalize, catalog } from './catalog'
 import { placementIssue, suggestPlace, compareAt } from './catalogPlacement'
 import { playCue } from './sound'
@@ -204,6 +206,7 @@ export function finish() {
   persist()
 }
 export function commit(p: Project) {
+  if(commerce?.readonly||commerce?.store.site.limited){note('Доступен просмотр проекта.');return}
   const s = get()
   set({
     p,
@@ -243,9 +246,19 @@ export function change(update: Partial<Item>, magnet = false) {
     o = selected(s)
   if (!o) return
   const { x, z, angle, y, body, front, hardware, decor } = { ...o, ...update }
+  if(commerce?.readonly||commerce?.store.site.limited&&!s.preview)return
   let next = normalize(
-    catalog[o.sku].fixed ? { ...o, x, z, angle, y, body, front, hardware, decor } : { ...o, ...update },
+    fixedItem(o) ? { ...o, x, z, angle, y, body, front, hardware, decor, ...(o.asset?{slots:update.slots??o.slots}:{}) } : { ...o, ...update },
   )
+  if(commerce){
+    try {
+      if(update.variant&&update.variant!==o.variant){
+        const fresh=createItem(productKey(o),update.variant)
+        next={...fresh,id:o.id,x:o.x,z:o.z,angle:o.angle}
+      }
+      next=commerce.validate(next)
+    }catch(e){note((e as Error).message);return}
+  }
   if (magnet && s.magnet) next = snap(next, s.p)
   if (s.preview) {
     if (next.d !== o.d || next.w !== o.w) next = compareAt(next, o, s.p) ?? next
@@ -288,10 +301,10 @@ export function room(update: Partial<Room>, base = get().before ?? get().p) {
   return true
 }
 let addedTimer: ReturnType<typeof setTimeout>
-export function previewModel(sku: string) {
+export function previewModel(sku: string, initial?:Item) {
   const { p, preview: previous } = get()
-  if (previous?.sku === sku) return
-  const o = make(sku)
+  if (previous&&productKey(previous) === sku) return
+  const o = initial||createItem(sku)
   const center = extent(p.room.vertices)
   const item = suggestPlace(o, p, previous) ?? { ...o, x: center.x, z: center.z }
   const moved =
@@ -332,6 +345,7 @@ export function cancelPreview() {
   })
 }
 export function placeItem(item: Item, via: 'quick' | 'drag' | 'preview' | 'copy') {
+  if(commerce?.readonly||commerce?.store.site.limited){note('Доступна примерка. Сохраните проект на устройстве.');return}
   const { p, past, mobile, sound, catalogTip } = get()
   if (p.items.length >= 150) {
     note('В проекте уже 150 предметов. Удалите один, чтобы добавить новый.')
@@ -343,6 +357,7 @@ export function placeItem(item: Item, via: 'quick' | 'drag' | 'preview' | 'copy'
     return
   }
   const next = { ...p, items: [...p.items, item] }
+  commerce?.track('add',item.product)
   set({
     p: next,
     past: history(past, p),
@@ -378,8 +393,8 @@ export function confirmPreview() {
 export function add(sku: string, source?: Item) {
   const { p, preview } = get()
   if (preview && source) return
-  if (preview?.sku === sku) return confirmPreview()
-  const item = source ? findPlace({ ...source, id: uid() }, p) : suggestPlace(make(sku), p)
+  if (preview&&productKey(preview) === sku) return confirmPreview()
+  const item = source ? findPlace({ ...source, id: uid() }, p) : suggestPlace(createItem(sku), p)
   if (!item) {
     if (!source) previewModel(sku)
     note('Нет свободного места. Измените размеры или передвиньте мебель.')
@@ -390,7 +405,7 @@ export function add(sku: string, source?: Item) {
 export function resetItem() {
   const o = selected()
   if (!o) return
-  change({ ...make(o.sku), id: o.id, x: o.x, z: o.z, y: o.y, angle: o.angle })
+  change({ ...createItem(productKey(o),o.variant), id: o.id, x: o.x, z: o.z, y: o.y, angle: o.angle })
   set({ pose: closed })
 }
 export function drop() {
@@ -401,7 +416,7 @@ export function drop() {
   set({ edit: false, id: '', pose: closed, sheet: false, tool: 'pick' })
 }
 export function replace(p: Project, isDemo = false) {
-  commit(p)
+  commit(realProject(p))
   set({
     id: '',
     preview: undefined,
@@ -424,6 +439,7 @@ export function replace(p: Project, isDemo = false) {
 // Closing an unchanged catalog preview must not overwrite edits saved by a newer tab.
 let persisted: Project | undefined = initial
 export function persist() {
+  if(commerce?.readonly)return
   const { before, p, restoreError } = get()
   if (before || restoreError) return
   try {
