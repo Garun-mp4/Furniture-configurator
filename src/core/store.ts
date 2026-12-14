@@ -14,7 +14,13 @@ export type Dialog =
   'Смета' | 'Управление' | 'Сохранить' | 'Проекты' | 'Новая комната' | 'Очистка' | 'Демонстрация' | ''
 export type Target = { kind: 'corner' | 'wall' | 'obstacle'; id: string }
 export type Sketch = { points: Point[]; hover?: Point; close?: boolean; angle: number; length: string }
+export type Guide = {
+  step: number
+  view?: '3d' | 'plan'
+  panel?: 'Мебель' | 'Комната'
+}
 type State = {
+  guide?: Guide
   target?: Target
   sketch?: Sketch
   square: boolean

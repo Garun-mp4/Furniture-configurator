@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { get, selected, begin, finish, change, choose, useStore, note } from '../core/store'
+import { get, selected, begin, finish, change, choose, useStore, note, set } from '../core/store'
 import { captureViews, registerCamera } from './snapshots'
 import { Batch } from './batch'
 import { studio } from './studio'
@@ -15,6 +15,7 @@ export function mount(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
   let pose: ReturnType<CameraRig['snapshot']> | undefined
   function lost(e: Event) {
     e.preventDefault()
+    if (get().guide) set({ guide: undefined })
     pose = active?.rig.snapshot()
     active?.dispose()
     active = undefined
@@ -29,10 +30,23 @@ export function mount(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
   }
   canvas.addEventListener('webglcontextlost', lost)
   canvas.addEventListener('webglcontextrestored', restored)
-  return () => {
-    canvas.removeEventListener('webglcontextlost', lost)
-    canvas.removeEventListener('webglcontextrestored', restored)
-    active?.dispose()
+  return {
+    previewCamera(surface: HTMLElement) {
+      // Only orbit controls listen on the practice surface. Picking and
+      // dragging furniture stay on the inert editor canvas.
+      const current = active
+      if (!current) return
+      current.rig.controls.connect(surface)
+      return () => {
+        if (current === active) current.rig.controls.connect(canvas)
+      }
+    },
+    dispose() {
+      canvas.removeEventListener('webglcontextlost', lost)
+      canvas.removeEventListener('webglcontextrestored', restored)
+      active?.dispose()
+      active = undefined
+    },
   }
 }
 function previewDoor(s: ReturnType<typeof get>) {
@@ -57,6 +71,7 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
     dead = false
   let roomDirty = false
   let saved: ReturnType<CameraRig['snapshot']> | undefined
+  let beforePreview: ReturnType<CameraRig['snapshot']> | undefined
   function invalidate() {
     if (!dead && !raf) raf = requestAnimationFrame(draw)
   }
@@ -167,7 +182,7 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
       rig.camera,
       s.p.room,
       selected(),
-      s.dims && !door,
+      (s.dims || s.guide?.view === 'plan') && !door,
       rig.view === 'plan',
       !!s.warning,
       s.pose.inside ? s.pose.section : -1,
@@ -245,8 +260,22 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
     if (s.sketch && (cmd === 'home' || s.sketch.points !== prev.sketch?.points))
       rig.frameSketch(s.sketch.points, cmd === 'home')
     if (!s.sketch && prev.sketch) rig.home(s.p.room)
+    // The guide borrows the camera without switching the editor's actual mode.
+    if (s.guide?.view !== prev.guide?.view) {
+      if (s.guide?.view) {
+        beforePreview ??= rig.snapshot()
+        if (rig.view !== s.guide.view) {
+          rig.switch(s.guide.view)
+          rig.home(s.p.room, s.guide.view === '3d' && s.p.room.w <= s.p.room.d * 1.1)
+        }
+      } else if (beforePreview) {
+        rig.restore(beforePreview)
+        beforePreview = undefined
+      }
+      invalidate()
+    }
     if (cmd === 'png') exportView()
-    rig.tool(s.tool)
+    rig.tool(s.guide ? 'pick' : s.tool)
     if (s.quality !== prev.quality) {
       batch.clear()
       adaptive = false

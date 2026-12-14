@@ -268,13 +268,8 @@ nav button[aria-pressed='true'],
   color: var(--accent);
   font-weight: 600;
 }
-nav button[title] {
-  margin-top: auto;
-  opacity: 0;
-}
-nav:hover button[title],
-nav button[title]:focus-visible {
-  opacity: 1;
+nav .learn {
+  font-size: clamp(11px, 0.87vw, 12px);
 }
 .pane {
   display: flex;
@@ -1004,9 +999,6 @@ dialog p {
     font-size: 11px;
     gap: 3px;
   }
-  nav button[title] {
-    display: none;
-  }
   .pane,
   .left {
     height: min(45dvh, 460px);
@@ -1223,6 +1215,10 @@ dialog p {
   }
   .toolbar {
     justify-content: center;
+  }
+  .toolbar > div:nth-child(2) {
+    position: static;
+    transform: none;
   }
   .inspector > .seg {
     margin-bottom: 2px;

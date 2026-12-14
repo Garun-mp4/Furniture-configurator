@@ -20,6 +20,7 @@ async function start(mobile = false) {
     if (m.type() === 'error') errors.push(m.text())
   })
   await p.goto(url)
+  await p.getByRole('button', { name: 'Пропустить', exact: true }).click()
   await p.waitForFunction(() => document.querySelector('canvas')?.stats?.().frames > 1)
 }
 const button = (name) => p.getByRole('button', { name, exact: true })

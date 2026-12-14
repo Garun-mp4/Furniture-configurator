@@ -23,6 +23,7 @@ try {
     return p.evaluate(() => JSON.parse(localStorage.getItem('mebel:v1:auto')))
   }
   await p.goto(url)
+  await p.getByRole('button', { name: 'Пропустить', exact: true }).click()
   await p.locator('.line').first().click()
   await click('Редактировать отдельно')
   await click('В комнату')
@@ -76,6 +77,7 @@ try {
     isMobile: true,
   })
   await mobile.goto(url)
+  await mobile.getByRole('button', { name: 'Пропустить', exact: true }).click()
   await mobile.waitForFunction(() => document.querySelector('canvas')?.stats?.().frames > 1)
   const session = await mobile.context().newCDPSession(mobile)
   const frames = () => mobile.evaluate(() => document.querySelector('canvas').stats().frames)

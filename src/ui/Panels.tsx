@@ -429,14 +429,13 @@ function Project() {
       />
       <button className="wide" onClick={() => set({ dialog: 'Управление' })}>
         <HelpCircle />
-        Обучение и клавиши
+        Управление и клавиши
       </button>
     </div>
   )
 }
-function Menu() {
-  const { panel, detail, sketch } = useStore()
-  const finish = panel === 'Отделка'
+function Menu({ finish, example }: { finish: boolean; example: boolean }) {
+  const { detail, sketch } = useStore()
   const options: [number, string, typeof Ruler][] = finish
     ? [
         [0, 'Стены', Layers],
@@ -462,7 +461,7 @@ function Menu() {
           key={i}
           className="menu"
           disabled={!!sketch}
-          aria-pressed={i === detail}
+          aria-pressed={i === (example ? 3 : detail)}
           onClick={() => {
             if (finish) set({ detail: i, sheet: true, compact: false, id: '', preview: '' })
             else showRoom(i)
@@ -480,17 +479,23 @@ function Menu() {
     </div>
   )
 }
-export function Left() {
-  const panel = useStore((s) => s.panel)
+export function Left({ example }: { example?: 'Комната' | 'Мебель' }) {
+  const panel = useStore((s) => example ?? s.panel)
   return (
-    <aside className="pane left">
+    <aside className={'pane left' + (example ? ' guide-panel' : '')}>
       <h2>
         {panel}
         <button disabled={!!get().sketch} title="Свернуть" onClick={() => set({ panel: '' })}>
           <X />
         </button>
       </h2>
-      {panel === 'Мебель' ? <Catalog /> : panel === 'Проект' ? <Project /> : <Menu />}
+      {panel === 'Мебель' ? (
+        <Catalog />
+      ) : panel === 'Проект' ? (
+        <Project />
+      ) : (
+        <Menu finish={panel === 'Отделка'} example={!!example} />
+      )}
     </aside>
   )
 }

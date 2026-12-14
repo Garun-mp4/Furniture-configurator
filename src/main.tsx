@@ -29,7 +29,7 @@ import {
   Save,
   Calculator,
   Cuboid,
-  HelpCircle,
+  GraduationCap,
   House,
 } from 'lucide-react'
 import {
@@ -52,6 +52,7 @@ import { sketchKey, undoPoint } from './core/layout'
 import { closed } from './scene/furniture'
 import { Left, Right } from './ui/Panels'
 
+import { Guide, startGuide, firstVisit } from './ui/Guide'
 import { Dialogs } from './ui/Dialogs'
 import { mount } from './scene/engine'
 import { total } from './core/price'
@@ -59,13 +60,16 @@ import { rub } from './core/model'
 import '@fontsource-variable/inter/index.css'
 import './ui/style.css'
 import './ui/layout.css'
+import './ui/guide.css'
 function Icon({
   title,
   children,
   click,
   active,
   disabled,
+  anchor,
 }: {
+  anchor?: string
   title: string
   children: ReactNode
   click: () => void
@@ -73,12 +77,21 @@ function Icon({
   disabled?: boolean
 }) {
   return (
-    <button aria-pressed={active} disabled={disabled} title={title} aria-label={title} onClick={click}>
+    <button
+      data-guide={anchor}
+      aria-pressed={active}
+      disabled={disabled}
+      title={title}
+      aria-label={title}
+      onClick={click}
+    >
       {children}
     </button>
   )
 }
 function Scene() {
+  const guide = useStore((s) => s.guide)
+  const engine = useRef<ReturnType<typeof mount> | null>(null)
   const canvas = useRef<HTMLCanvasElement>(null),
     labels = useRef<HTMLCanvasElement>(null),
     [error, fail] = useState(false)
@@ -89,7 +102,15 @@ function Scene() {
       return
     }
     try {
-      return mount(canvas.current, labels.current)
+      const scene = mount(canvas.current, labels.current)
+      engine.current = scene
+      // mount schedules the first draw before we open the guide.
+      const ready = requestAnimationFrame(firstVisit)
+      return () => {
+        cancelAnimationFrame(ready)
+        engine.current = null
+        scene.dispose()
+      }
     } catch (e) {
       console.error(e)
       fail(true)
@@ -99,6 +120,7 @@ function Scene() {
     <>
       <canvas ref={canvas} aria-label="Трёхмерная комната" />
       <canvas ref={labels} aria-hidden="true" />
+      {guide && <Guide guide={guide} previewCamera={engine.current?.previewCamera} />}
       {error && (
         <div className="failure">
           Для 3D нужен WebGL 2. Включите аппаратное ускорение и перезагрузите страницу. Проект можно
@@ -135,6 +157,7 @@ function panel(p: Panel) {
 }
 function Header() {
   const s = useStore()
+  const mode = s.guide?.view ?? s.view
   return (
     <header>
       <div className="brand">
@@ -147,12 +170,12 @@ function Header() {
           {s.saved || 'Автосохранение'}
         </small>
       </div>
-      <div className="views">
-        <Icon title="Перспектива" active={s.view !== 'plan'} click={() => view('3d')}>
+      <div className="views" data-guide="view">
+        <Icon title="Перспектива" active={mode !== 'plan'} click={() => view('3d')}>
           <Box />
           3D
         </Icon>
-        <Icon title="Вид сверху" active={s.view === 'plan'} click={() => view('plan')}>
+        <Icon title="Вид сверху" active={mode === 'plan'} click={() => view('plan')}>
           <PanelsTopLeft />
           План
         </Icon>
@@ -170,6 +193,7 @@ function Header() {
         </Icon>
         <button
           className="save"
+          data-guide="save"
           aria-label="Сохранить проект"
           title="Сохранить проект"
           disabled={!!s.sketch}
@@ -178,7 +202,12 @@ function Header() {
           <Save />
           <span>Сохранить проект</span>
         </button>
-        <button className="primary" onClick={() => set({ dialog: 'Смета' })}>
+        <button
+          className="primary"
+          data-guide="save"
+          title="Предварительная смета"
+          onClick={() => set({ dialog: 'Смета' })}
+        >
           <Calculator />
           <span>
             К расчёту  {rub(total(s.p))} <ChevronRight />
@@ -190,6 +219,7 @@ function Header() {
 }
 function Nav() {
   const s = useStore()
+  const activePanel = s.guide?.panel ?? (s.guide && s.mobile ? '' : s.panel)
   return (
     <nav>
       {(
@@ -200,23 +230,25 @@ function Nav() {
           ['Проект', <Folder />],
         ] as const
       ).map(([v, icon]) => (
-        <button key={v} aria-pressed={s.panel === v} onClick={() => panel(v)}>
+        <button key={v} data-guide={v} aria-pressed={activePanel === v} onClick={() => panel(v)}>
           {icon}
           {v}
         </button>
       ))}
       <button
         disabled={!!s.sketch}
-        title="Как пользоваться"
-        onClick={() => set({ dialog: 'Управление' })}
+        className="learn"
+        aria-label="Обучение"
+        title="Пройти обучение"
+        onClick={startGuide}
       >
-        <HelpCircle />
-        Помощь
+        <GraduationCap />
+        <span>Обучение</span>
       </button>
       {s.mobile && (
         <button
           disabled={!!s.sketch}
-          aria-pressed={s.sheet}
+          aria-pressed={!s.guide && s.sheet}
           onClick={() => set({ sheet: !s.sheet, panel: '', sketch: undefined })}
         >
           <Settings2 />
@@ -235,7 +267,7 @@ function fullscreen() {
 function Tools() {
   const s = useStore(),
     o = selected(s)
-  if (s.mobile && s.view === 'plan' && !s.sketch && s.panel === 'Комната' && !o)
+  if (!s.guide && s.mobile && s.view === 'plan' && !s.sketch && s.panel === 'Комната' && !o)
     return (
       <div className="mobile-plan-tools">
         <div>
@@ -292,9 +324,10 @@ function Tools() {
           <Icon title="Выбор" active={s.tool === 'pick'} click={() => set({ tool: 'pick' })}>
             <MousePointer2 />
           </Icon>
-          {(s.view !== 'plan' || s.panel !== 'Комната' || o) && (
+          {(s.guide || s.view !== 'plan' || s.panel !== 'Комната' || o) && (
             <>
               <Icon
+                anchor="arrange"
                 title="Переместить предмет"
                 active={s.tool === 'move'}
                 click={() => set({ tool: 'move' })}
@@ -302,6 +335,7 @@ function Tools() {
                 <Move />
               </Icon>
               <Icon
+                anchor="arrange"
                 title="Поворот · тяните за предмет"
                 active={s.tool === 'turn'}
                 click={() => {
@@ -380,7 +414,12 @@ function Tools() {
 function keyboard(e: KeyboardEvent) {
   const s = get(),
     o = selected(s)
-  if (s.dialog || ['INPUT', 'SELECT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) return
+  if (
+    s.guide ||
+    s.dialog ||
+    ['INPUT', 'SELECT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)
+  )
+    return
   if (sketchKey(e) || s.sketch) return
   if (e.ctrlKey || e.metaKey) {
     if (e.code === 'KeyZ') travel(e.shiftKey)
@@ -442,6 +481,7 @@ function App() {
         </div>
         {!s.full && left && <Left />}
         {!s.full && right && <Right />}
+        {s.guide?.panel && <Left example={s.guide.panel} />}
         {!s.mobile && s.compact && !s.full && (
           <button className="reopen" onClick={() => set({ compact: false })}>
             <Settings2 />

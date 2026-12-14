@@ -82,6 +82,7 @@ try {
   await web.locator('button.pin').first().click()
   const model = await popup(web, web.locator('dialog .models a').first())
   assert.equal(model.url(), origin + '/configurator/?model=swing')
+  await by(model, 'Пропустить').click()
   await by(model, 'Добавить в комнату').waitFor()
   assert.equal((await saved(model)).items.length, 4)
 
@@ -331,6 +332,7 @@ try {
       .evaluateAll((tabs) => tabs.every((el) => el.scrollWidth <= el.clientWidth + 1)),
   )
   const editor = await popup(mobile, mobile.locator('.models a').first())
+  await by(editor, 'Пропустить').click()
   await ready(editor)
   await by(editor, 'Добавить в комнату').waitFor()
   await editor.locator('header .save').click()

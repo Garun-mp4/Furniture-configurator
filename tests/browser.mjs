@@ -29,6 +29,7 @@ async function open(width, height, touch = false) {
   })
   p.setDefaultTimeout(5200)
   await p.goto(url)
+  await p.getByRole('button', { name: 'Пропустить', exact: true }).click()
   await p.waitForFunction(() => document.querySelector('canvas')?.stats?.().frames > 1)
   return p
 }
@@ -220,6 +221,8 @@ try {
       mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify(many)),
     })
+    // The async import switches to room dimensions on completion.
+    await p.locator('.right').getByText('Размеры комнаты', { exact: true }).waitFor()
     await p.locator('nav button').first().click()
   }
   await p.locator('.line').nth(29).waitFor()
