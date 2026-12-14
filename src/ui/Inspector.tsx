@@ -1,3 +1,4 @@
+import { ItemHeading } from './Mobile'
 import { useEffect, useRef, useState } from 'react'
 import {
   ChevronRight,
@@ -23,12 +24,22 @@ import {
   isRack,
   isTable,
   limits,
-  make,
   resizeOne,
   resizeSections,
   shelfSpace,
 } from '../core/catalog'
-import { change, choose, set, useStore, action, note, add, drop, selected } from '../core/store'
+import {
+  resetItem,
+  change,
+  choose,
+  set,
+  useStore,
+  action,
+  note,
+  add,
+  drop,
+  selected,
+} from '../core/store'
 import { fmt, rub, finishes, type Item, type Section } from '../core/model'
 import { axisRect, extent, edges, edge } from '../core/outline'
 import {
@@ -57,7 +68,7 @@ function Dimensions({ o }: { o: Item }) {
   }
   return (
     <section>
-      <h3>Габариты</h3>
+      <h3 className="size-title">Габариты</h3>
       <Field label={isTable(o) ? 'Длина' : 'Ширина'} v={o.w} min={a} max={b} on={(v) => size('w', v)} />
       <Field label="Высота" v={o.h} min={c} max={d} on={(v) => size('h', v)} />
       <Field
@@ -298,6 +309,10 @@ function Other({ o }: { o: Item }) {
   )
 }
 function FinishPanel({ o }: { o: Item }) {
+  const frontFirst = useStore((s) => s.mobile) && !isTable(o)
+  const body = (
+    <Palette label={isTable(o) ? 'Столешница' : 'Корпус'} v={o.body} on={(body) => change({ body })} />
+  )
   const [door, select] = useState(0),
     j = Math.min(door, o.doors.length - 1),
     d = o.doors[j]
@@ -305,7 +320,7 @@ function FinishPanel({ o }: { o: Item }) {
     change({ doors: o.doors.map((v, i) => (i === j ? { ...v, ...patch } : v)) })
   return (
     <>
-      <Palette label={isTable(o) ? 'Столешница' : 'Корпус'} v={o.body} on={(body) => change({ body })} />
+      {!frontFirst && body}
       {!isRack(o) && (!isTable(o) || o.pedestal) && (
         <Palette
           label="Фасады"
@@ -315,6 +330,7 @@ function FinishPanel({ o }: { o: Item }) {
           }
         />
       )}
+      {frontFirst && body}
       {family(o) === 'wardrobe' && !catalog[o.sku].fixed && (
         <section>
           <h3>Двери</h3>
@@ -521,13 +537,7 @@ function Position({ o }: { o: Item }) {
           Вставить настройки
         </button>
       )}
-      <button
-        className="wide"
-        onClick={() => {
-          change({ ...make(o.sku), id: o.id, x: o.x, z: o.z, y: o.y, angle: o.angle })
-          set({ pose: closed })
-        }}
-      >
+      <button className="wide" onClick={resetItem}>
         <RotateCcw />
         Сбросить настройки
       </button>
@@ -561,20 +571,25 @@ export function Inspector() {
   const delta = old ? cost(o).total - cost(old).total : 0
   return (
     <aside className="inspector pane">
+      {s.mobile && <ItemHeading delta={delta} />}
       {s.tab === 3 ? (
-        <h2>Расположение</h2>
+        s.mobile ? null : (
+          <h2>Расположение</h2>
+        )
       ) : (
         <>
-          <div className="product">
-            <Thumb sku={o.sku} />
-            <div>
-              <h3>{entry.name}</h3>
-              <small>{fixed ? 'Готовый' : 'Настраиваемый'}</small>
+          {!s.mobile && (
+            <div className="product">
+              <Thumb sku={o.sku} />
+              <div>
+                <h3>{entry.name}</h3>
+                <small>{fixed ? 'Готовый' : 'Настраиваемый'}</small>
+              </div>
+              <button title="Закрыть" onClick={close}>
+                <X />
+              </button>
             </div>
-            <button title="Закрыть" onClick={close}>
-              <X />
-            </button>
-          </div>
+          )}
           <Seg
             labels={['Размеры', 'Отделка', !fixed && (ward || isRack(o)) ? 'Наполнение' : 'Положение']}
             index={s.tab}
@@ -682,30 +697,32 @@ export function Inspector() {
           <Position o={o} />
         )}
       </div>
-      <footer>
-        <button className="price" onClick={() => set({ dialog: 'Смета' })}>
-          <small>Стоимость изделия</small>
-          <b>{rub(cost(o).total)}</b>
-          {delta !== 0 && (
-            <em>
-              {delta > 0 ? '+' : ''}
-              {rub(delta)}
-            </em>
-          )}
-        </button>
-        <button
-          className="primary"
-          onClick={() => {
-            if (s.tab === 3) set({ tab: 0, tool: 'pick' })
-            else {
-              close()
-              set({ dims: false, tool: 'pick' })
-            }
-          }}
-        >
-          {s.tab === 3 ? (ward ? 'Настроить шкаф' : 'К настройкам') : 'Готово'}
-        </button>
-      </footer>
+      {!s.mobile && (
+        <footer>
+          <button className="price" onClick={() => set({ dialog: 'Смета' })}>
+            <small>Стоимость изделия</small>
+            <b>{rub(cost(o).total)}</b>
+            {delta !== 0 && (
+              <em>
+                {delta > 0 ? '+' : ''}
+                {rub(delta)}
+              </em>
+            )}
+          </button>
+          <button
+            className="primary"
+            onClick={() => {
+              if (s.tab === 3) set({ tab: 0, tool: 'pick' })
+              else {
+                close()
+                set({ dims: false, tool: 'pick' })
+              }
+            }}
+          >
+            {s.tab === 3 ? (ward ? 'Настроить шкаф' : 'К настройкам') : 'Готово'}
+          </button>
+        </footer>
+      )}
     </aside>
   )
 }

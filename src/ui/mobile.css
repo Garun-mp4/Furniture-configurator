@@ -1,0 +1,773 @@
+/* One work surface and one contextual sheet. Menus for browsing stay
+   outside the flex flow, so loading the catalog doesn't move the camera. */
+@media (max-width: 1000px) {
+  .app {
+    padding-top: env(safe-area-inset-top);
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+  button {
+    touch-action: manipulation;
+  }
+  main {
+    position: relative;
+    padding-bottom: 5px;
+    gap: 5px;
+  }
+  .phone-head {
+    height: 54px;
+    padding: 0 8px;
+    position: relative;
+    z-index: 5;
+  }
+  .phone-head button,
+  .phone-tools button,
+  .phone-restore,
+  .phone-close {
+    min-width: 44px;
+    height: 44px;
+    border-radius: 22px;
+  }
+  .phone-head .views {
+    position: static;
+    transform: none;
+    padding: 2px;
+    height: 42px;
+  }
+  .phone-head .views button {
+    width: clamp(54px, 15vw, 80px);
+    height: 38px;
+    font-size: 14px;
+  }
+  .phone-history {
+    display: flex;
+    align-items: center;
+  }
+  .phone-history .save {
+    background: var(--accent);
+    color: white;
+    min-width: 40px;
+    height: 40px;
+    margin-left: 4px;
+  }
+  .phone-popup {
+    position: relative;
+  }
+  .phone-options {
+    position: absolute;
+    top: calc(100% + 5px);
+    left: 0;
+    background: #fff;
+    box-shadow:
+      0 6px 32px #0002,
+      0 1px 5px #0001;
+    padding: 6px;
+    border-radius: 18px;
+    width: 232px;
+    max-height: calc(100dvh - 90px);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .phone-options button {
+    width: 100%;
+    justify-content: start;
+    padding: 0 12px;
+    gap: 12px;
+    border-radius: 12px;
+    font-weight: 500;
+  }
+  .phone-options .danger {
+    color: #c22723;
+  }
+  .phone-head .phone-popup button[aria-pressed='true'],
+  .phone-tools button[aria-pressed='true'],
+  .phone-popup button[aria-expanded='true'] {
+    background: var(--pale);
+    color: var(--accent);
+  }
+  .phone-tools,
+  .phone-restore {
+    position: absolute;
+    bottom: 12px;
+    background: #ffffffed;
+    backdrop-filter: blur(16px);
+    box-shadow: 0 3px 14px #0001;
+    border-radius: 32px;
+  }
+  .phone-tools {
+    display: flex;
+    padding: 4px;
+    gap: 4px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2;
+  }
+  .phone-restore {
+    right: 12px;
+  }
+  .phone-tools .phone-options {
+    left: auto;
+    top: auto;
+    bottom: 54px;
+    right: -34px;
+    max-height: min(210px, 100dvh - 236px);
+  }
+  .stage .hint {
+    bottom: 70px;
+    color: var(--ink);
+    font-size: 13px;
+  }
+  .app:not(:has(.guide)) nav {
+    justify-content: space-around;
+    height: 58px;
+    padding: 0 4px;
+    gap: 8px;
+  }
+  .app nav button {
+    font-size: 12px;
+    font-weight: 500;
+    gap: 4px;
+    border-radius: 15px;
+  }
+  .app nav button svg {
+    width: 22px;
+    height: 22px;
+  }
+  .pane[hidden] {
+    display: none;
+  }
+  .pane:not(.guide-panel) {
+    border: 0;
+    border-radius: 22px;
+    padding: 12px 14px;
+    box-shadow: 0 1px 4px #1515250a;
+  }
+  .pane input:not([type='range']),
+  .pane select,
+  .app dialog input:not([type='range']) {
+    font-size: 16px;
+  }
+  .pane summary,
+  .row select,
+  .number {
+    min-height: 42px;
+  }
+  .number input {
+    height: 100%;
+  }
+  .field input[type='range'] {
+    margin: 0;
+    top: calc(100% - 5px);
+    height: 26px;
+    opacity: 1;
+    touch-action: pan-y;
+  }
+  .field input[type='range']::-webkit-slider-thumb {
+    height: 17px;
+    width: 17px;
+    margin-top: -7px;
+  }
+  .field > div {
+    margin-top: -12px;
+  }
+  .field {
+    min-height: 52px;
+  }
+  .count button {
+    width: 40px;
+    height: 38px;
+  }
+  .palette button {
+    height: 44px;
+    border-radius: 12px;
+  }
+  .palette {
+    gap: 9px;
+  }
+  .seg,
+  .choices {
+    flex: none;
+  }
+  .seg button,
+  .choices button {
+    height: 38px;
+  }
+  .scroll {
+    scroll-padding-block: 10px;
+  }
+  .inspector.pane {
+    height: clamp(259px, 30.5dvh, 332px);
+    padding: 0 14px 6px;
+  }
+  .inspector .size-title,
+  .inspector #sections > h3:first-child {
+    display: none;
+  }
+  .inspector .field {
+    min-height: 44px;
+  }
+  .inspector .field input[type='range'] {
+    top: calc(100% - 6px);
+    height: 22px;
+  }
+  .inspector .number {
+    min-height: 38px;
+    height: 38px;
+  }
+  .inspector .scroll {
+    scrollbar-width: thin;
+  }
+  .inspector section:has(.size-title) {
+    padding-bottom: 8px;
+  }
+  .app[data-level='work'] .phone-title {
+    height: 46px;
+  }
+  .app[data-level='work'] .inspector > .seg {
+    margin-top: 3px;
+  }
+  .app[data-level='work'] .inspector section:has(.palette) {
+    padding: 0 0 7px;
+  }
+  .app[data-level='work'] .inspector .palette {
+    display: flex;
+    overflow: auto;
+    padding: 6px;
+    scrollbar-width: none;
+    gap: 12px;
+  }
+  .app[data-level='work'] .inspector .palette button {
+    width: 44px;
+    flex: none;
+    border-radius: 50%;
+  }
+  .app[data-level='work'] .inspector section:has(.palette) > .row {
+    min-height: 36px;
+  }
+  .app[data-level='work'] .inspector section:has(.palette) small {
+    color: #55555d;
+  }
+  .app[data-level='work'] .inspector .palette [aria-pressed='true'] {
+    outline-offset: 2px;
+  }
+  .app[data-level='work'] .inspector .palette [aria-pressed='true'] svg {
+    display: block;
+    color: white;
+    filter: drop-shadow(0 1px 3px #000b);
+    stroke-width: 2.5;
+  }
+  .inspector section:first-child {
+    padding-top: 0;
+  }
+  .inspector > .seg {
+    margin-bottom: 4px;
+  }
+  .inspector > .seg button {
+    font-weight: 550;
+    letter-spacing: -0.03em;
+  }
+  .inspector > .seg button[aria-pressed='true'] {
+    background: white;
+    color: var(--ink);
+    box-shadow: 0 1px 5px #0002;
+  }
+  .app[data-level='peek'] .inspector {
+    height: 84px;
+  }
+  .app[data-level='peek'] .inspector > :not(.phone-item) {
+    display: none;
+  }
+  .phone-item {
+    flex: none;
+  }
+  .phone-grip {
+    position: relative;
+    margin: 0 auto;
+    width: 55%;
+    height: 22px;
+    flex: none;
+    touch-action: none;
+    cursor: ns-resize;
+    color: var(--muted);
+  }
+  .phone-grip span {
+    background: #c9c9cf;
+    width: 40px;
+    height: 4px;
+    border-radius: 4px;
+  }
+  .phone-grip svg {
+    position: absolute;
+    left: calc(50% + 24px);
+    width: 16px;
+  }
+  .phone-grip:before {
+    content: '';
+    position: absolute;
+    inset: -9px 0;
+  }
+  .phone-title {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 52px;
+    margin-left: -9px;
+  }
+  .phone-close {
+    color: #6b6b72;
+  }
+  .phone-cost {
+    flex: 1;
+    display: block;
+    text-align: left;
+    overflow: hidden;
+    height: 50px;
+  }
+  .phone-cost strong,
+  .phone-cost span {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .phone-cost strong {
+    font-size: 16px;
+    letter-spacing: -0.035em;
+  }
+  .phone-cost span {
+    color: #52525b;
+    margin-top: 1px;
+    font-size: 14px;
+  }
+  .phone-cost em {
+    margin-left: 5px;
+    font-size: 12px;
+  }
+  .phone-title .primary {
+    padding: 0 15px;
+    font-size: 14px;
+  }
+  .right[data-room] {
+    height: clamp(240px, 41dvh, 430px);
+    padding-top: 0;
+  }
+  .app[data-level='large'] :is(.inspector, .right[data-room]) {
+    height: min(62dvh, 650px);
+  }
+  .right .fold,
+  .pane.left h2 button {
+    height: 44px;
+    width: 44px;
+    flex: none;
+  }
+  .right > .fold:not([hidden]) {
+    left: 4px;
+    top: 6px;
+  }
+  .right[data-room] > .fold:not([hidden]) {
+    top: 12px;
+  }
+  .right > h2 {
+    padding: 0 8px 0 34px;
+    min-height: 28px;
+    align-items: center;
+    font-size: 19px;
+  }
+  .pane.left h2 {
+    margin: 0 -6px 6px 2px;
+    min-height: 40px;
+  }
+  .pane.left[data-panel='Комната']:not(.guide-panel) {
+    height: clamp(236px, 42dvh, 261px);
+    padding-top: 6px;
+  }
+  .room-menu > .menu {
+    margin-bottom: 1px;
+    min-height: 46px;
+  }
+  .left:not(.guide-panel) .room-menu {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    align-content: start;
+  }
+  .left:not(.guide-panel) .room-menu > .menu {
+    font-size: 13px;
+    border: 0;
+    border-radius: 13px;
+    background: var(--canvas);
+    padding: 4px 9px;
+    min-height: 49px;
+    gap: 7px;
+  }
+  .left:not(.guide-panel) .room-menu > .menu svg:last-child {
+    display: none;
+  }
+  .left:not(.guide-panel) .room-menu > .menu.bottom {
+    display: none;
+  }
+  .left:not(.guide-panel) .room-menu > .menu[aria-pressed='true'] {
+    background: var(--pale);
+  }
+  .left:not(.guide-panel) .room-menu > .menu svg:first-child {
+    width: 18px;
+  }
+  .phone-shade {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: #14141b4d;
+    border-radius: 20px;
+    transform: none !important;
+  }
+  .app[data-menu] .pane {
+    position: absolute;
+    inset: auto 5px 5px;
+    z-index: 3;
+    height: min(88dvh, 100% - 12px);
+    width: auto;
+    box-shadow: 0 -4px 36px #16162216;
+  }
+  .app[data-menu] .left {
+    padding-top: 6px;
+  }
+  .app[data-menu] .left[data-panel='Проект'] {
+    height: min(716px, 100% - 12px);
+  }
+  .app[data-menu] .right:has(.preview) {
+    height: min(560px, 100% - 12px);
+  }
+  .app[data-menu] .preview .thumb {
+    float: none;
+    margin: 0 auto 12px;
+    width: 100%;
+    height: clamp(112px, 20dvh, 170px);
+    border-radius: 16px;
+  }
+  .app[data-menu] .search button {
+    width: 42px;
+    height: 44px;
+    margin-right: -10px;
+  }
+  .app[data-menu] .categories > button {
+    width: 38px;
+  }
+  .app[data-menu] .cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 10px;
+    padding-bottom: 16px;
+  }
+  .app[data-menu] .cards p {
+    grid-column: 1/-1;
+  }
+  .app[data-menu] .card {
+    height: auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+    padding: 8px 8px 11px;
+    margin: 0;
+    border-radius: 17px;
+    background: #f7f7f9;
+    border-color: transparent;
+  }
+  .app[data-menu] .card.selected {
+    background: #f2f7ff;
+  }
+  .app[data-menu] .card .thumb {
+    width: 100%;
+    height: clamp(78px, 11dvh, 119px);
+    background: transparent;
+  }
+  .app[data-menu] .card > svg {
+    display: none;
+  }
+  .app[data-menu] .card > div {
+    display: flex;
+    flex-direction: column;
+    padding: 0 2px;
+    gap: 2px;
+  }
+  .app[data-menu] .card strong {
+    font-size: 14px;
+    line-height: 1.2;
+  }
+  .app[data-menu] .card small {
+    font-size: 11px;
+    margin: 0;
+  }
+  .card-price {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.035em;
+    margin-top: auto;
+    padding-top: 4px;
+  }
+  .menu-note {
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 90%;
+    z-index: 4;
+    background: #24242a;
+    color: white;
+    padding: 10px 14px;
+    border-radius: 16px;
+    text-align: center;
+    pointer-events: none;
+  }
+  .app[data-keyboard] {
+    padding-block: 0;
+  }
+  .app[data-keyboard] header,
+  .app[data-keyboard] nav,
+  .app[data-keyboard] .phone-grip {
+    display: none;
+  }
+  .app[data-keyboard] .pane:not(.guide-panel) {
+    transition: none;
+    height: min(67%, 310px);
+  }
+  .app[data-keyboard] .phone-title {
+    height: 42px;
+  }
+  .app[data-keyboard] .inspector > .seg {
+    display: none;
+  }
+  .app[data-keyboard] .right[data-room] > .primary {
+    display: none;
+  }
+  .app[data-keyboard] .right .preview .thumb {
+    display: none;
+  }
+  .app[data-keyboard][data-menu] .pane {
+    height: 100%;
+    top: 0;
+  }
+  .app[data-keyboard] .phone-item {
+    margin-top: 5px;
+  }
+
+  .app[data-keyboard] .right[data-room] {
+    padding-top: 10px;
+  }
+  .app[data-keyboard] .right[data-room] .fold {
+    top: 3px;
+  }
+}
+@media (max-width: 355px) {
+  .phone-head {
+    padding-inline: 4px;
+  }
+  .phone-head .views button {
+    width: 46px;
+  }
+  .phone-title .primary {
+    font-size: 13px;
+    padding: 0 12px;
+  }
+  .phone-cost strong {
+    font-size: 14px;
+  }
+  .phone-title {
+    margin-right: -4px;
+  }
+  .phone-cost em {
+    display: none;
+  }
+  .app[data-menu] .cards {
+    gap: 6px;
+  }
+  .app[data-menu] .card strong {
+    font-size: 13px;
+  }
+  .app[data-menu] .card small {
+    font-size: 10px;
+  }
+  .inspector > .seg button {
+    font-size: 12px;
+  }
+}
+@media (max-width: 1000px) and (orientation: landscape),
+  (min-width: 701px) and (max-width: 1000px) and (orientation: portrait) {
+  .app:not(:has(.guide)) main {
+    flex-direction: row;
+  }
+  .app:not(:has(.guide)) nav {
+    order: 0;
+    flex-direction: column;
+    width: 68px;
+    height: 100%;
+    justify-content: center;
+    gap: 8px;
+  }
+  .app:not(:has(.guide)) nav button {
+    height: 65px;
+  }
+  .app:not(:has(.guide)) .pane:not([hidden]) {
+    order: 3;
+    inset: auto;
+    position: relative;
+    width: min(42%, 360px);
+    height: auto;
+    max-width: none;
+    box-shadow: none;
+  }
+  .app:not(:has(.guide))[data-level='large'] :is(.inspector, .right[data-room]) {
+    width: min(54%, 460px);
+  }
+  .app[data-level='peek']:not(.full) .inspector:not([hidden]) {
+    position: absolute;
+    z-index: 2;
+    bottom: 10px;
+    right: 11px;
+    width: min(324px, 59%);
+    height: 78px;
+    animation: none;
+  }
+  .app[data-level='peek'] .phone-tools {
+    left: 10px;
+    transform: none;
+    bottom: 10px;
+  }
+  .app[data-level='peek'] .phone-tools .phone-options {
+    left: -96px;
+    right: auto;
+    max-height: min(210px, 100dvh - 130px);
+  }
+  .app[data-level='peek'] .inspector {
+    box-shadow: 0 2px 22px #15152525;
+    background: #fffffff5;
+  }
+  .app[data-level='peek'] .stage .hint {
+    left: 10px;
+    bottom: 69px;
+    max-width: 148px;
+    transform: none;
+    padding: 8px 10px;
+  }
+
+  .phone-shade {
+    display: none;
+  }
+  .app[data-menu] .pane.left h2 {
+    margin-bottom: 2px;
+  }
+  .app[data-menu] .categories {
+    margin: 4px 0;
+  }
+  .app[data-menu] .card .thumb {
+    height: 80px;
+  }
+  .app[data-menu] .preview .thumb {
+    height: 98px;
+  }
+  .app .pane {
+    min-width: 0;
+  }
+  .app[data-menu] .pane .card strong {
+    font-size: 13px;
+  }
+  .app[data-menu] .pane .card small {
+    font-size: 10px;
+  }
+  .app[data-menu] .pane footer {
+    flex-wrap: wrap;
+  }
+  .phone-grip {
+    cursor: pointer;
+  }
+  .app:not(:has(.guide)) .left:not(.guide-panel) .room-menu {
+    display: flex;
+  }
+  .app:not(:has(.guide)) .left:not(.guide-panel) .room-menu > .menu {
+    min-height: 44px;
+  }
+  .app[data-menu]:not(:has(.guide)) .pane {
+    width: min(54%, 416px);
+  }
+  .app:not(:has(.guide)) .inspector:not([hidden]) {
+    min-width: min(294px, 53%);
+  }
+  .app:not(:has(.guide)) .inspector .phone-title .primary {
+    padding: 0 11px;
+    font-size: 13px;
+  }
+  .app:not(:has(.guide)) .inspector .phone-cost strong {
+    font-size: 14px;
+  }
+  .app:not(:has(.guide)) .right:not([hidden]) {
+    min-width: min(286px, 53%);
+  }
+  .app:not(:has(.guide)) .right[data-room] > h2 {
+    font-size: 17px;
+  }
+  .app[data-menu] .categories > div button {
+    font-size: 12px;
+  }
+  .app[data-menu] .cards {
+    gap: 7px;
+  }
+}
+@media (max-height: 500px) and (max-width: 1000px) {
+  .phone-head {
+    height: 46px;
+  }
+  .phone-options {
+    max-height: calc(100dvh - 62px);
+  }
+  .app .right[data-room] > .wide.primary {
+    margin-top: 4px;
+  }
+  .app[data-menu] .right .preview .thumb {
+    display: none;
+  }
+  .app[data-menu] .left:has(.cards) {
+    padding-top: 2px;
+    padding-bottom: 4px;
+  }
+  .app[data-menu] .left:has(.cards) h2 {
+    min-height: 34px;
+    font-size: 17px;
+  }
+  .app[data-menu] .left:has(.cards) .search {
+    min-height: 40px;
+  }
+  .app[data-menu] .left:has(.cards) .categories {
+    min-height: 38px;
+  }
+  .app[data-menu] .left:has(.cards) .card .thumb {
+    height: clamp(48px, 17dvh, 78px);
+  }
+  .app[data-menu] .left:has(.cards) .card {
+    padding: 5px;
+    gap: 4px;
+  }
+  .app[data-menu] .left:has(.cards) .card .card-price {
+    padding-top: 0;
+    font-size: 13px;
+  }
+}
+@media (max-width: 1000px) and (prefers-reduced-motion: no-preference) {
+  .inspector,
+  .right[data-room] {
+    transition: height 0.23s cubic-bezier(0.22, 0.74, 0.18, 1);
+  }
+  .app[data-menu] .pane {
+    animation: phone-in 0.23s ease-out;
+  }
+}
+@keyframes phone-in {
+  from {
+    transform: translateY(42px);
+    opacity: 0.2;
+  }
+}
+@media (max-width: 1000px) and (prefers-reduced-motion: reduce) {
+  .pane {
+    animation: none;
+  }
+}

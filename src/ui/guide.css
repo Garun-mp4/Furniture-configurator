@@ -31,25 +31,6 @@ nav .learn:hover:not(:disabled) {
   .app:has(.guide) .pane:not(.guide-panel) {
     display: none;
   }
-  nav .learn {
-    font-size: 11px;
-  }
-}
-@media (max-width: 395px) {
-  nav {
-    gap: 0;
-  }
-  nav button,
-  nav .learn {
-    font-size: 10px;
-    letter-spacing: -0.04em;
-  }
-}
-@media (max-width: 355px) {
-  nav .learn {
-    min-width: 52px;
-    font-size: 10px;
-  }
 }
 dialog.guide {
   position: fixed;

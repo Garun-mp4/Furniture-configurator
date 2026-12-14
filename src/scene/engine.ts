@@ -5,6 +5,7 @@ import { Batch } from './batch'
 import { studio } from './studio'
 import { Furniture, Library, closed } from './furniture'
 import { overlay } from './overlay'
+import { mobileFocus } from './mobileFocus'
 import { interaction } from './interaction'
 import type { CameraRig } from './camera'
 
@@ -77,6 +78,7 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
   }
   const app = studio(canvas, invalidate)
   const { gl, rig, scene, sun } = app
+  const focus = mobileFocus(rig, canvas, invalidate)
   const lib = new Library()
   lib.onload = invalidate
   const batch = new Batch(scene)
@@ -175,6 +177,7 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
         invalidate()
         gl.shadowMap.needsUpdate = true
       }
+    focus.tick(t)
     const door = previewDoor(s)
     app.render(door?.id ?? '')
     overlay(
@@ -235,11 +238,8 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
           s.p.room.w <= s.p.room.d * 1.1,
       )
     }
-    if (
-      (cmd === 'focus' || (s.mobile && s.sheet && s.id !== prev.id && s.view === '3d' && !s.before)) &&
-      o
-    )
-      rig.focus(o)
+    focus.update(s, prev, cmd)
+    if (cmd === 'focus' && o && (!s.mobile || s.view !== '3d' || s.edit)) rig.focus(o)
     const door = previewDoor(s),
       lastDoor = previewDoor(prev)
     if (door && (door.id !== lastDoor?.id || door.wall !== lastDoor.wall || cmd === 'view'))
@@ -354,6 +354,7 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
       cancelAnimationFrame(raf)
       unsub()
       observer.disconnect()
+      focus.dispose()
       detachCapture()
       detach()
       batch.clear()

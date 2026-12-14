@@ -234,6 +234,7 @@ export function interaction(
           target: undefined,
           detail: 1,
           sheet: true,
+          level: 'work',
           compact: false,
           preview: '',
         })

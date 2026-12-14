@@ -184,6 +184,8 @@ try {
   await shot(m, 'mobile')
   await m.touchscreen.tap(188, 405)
   await m.locator('.inspector').waitFor()
+  await shot(m, 'mobile-peek')
+  await btn(m, 'Настроить').tap()
   await shot(m, 'mobile-edit')
   await num(m, 'Высота', 2150)
   assert.equal((await save(m)).items[0].h, 2150)

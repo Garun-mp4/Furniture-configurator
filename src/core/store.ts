@@ -9,6 +9,7 @@ import { uid, type Item, type Project, type Room } from './model'
 import type { Tool, View } from '../scene/camera'
 import { closed, type Pose } from '../scene/furniture'
 export type Panel = 'Мебель' | 'Комната' | 'Отделка' | 'Проект' | ''
+export type Level = 'peek' | 'work' | 'large'
 export type Quality = 'Авто' | 'Низкое' | 'Среднее' | 'Высокое'
 export type Dialog =
   'Смета' | 'Управление' | 'Сохранить' | 'Проекты' | 'Новая комната' | 'Очистка' | 'Демонстрация' | ''
@@ -51,6 +52,7 @@ type State = {
   copy?: Item
   action: { name: string }
   mobile: boolean
+  level: Level
   sheet: boolean
   full: boolean
   restoreError: boolean
@@ -98,6 +100,7 @@ export const useStore = create<State>(() => ({
   saved: initial ? 'Сохранено' : sample ? 'Пример' : '',
   action: { name: '' },
   mobile,
+  level: 'peek',
   sheet: false,
   full: false,
   restoreError: error,
@@ -129,12 +132,21 @@ export function choose(id: string, section?: number) {
     target: undefined,
     preview: '',
     compact: false,
-    dims: id && !same ? true : s.dims,
+    dims: id && !same ? true : s.mobile && !id && s.view !== 'plan' ? false : s.dims,
     pose: inside ? { ...s.pose, section: section ?? s.pose.section } : same ? s.pose : closed,
     tab: inside ? 2 : same ? s.tab : 0,
     sheet: !!id,
+    level: same ? s.level : 'peek',
+    tool: s.mobile && !same ? 'pick' : s.tool,
     warning: '',
     panel: s.mobile ? '' : s.panel,
+  })
+}
+export function setLevel(level: Level) {
+  set({
+    level,
+    tool: 'pick',
+    ...(level === 'peek' ? { edit: false, pose: closed, tab: 0 } : {}),
   })
 }
 export function begin() {
@@ -172,8 +184,10 @@ export function travel(redo = false) {
   set({
     p,
     id,
+    sheet: s.mobile && !id && !s.panel && !s.preview ? false : s.sheet,
+    tool: s.mobile && !id ? 'pick' : s.tool,
     tab: 0,
-    preview: '',
+    preview: s.mobile ? s.preview : '',
     pose: closed,
     warning: '',
     edit: false,
@@ -248,20 +262,27 @@ export function add(sku: string, source?: Item, fromCatalog = false) {
   set({ edit: false })
   choose(next.id)
   if (blocked(next, p.room)) note('Предмет может перекрывать окно или дверь.')
-  if (fromCatalog) set({ tab: 3, tool: 'move' })
+  if (fromCatalog) set({ tab: get().mobile ? 0 : 3, tool: 'move' })
   if (get().view !== 'plan') action('focus')
+}
+export function resetItem() {
+  const o = selected()
+  if (!o) return
+  change({ ...make(o.sku), id: o.id, x: o.x, z: o.z, y: o.y, angle: o.angle })
+  set({ pose: closed })
 }
 export function drop() {
   const { p, id } = get()
   if (!id) return
   commit({ ...p, items: p.items.filter((o) => o.id !== id) })
-  set({ edit: false, id: '', pose: closed, sheet: false })
+  set({ edit: false, id: '', pose: closed, sheet: false, tool: 'pick' })
 }
 export function replace(p: Project, isDemo = false) {
   commit(p)
   set({
     id: '',
     preview: '',
+    tool: 'pick',
     detail: 0,
     target: undefined,
     sketch: undefined,

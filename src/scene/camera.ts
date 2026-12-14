@@ -58,8 +58,14 @@ export class CameraRig {
     const plan = this.view === 'plan'
     this.controls.target.set(0, plan ? 0 : h * 0.25, 0)
     if (demo && axisRect(room) && this.view === '3d') {
-      this.perspective.position.set(0, h * 0.633, Math.max(d * 0.76, w * 1.48 - d / 2))
-      this.controls.target.set(0, h * 0.633, -d * 0.42)
+      const portrait = this.width < 700 && this.height > this.width
+      const eye = h * (portrait ? 0.51 : 0.633)
+      this.perspective.position.set(
+        0,
+        eye,
+        Math.max(d * (portrait ? 0.68 : 0.76), w * (portrait ? 1.38 : 1.48) - d / 2),
+      )
+      this.controls.target.set(0, eye, -d * 0.42)
     } else if (plan) this.ortho.position.set(0, 35000, 0.01)
     else this.camera.position.set(extent * 0.65, h + extent * 0.84, extent * 1.25)
     const center = bounds(room.vertices)

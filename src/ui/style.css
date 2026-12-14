@@ -954,32 +954,6 @@ dialog p {
   }
 }
 @media (max-width: 1000px) {
-  header {
-    height: 62px;
-    padding: 0 10px;
-  }
-  .brand button {
-    font-size: 16px;
-  }
-  .brand span {
-    max-width: 18vw;
-  }
-  .actions .save span,
-  .actions .primary span {
-    display: none;
-  }
-  .actions .save svg,
-  .actions .primary > svg {
-    display: block;
-  }
-  .actions .save,
-  .actions .primary,
-  .actions > button {
-    height: 44px;
-    width: 44px;
-    padding: 0;
-    margin-left: 2px;
-  }
   main {
     padding: 0 6px;
     flex-direction: column;
@@ -1084,12 +1058,6 @@ dialog p {
     float: left;
     margin: 0 10px 0 0;
   }
-  .extra {
-    opacity: 1;
-  }
-  .toast {
-    top: 55px;
-  }
   .menu {
     min-height: 44px;
   }
@@ -1105,58 +1073,8 @@ dialog p {
   .scroll {
     scrollbar-width: none;
   }
-  .toolbar {
-    bottom: 8px;
-  }
 }
 @media (max-width: 650px) {
-  header {
-    height: 54px;
-  }
-  .brand span {
-    display: none;
-  }
-  .brand button {
-    width: 32px;
-    height: 44px;
-  }
-  .brand button:before {
-    content: '☰';
-    font-size: 20px;
-  }
-  .brand button svg {
-    display: none;
-  }
-  .views {
-    position: static;
-    transform: none;
-    padding: 2px;
-    height: 40px;
-  }
-  .views button {
-    width: 54px;
-    font-size: 13px;
-  }
-  .views svg {
-    display: none;
-  }
-  .actions > button,
-  .actions .save,
-  .actions .primary {
-    width: 38px;
-    min-height: 38px;
-    height: 38px;
-  }
-  .actions svg {
-    width: 19px;
-  }
-  .toolbar > div:first-child,
-  .toolbar > div:last-child {
-    display: none;
-  }
-  .toolbar {
-    justify-content: center;
-  }
   .pane {
     height: 44dvh;
   }
@@ -1171,13 +1089,6 @@ dialog p {
   }
   .row {
     min-height: 49px;
-  }
-  .extra button {
-    width: 37px;
-  }
-  .hint {
-    bottom: 64px;
-    font-size: 11px;
   }
   .fold {
     top: 6px;
@@ -1205,20 +1116,6 @@ dialog p {
   }
   .stage {
     order: 1;
-  }
-  .extra {
-    opacity: 1;
-  }
-  .toolbar > div:first-child,
-  .toolbar > div:last-child {
-    display: none;
-  }
-  .toolbar {
-    justify-content: center;
-  }
-  .toolbar > div:nth-child(2) {
-    position: static;
-    transform: none;
   }
   .inspector > .seg {
     margin-bottom: 2px;

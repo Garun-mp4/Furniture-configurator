@@ -26,11 +26,11 @@ import {
   Trash2,
   Undo2,
   PanelsTopLeft,
-  Settings2,
   Save,
   Calculator,
   Cuboid,
   GraduationCap,
+  Settings2,
   House,
 } from 'lucide-react'
 import {
@@ -53,6 +53,7 @@ import { sketchKey, undoPoint } from './core/layout'
 import { closed } from './scene/furniture'
 import { Left, Right } from './ui/Panels'
 
+import { MobileTools, MobileHeader, useKeyboard } from './ui/Mobile'
 import { Guide, startGuide, firstVisit } from './ui/Guide'
 import { Dialogs } from './ui/Dialogs'
 import { mount } from './scene/engine'
@@ -62,6 +63,7 @@ import '@fontsource-variable/inter/index.css'
 import './ui/style.css'
 import './ui/layout.css'
 import './ui/guide.css'
+import './ui/mobile.css'
 function Icon({
   title,
   children,
@@ -144,6 +146,7 @@ function panel(p: Panel) {
   set({
     panel: s.panel === p && !(s.mobile && s.sheet) ? '' : p,
     sheet: false,
+    level: 'work',
     compact: false,
     preview: '',
     detail: 0,
@@ -158,6 +161,7 @@ function panel(p: Panel) {
 }
 function Header() {
   const s = useStore()
+  if (s.mobile) return <MobileHeader fullscreen={fullscreen} />
   const mode = s.guide?.view ?? s.view
   return (
     <header>
@@ -222,7 +226,7 @@ function Nav() {
   const s = useStore()
   const activePanel = s.guide?.panel ?? (s.guide && s.mobile ? '' : s.panel)
   return (
-    <nav>
+    <nav aria-label="Разделы">
       {(
         [
           ['Мебель', <Sofa />],
@@ -230,30 +234,24 @@ function Nav() {
           ['Отделка', <Layers />],
           ['Проект', <Folder />],
         ] as const
-      ).map(([v, icon]) => (
-        <button key={v} data-guide={v} aria-pressed={activePanel === v} onClick={() => panel(v)}>
-          {icon}
-          {v}
-        </button>
-      ))}
-      <button
-        disabled={!!s.sketch}
-        className="learn"
-        aria-label="Обучение"
-        title="Пройти обучение"
-        onClick={startGuide}
-      >
-        <GraduationCap />
-        <span>Обучение</span>
-      </button>
-      {s.mobile && (
+      )
+        .filter(([v]) => !s.mobile || v !== 'Отделка')
+        .map(([v, icon]) => (
+          <button key={v} data-guide={v} aria-pressed={activePanel === v} onClick={() => panel(v)}>
+            {icon}
+            {v}
+          </button>
+        ))}
+      {!s.mobile && (
         <button
           disabled={!!s.sketch}
-          aria-pressed={!s.guide && s.sheet}
-          onClick={() => set({ sheet: !s.sheet, panel: '', sketch: undefined })}
+          className="learn"
+          aria-label="Обучение"
+          title="Пройти обучение"
+          onClick={startGuide}
         >
-          <Settings2 />
-          {s.id ? 'Предмет' : 'Список'}
+          <GraduationCap />
+          <span>Обучение</span>
         </button>
       )}
     </nav>
@@ -261,34 +259,14 @@ function Nav() {
 }
 function fullscreen() {
   const full = !get().full
-  set({ full, sheet: false, panel: '', sketch: undefined })
+  set({ full })
   if (full) document.documentElement.requestFullscreen?.().catch(() => {})
   else if (document.fullscreenElement) document.exitFullscreen()
 }
 function Tools() {
   const s = useStore(),
     o = selected(s)
-  if (!s.guide && s.mobile && s.view === 'plan' && !s.sketch && s.panel === 'Комната' && !o)
-    return (
-      <div className="mobile-plan-tools">
-        <div>
-          <Icon title="Исходный вид" click={() => action('home')}>
-            <Scan />
-          </Icon>
-          <Icon title="Сетка 250 мм" active={s.grid} click={() => set({ grid: !s.grid })}>
-            <Grid3X3 />
-          </Icon>
-        </div>
-        <div>
-          <Icon title="Размеры" active={s.dims} click={() => set({ dims: !s.dims })}>
-            <Ruler />
-          </Icon>
-          <Icon title="Полный экран" click={fullscreen}>
-            <Maximize />
-          </Icon>
-        </div>
-      </div>
-    )
+  if (s.mobile && (s.full || !s.sketch)) return <MobileTools fullscreen={fullscreen} />
   if (s.sketch && s.view === 'plan')
     return (
       <div className="sketch-tools">
@@ -444,44 +422,68 @@ function App() {
   const s = useStore()
   useEffect(() => {
     const media = matchMedia('(max-width: 1000px)')
-    const resize = () =>
-      set(
-        get().sketch
-          ? { mobile: media.matches, panel: 'Комната', sheet: true, compact: false }
-          : { mobile: media.matches, panel: media.matches ? '' : 'Мебель', sheet: false },
-      )
+    const resize = () => {
+      const current = get()
+      const room = current.panel === 'Комната' && !current.id && !current.preview
+      set({
+        mobile: media.matches,
+        compact: false,
+        panel: room ? 'Комната' : media.matches ? '' : 'Мебель',
+        sheet: !!(current.id || current.preview || current.sketch || (room && current.sheet)),
+        level: current.id ? 'work' : current.level,
+      })
+    }
+    const syncFull = () => set({ full: !!document.fullscreenElement })
     media.addEventListener('change', resize)
     window.addEventListener('keydown', keyboard)
-    document.addEventListener('fullscreenchange', () => set({ full: !!document.fullscreenElement }))
+    document.addEventListener('fullscreenchange', syncFull)
     if (!s.saved && !s.restoreError) persist()
     return () => {
       media.removeEventListener('change', resize)
+      document.removeEventListener('fullscreenchange', syncFull)
       window.removeEventListener('keydown', keyboard)
     }
   }, [])
-  const roomNote = s.mobile && s.sheet && s.panel === 'Комната' && !s.id
+  useKeyboard(s.mobile)
+  const roomNote = s.mobile && !s.full && s.sheet && s.panel === 'Комната' && !s.id
   const right = s.mobile ? s.sheet : !s.compact,
     left = s.panel && (!s.mobile || !right)
+  const menu =
+    s.mobile &&
+    !s.guide &&
+    !s.full &&
+    !s.id &&
+    (!!s.preview || s.panel === 'Мебель' || s.panel === 'Проект')
+  const showNav = !s.mobile || s.guide || (!s.id && !s.sheet && !menu)
+  const keepCatalog = s.mobile && s.panel === 'Мебель' && !!s.preview
   return (
     <div
+      data-level={s.level}
+      data-menu={menu || undefined}
       className={
         'app ' + (s.full ? 'full ' : '') + (left ? 'has-left ' : '') + (right ? 'has-right' : '')
       }
     >
       {!s.full && <Header />}
       <main>
-        {!s.full && <Nav />}
+        {!s.full && showNav && <Nav />}
         <div className="stage">
           <Scene />
           <Tools />
-          {(!roomNote || s.warning) && (s.warning || s.info) && (
+          {!menu && (!roomNote || s.warning) && (s.warning || s.info) && (
             <div className={'toast ' + (s.warning ? 'warning' : '')} role="status">
               {s.warning || s.info}
             </div>
           )}
         </div>
-        {!s.full && left && <Left />}
+        {menu && <button className="phone-shade" aria-label="Закрыть меню" onClick={() => panel('')} />}
+        {!s.full && (left || keepCatalog) && <Left hidden={keepCatalog} />}
         {!s.full && right && <Right />}
+        {menu && (s.warning || s.info) && (
+          <div className="menu-note" role="status">
+            {s.warning || s.info}
+          </div>
+        )}
         {s.guide?.panel && <Left example={s.guide.panel} />}
         {!s.mobile && s.compact && !s.full && (
           <button className="reopen" onClick={() => set({ compact: false })}>

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
-import { ArrowLeft, ArrowRight, Check, Move, RotateCw, Save, Calculator } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Move, RotateCw, Save } from 'lucide-react'
 import { get, set, useStore, type Guide as GuideState } from '../core/store'
 
 const visited = 'forma:guide:v1'
@@ -67,7 +67,9 @@ function instructions(step: number, mobile: boolean, plan: boolean) {
       return [
         'Расставьте мебель',
         <>
-          Нажмите на предмет, чтобы открыть настройки. Для перемещения выберите{' '}
+          {mobile
+            ? 'Выберите предмет. «Настроить» откроет параметры. Для переноса нажмите '
+            : 'Нажмите на предмет, чтобы открыть настройки. Для перемещения выберите '}
           <Move role="img" aria-label="стрелки" />, для поворота —{' '}
           <RotateCw role="img" aria-label="круговую стрелку" />. Затем потяните предмет.
         </>,
@@ -77,7 +79,7 @@ function instructions(step: number, mobile: boolean, plan: boolean) {
         'Сохраните проект',
         mobile ? (
           <>
-            Нажмите <Calculator role="img" aria-label="калькулятор" />, чтобы посмотреть смету. Через{' '}
+            Смета и обучение доступны в разделе «Проект». Через{' '}
             <Save role="img" aria-label="кнопку сохранения" /> можно сохранить копию или скачать ZIP для
             менеджера.
           </>

@@ -12,9 +12,15 @@ import {
   Upload,
   HelpCircle,
   Armchair,
+  GraduationCap,
+  Save,
+  Calculator,
+  ChevronLeft,
 } from 'lucide-react'
 import { Layout } from './Layout'
 import { Shapes, Spline, Box } from 'lucide-react'
+import { Grip } from './Mobile'
+import { startGuide } from './Guide'
 import { Inspector } from './Inspector'
 import { Ruler, Grid2X2, Layers, Folder, Grid3X3 } from 'lucide-react'
 import { catalog, groups, make, limits, normalize, family } from '../core/catalog'
@@ -39,7 +45,13 @@ import { download } from '../core/storage'
 import { cost, total } from '../core/price'
 import { Field, Palette, Seg, Select, Switch, Thumb } from './controls'
 
+const cardPrices = new Map<string, string>()
+function basePrice(sku: string) {
+  if (!cardPrices.has(sku)) cardPrices.set(sku, rub(cost(make(sku)).total))
+  return cardPrices.get(sku)
+}
 function Catalog() {
+  const phone = useStore((s) => s.mobile)
   const [query, search] = useState(''),
     [group, filter] = useState('Все'),
     [type, kind] = useState(''),
@@ -120,6 +132,7 @@ function Catalog() {
             <div>
               <strong>{e.name}</strong>
               <small>{e.fixed ? 'Готовый' : 'Настраиваемый'}</small>
+              {phone && <span className="card-price">{basePrice(sku)}</span>}
             </div>
             <ChevronRight />
           </button>
@@ -362,7 +375,7 @@ function Surfaces() {
   )
 }
 function Project() {
-  const { p, quality } = useStore()
+  const { p, quality, mobile } = useStore()
   const input = useRef<HTMLInputElement>(null)
   return (
     <div className="scroll">
@@ -372,9 +385,25 @@ function Project() {
         onClick={() => set({ sheet: true, id: '', preview: '', compact: false })}
       >
         <Folder />
-        Состав проекта
+        {mobile ? 'Мебель в комнате · ' + p.items.length : 'Состав проекта'}
         <ChevronRight />
       </button>
+      {mobile && (
+        <>
+          <button className="wide" onClick={() => set({ dialog: 'Смета' })}>
+            <Calculator />
+            Смета · ≈ {rub(total(p))}
+          </button>
+          <button className="wide" onClick={() => set({ dialog: 'Сохранить' })}>
+            <Save />
+            Сохранить проект
+          </button>
+          <button className="wide" aria-label="Обучение" onClick={startGuide}>
+            <GraduationCap />
+            Пройти обучение
+          </button>
+        </>
+      )}
       <button className="wide" onClick={() => set({ dialog: 'Проекты' })}>
         <FolderOpen />
         Мои проекты
@@ -383,6 +412,12 @@ function Project() {
         <Plus />
         Новый проект
       </button>
+      {mobile && (
+        <button className="wide" onClick={() => set({ dialog: 'Очистка' })}>
+          <Trash2 />
+          Очистить комнату
+        </button>
+      )}
       <button className="wide" onClick={() => set({ dialog: 'Демонстрация' })}>
         <Armchair />
         Демокомната
@@ -461,7 +496,7 @@ function Menu({ finish, example }: { finish: boolean; example: boolean }) {
           key={i}
           className="menu"
           disabled={!!sketch}
-          aria-pressed={i === (example ? 3 : detail)}
+          aria-pressed={i === (example ? 3 : get().mobile ? -1 : detail)}
           onClick={() => {
             if (finish) set({ detail: i, sheet: true, compact: false, id: '', preview: '' })
             else showRoom(i)
@@ -479,10 +514,10 @@ function Menu({ finish, example }: { finish: boolean; example: boolean }) {
     </div>
   )
 }
-export function Left({ example }: { example?: 'Комната' | 'Мебель' }) {
+export function Left({ example, hidden }: { example?: 'Комната' | 'Мебель'; hidden?: boolean }) {
   const panel = useStore((s) => example ?? s.panel)
   return (
-    <aside className={'pane left' + (example ? ' guide-panel' : '')}>
+    <aside hidden={hidden} data-panel={panel} className={'pane left' + (example ? ' guide-panel' : '')}>
       <h2>
         {panel}
         <button disabled={!!get().sketch} title="Свернуть" onClick={() => set({ panel: '' })}>
@@ -584,12 +619,14 @@ function Contents() {
           <button className="wide primary" onClick={() => set({ dialog: 'Сохранить' })}>
             Сохранить проект
           </button>
-          <button
-            className="wide"
-            onClick={() => download(p.name + '.json', JSON.stringify(p, null, 2), 'application/json')}
-          >
-            Экспортировать
-          </button>
+          {!get().mobile && (
+            <button
+              className="wide"
+              onClick={() => download(p.name + '.json', JSON.stringify(p, null, 2), 'application/json')}
+            >
+              Экспортировать
+            </button>
+          )}
         </footer>
       ) : (
         <button className="menu bottom" onClick={() => set({ dialog: 'Очистка' })}>
@@ -605,14 +642,15 @@ export function Right() {
   const roomTab = s.panel === 'Комната' || s.panel === 'Отделка'
   if (selected(s)) return <Inspector />
   return (
-    <aside className="pane right">
+    <aside className="pane right" data-room={roomTab || undefined}>
+      {s.mobile && roomTab && <Grip room />}
       <button
         className="fold"
         hidden={!!s.sketch}
-        title="Закрыть панель"
+        title={s.mobile && s.panel ? 'Назад' : 'Закрыть панель'}
         onClick={() => set({ compact: true, sheet: false, preview: '' })}
       >
-        <X />
+        {s.mobile && s.panel ? <ChevronLeft /> : <X />}
       </button>
       {s.mobile && s.panel === 'Комната' && s.info && (
         <small role="status" className="plan-info">
@@ -632,7 +670,13 @@ export function Right() {
             </>
           )}
           {!s.sketch && (
-            <button className="wide primary" onClick={complete}>
+            <button
+              className="wide primary"
+              onClick={() => {
+                complete()
+                if (s.mobile && !s.detail && s.panel === 'Комната') set({ panel: 'Мебель' })
+              }}
+            >
               {s.detail || s.panel === 'Отделка' ? 'Готово' : 'Добавить мебель'}
             </button>
           )}

@@ -66,7 +66,7 @@ async function returning(p) {
   await p.locator('canvas').first().waitFor()
   await p.waitForTimeout(400)
   assert.equal(await guide(p).count(), 0)
-  assert(await button(p, 'Обучение').isVisible())
+  if (p.viewportSize().width > 1000) assert(await button(p, 'Обучение').isVisible())
 }
 
 try {
@@ -144,6 +144,8 @@ try {
   await button(phone, 'Пропустить').tap()
   await button(phone, 'Добавить в комнату').waitFor()
   await returning(phone)
+  await button(phone, 'Закрыть панель').tap()
+  await button(phone, 'Проект').tap()
   await button(phone, 'Обучение').tap()
   for (let n = 1; n <= 5; n++) {
     for (const [width, height] of [
@@ -158,7 +160,7 @@ try {
     if (n === 3) await shot(phone, 'mobile')
     await button(phone, n === 5 ? 'Готово' : 'Далее').tap()
   }
-  await button(phone, 'Добавить в комнату').waitFor()
+  await button(phone, 'Обучение').waitFor()
   await phone.close()
   console.log('PASS skip, mobile catalog deep link, all five steps in portrait and landscape')
   const room = await open(1280, 800, false, '?room=living&finish=walnut')

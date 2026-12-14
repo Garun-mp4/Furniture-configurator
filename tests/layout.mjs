@@ -222,7 +222,7 @@ try {
   await screenshot('mobile-door-3d')
   await click('Вернуться на план')
   await click('Внутрь')
-  await nav(1)
+  await click('Назад')
   await menu('Форма комнаты')
   await screenshot('mobile-presets')
   await click('С эркером')
