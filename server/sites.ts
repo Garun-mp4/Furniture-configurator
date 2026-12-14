@@ -32,7 +32,7 @@ export function storefrontDraft(site:Draft):Draft{
     products:site.products.filter(p=>p.status==='available').map(p=>({...p,variants:p.variants.filter(v=>v.enabled)}))}
 }
 export type Issue={tab:string;message:string}
-export function validateSite(db:DB,c:Company,draft=decode<Draft>(c.draft)){
+export function validateSite(db:DB,c:Company,draft=decode<Draft>(c.draft),production:string|null=null){
   const errors:Issue[]=[],warnings:Issue[]=[]
   const problem=(message:string,tab='setup')=>errors.push({tab,message})
   const owner=db.user(db.value<string>("SELECT user_id FROM members WHERE company=? AND role='owner'",c.id))
@@ -51,7 +51,7 @@ export function validateSite(db:DB,c:Company,draft=decode<Draft>(c.draft)){
   for(const p of draft.products.filter(p=>p.status==='available'))if(p.variants.length&&!p.variants.some(v=>v.enabled))problem(p.sku+' · нет доступных вариантов','catalog')
   const site=storefrontDraft(draft)
   const models:Models={}
-  const assets=db.all<{id:string;kind:string;meta:string;state:string;confirmed:number;archived:number}>('SELECT id,kind,meta,state,confirmed,archived FROM assets WHERE company=?',c.id)
+  const assets=db.all<{id:string;kind:string;meta:string;state:string;confirmed:number;archived:number}>('SELECT id,kind,meta,state,confirmed,archived FROM assets WHERE company=? AND (production IS NULL OR production=?)',c.id,production)
   for(const id of activeAssets(site)){
     const row=assets.find(a=>a.id===id&&!a.archived&&a.state==='ready')
     if(!row)problem('Файл недоступен. Замените вложение '+id.slice(0,8),'media')
@@ -133,6 +133,23 @@ export function validateSite(db:DB,c:Company,draft=decode<Draft>(c.draft)){
   }
   return {errors,warnings,snapshot}
 }
+const bookSchema=draftSchema.pick({products:true,tariff:true,delivery:true,assembly:true})
+const book=(d:Draft)=>({products:d.products,tariff:d.tariff,delivery:d.delivery,assembly:d.assembly})
+function rememberBook(db:DB,c:Company,user:string,prior:Draft,draft:Draft){
+  if(json(book(prior))===json(book(draft)))return
+  const store=(d:Draft,rev:number,actor:string,created:number)=>db.run('INSERT INTO catalogs(company,actor,created,revision,snapshot) VALUES(?,?,?,?,?)',c.id,actor,created,rev,json(book(d)))
+  if(!db.one('SELECT 1 FROM catalogs WHERE company=?',c.id))store(prior,c.revision,'system',c.updated)
+  store(draft,c.revision+1,user,db.now)
+  const changes=draft.products.flatMap(p=>{
+    const old=prior.products.find(a=>a.id===p.id)
+    return json(old)===json(p)?[]:[{product:p.id,sku:p.sku,from:old?.price,to:p.price,status:p.status}]
+  })
+  const removed=prior.products.filter(p=>!draft.products.some(o=>o.id===p.id)).map(p=>p.sku)
+  db.audit(c.id,user,'catalog.edit',String(c.revision+1),'Сохранение каталога',{
+    delta:changes,removed,tariff:json(prior.tariff)!==json(draft.tariff),
+    delivery:prior.delivery!==draft.delivery,assembly:prior.assembly!==draft.assembly
+  })
+}
 export function saveDraft(db:DB,c:Company,user:string,draft:Draft,revision:number) {
   ensure(new Set(draft.products.map(p=>p.id)).size===draft.products.length,'Повтор идентификатора изделия')
   ensure(new Set(draft.blocks.map(b=>b.id)).size===draft.blocks.length,'Повтор блока')
@@ -143,17 +160,29 @@ export function saveDraft(db:DB,c:Company,user:string,draft:Draft,revision:numbe
     const fixed=(data:Draft)=>draftSchema.parse({...data,phone:'',email:'',address:'',chat:'',notify:''})
     ensure(json(fixed(prior))===json(fixed(draft)),'Доступно изменение контактов. Для остальных правок продлите подписку.',423)
   }
-  const delta=draft.products.flatMap(p=>{
-    const old=prior.products.find(a=>a.id===p.id)
-    return json(old)===json(p)?[]:[{product:p.id,sku:p.sku,from:old?.price,to:p.price,status:p.status}]
-  })
+  ensure(c.revision===revision,'Черновик изменён в другой вкладке. Скачайте свои изменения перед обновлением.',409)
   ensure(db.run('UPDATE companies SET draft=?,name=?,revision=revision+1,updated=? WHERE id=? AND revision=?',json(draft),draft.name||c.name,db.now,c.id,revision).changes,'Черновик изменён в другой вкладке. Скачайте свои изменения перед обновлением.',409)
-  if(delta.length||json(prior.tariff)!==json(draft.tariff))db.audit(c.id,user,'catalog.edit',String(revision+1),'Сохранение каталога',{delta,tariff:json(prior.tariff)!==json(draft.tariff)})
+  rememberBook(db,c,user,prior,draft)
   return {revision:revision+1}
 }
-export function publish(db:DB,c:Company,actor:string,snapshot:Snapshot,source:number|null=null){
+export function publish(db:DB,c:Company,actor:string,snapshot:Snapshot,source:number|null=null,contactsOnly=false){
   const id=Number(db.run('INSERT INTO releases(company,created,actor,snapshot,source) VALUES(?,?,?,?,?)',c.id,db.now,actor,json(snapshot),source).lastInsertRowid)
   db.run('UPDATE companies SET published=?,updated=? WHERE id=?',id,db.now,c.id)
+  if(!source&&!contactsOnly){
+    const approvals=db.all<{id:string;type:string;base:number;product:string;delivery:string}>("SELECT id,type,base,product,delivery FROM orders WHERE company=? AND status='approved'",c.id)
+    for(const order of approvals){
+      const delivery=db.value<string>('SELECT payload FROM deliveries WHERE company=? AND order_id=? AND id=?',c.id,order.id,Number(order.delivery))
+      if(!delivery)continue
+      const result=decode<{theme?:string;style?:Partial<Draft>;template?:string;asset?:string}>(delivery)
+      const inSite=order.type==='model'?snapshot.site.products.some(p=>p.id===order.product&&p.template===result.template&&p.asset===(result.asset||'')):
+        c.revision>=order.base&&snapshot.theme===result.theme&&result.style&&
+        json(storefrontDraft({...snapshot.site,...result.style}).blocks)===json(snapshot.site.blocks)
+      if(!inSite)continue
+      db.run("UPDATE orders SET status='done',seq=seq+1,updated=?,publication=? WHERE id=? AND company=?",db.now,id,order.id,c.id)
+      db.run("INSERT INTO order_history(company,order_id,created,actor,status,message,version) VALUES(?,?,?,'business','done',?,?)",c.id,order.id,db.now,'Публикация № '+id,Number(order.delivery))
+      db.audit(c.id,actor,'production.publish',order.id,'Публикация согласованного результата',{id})
+    }
+  }
   db.audit(c.id,actor,source?'site.rollback':'site.publish',String(id),'Публикация версии',{previous:c.published,source})
   return id
 }
@@ -171,9 +200,34 @@ export function resolveLink(db:DB,raw:string,kind:'preview'|'project'){
 }
 const path='/api/team/:company'
 export function siteRoutes(app:FastifyInstance,db:DB){
+  app.get(path+'/catalogs',async req=>{
+    const {c}=member(db,req,['owner','editor'])
+    const {before}=z.object({before:z.coerce.number().int().positive().optional()}).parse(req.query)
+    return db.all(`SELECT revision,created,json_array_length(snapshot,'$.products') AS products FROM catalogs WHERE company=? AND revision<? ORDER BY revision DESC LIMIT 50`,c.id,before||c.revision+1)
+  })
+  const readBook=(c:Company,version:number)=>{
+    const data=db.value<string>('SELECT snapshot FROM catalogs WHERE company=? AND revision=?',c.id,version)
+    ensure(data,'Версия прайса не найдена',404)
+    return bookSchema.parse(decode(data))
+  }
+  app.get(path+'/catalogs/:version',async req=>{
+    const {c}=member(db,req,['owner','editor'])
+    return readBook(c,z.object({version:z.coerce.number().int().positive()}).parse(req.params).version)
+  })
+  app.post(path+'/catalogs/restore',async req=>{
+    const {c,user}=member(db,req,['owner','editor'])
+    const {revision,version}=z.object({revision:z.int(),version:z.int(),confirm:z.literal(true)}).parse(req.body)
+    ensure(access(db,c).edit,'Для восстановления прайса нужен доступ к изменениям',423)
+    return db.tx(()=>{
+      const old=readBook(c,version)
+      const saved=saveDraft(db,c,user.id,{...decode<Draft>(c.draft),...old},revision)
+      db.audit(c.id,user.id,'catalog.restore',String(version),'Версия каталога возвращена в черновик',saved)
+      return saved
+    })
+  })
   app.get(path+'/assets',async req=>{
     const {c}=member(db,req,['owner','editor'])
-    return db.all('SELECT id,name,kind,created,state,bytes,meta,error,previous,archived,confirmed,progress FROM assets WHERE company=? ORDER BY created DESC',c.id).map(a=>({...a,meta:JSON.parse(a.meta)}))
+    return db.all('SELECT id,name,kind,created,state,bytes,meta,error,previous,archived,confirmed,progress FROM assets WHERE company=? AND production IS NULL ORDER BY created DESC',c.id).map(a=>({...a,meta:JSON.parse(a.meta)}))
   })
   app.post(path+'/price-test',async req=>{
     const {c}=member(db,req,['owner','editor'])
@@ -214,7 +268,7 @@ export function siteRoutes(app:FastifyInstance,db:DB){
       const prev=release(db,c)
       ensure(emailSchema.safeParse(draft.email).success&&phoneSchema.safeParse(draft.phone).success,'Проверьте контакты')
       Object.assign(prev.site,{email:draft.email,phone:draft.phone,address:draft.address,chat:draft.chat})
-      return {id:db.tx(()=>publish(db,c,user.id,prev))}
+      return {id:db.tx(()=>publish(db,c,user.id,prev,null,true))}
     }
     if(action==='publish'||action==='rollback')db.tx(()=>checkIdentity(db,c))
     const current=db.company(c.id)

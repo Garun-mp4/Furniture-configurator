@@ -96,7 +96,7 @@ body:has(.pf){margin:0;background:#f5f6f8}
 .pf .pf-side .pf-logo{padding:0 10px}
 .pf .pf-side>.pf-field{flex:none}
 .pf .pf-side nav{display:grid;gap:3px}
-.pf .pf-side nav button{border-color:transparent;justify-content:flex-start;gap:11px;min-height:40px;padding:9px 12px}
+.pf .pf-side nav button{border-color:transparent;justify-content:flex-start;text-align:left;gap:11px;min-height:40px;padding:9px 12px}
 .pf .pf-side .pf-bottom{margin-top:auto}
 .pf .pf-main{width:100%;max-width:1460px;margin:0 auto;padding:clamp(20px,3vw,48px) clamp(18px,3.8vw,64px) 90px}
 .pf .pf-top{margin:0 0 26px}

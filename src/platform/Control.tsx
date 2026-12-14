@@ -1,5 +1,5 @@
 import {useEffect,useState,type ReactNode} from 'react'
-import {Building2,ChartPie,CircleDollarSign,FileCheck2,History,LogOut,Scale,ShieldCheck,SlidersHorizontal,RefreshCw} from 'lucide-react'
+import {Building2,ChartPie,CircleDollarSign,FileCheck2,History,LogOut,Palette,Scale,ShieldCheck,SlidersHorizontal,RefreshCw} from 'lucide-react'
 import type {summary} from '../../server/admin'
 import type {Zone} from './schema'
 import {Brand,Check,Feedback,Field,Loading,Metric,Modal,Plan,Select,submit,Text} from './common'
@@ -7,10 +7,12 @@ import {SessionList,SignIn} from './Account'
 import {api,date,money,RequestError,roles,useAction,useQuery,type Info,type Session,type Policy,type Role,type Run} from './api'
 import {csv,disputes,jobs,sources,stages,utcTime} from './reportUtils'
 import {Finance} from './Finance'
+import {Production} from './Production'
 import {download} from '../core/storage'
 
 const sections={
   dashboard:['Обзор',ChartPie],companies:['Компании',Building2],disputes:['Заявки и споры',Scale],
+  production:['Дизайн и производство',Palette],
   finance:['Финансы',CircleDollarSign],policy:['Тарифы',SlidersHorizontal],ops:['Эксплуатация',History],access:['Безопасность',ShieldCheck]
 } as const
 const labels={draft:'Черновик',trial:'Тест',limit:'Лимит исчерпан',paid:'Оплачено',grace:'Льготный период',expired:'Срок истёк',blocked:'Заблокировано'}
@@ -69,6 +71,7 @@ export function Control({info}:{info:Info}){
     companies:()=>current?<CompanyPage key={current.id} {...p} c={current}/>:<Directory key={filter} {...p} filter={filter}/>,
     disputes:()=><Claims {...p} filter={filter}/>,
     finance:()=><Finance {...p} filter={filter}/>,
+    production:()=><Production key={filter} {...p} filter={filter}/>,
     policy:()=><Tariffs {...p}/>,
     ops:()=><Operations {...p} filter={filter}/>,
     access:()=><div className="pf-card pf-stack"><h2>Сессии владельца</h2><p>Для опасных действий нужны пароль и новый код из приложения. Подтверждение действует пять минут. Восстановление возможно только из консоли с резервным ключом.</p><SessionList sessions={data.sessions} run={p.run} reload={p.refresh} admin/></div>

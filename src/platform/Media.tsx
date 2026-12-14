@@ -5,7 +5,7 @@ import {useQuery,type Workplace} from './api'
 import {Check,Select,Field} from './common'
 import {FinishPicker} from './Catalog'
 import type {ModelMeta,Product} from './schema'
-export type Asset={id:string;name:string;kind:'glb'|'image'|'video';created:number;state:string;bytes:number;progress:number;meta:ModelMeta;error:string|null;previous:string|null;archived:number|null;confirmed:number|null}
+export type Asset={id:string;name:string;kind:'glb'|'image'|'video';created:number;state:string;bytes:number;progress:number;meta:ModelMeta;error:string|null;previous:string|null;archived:number|null;confirmed:number|null;production?:string|null}
 export function AssetField({w,label,kind,value,on}:{w:Pick<Workplace,'path'|'go'>;label:string;kind:Asset['kind'];value:string;on:(v:string)=>void}){
   const q=useQuery<Asset[]>(w.path+'/assets')
   const rows=q.data?.filter(a=>a.kind===kind&&!a.archived&&a.state==='ready'&&(kind!=='glb'||a.confirmed))||[]

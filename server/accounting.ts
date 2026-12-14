@@ -155,7 +155,9 @@ export function settle(db:DB,p:Payment,at:number,reason:string,remote?:Remote){
       }else notify(db,c.id,'Автопродление не подключено','Не удалось сохранить способ оплаты. Месяц оплачен, продление вручную.','billing',true)
     }
   }else{
-    db.run("UPDATE orders SET status='paid',updated=? WHERE company=? AND id=? AND status='agreed'",db.now,c.id,p.order_id)
+    ensure(db.run("UPDATE orders SET status='paid',seq=seq+1,updated=? WHERE company=? AND id=? AND status='agreed'",db.now,c.id,p.order_id).changes,'Заказ уже изменился. Передайте оплату на сверку.',409)
+    db.run("INSERT INTO order_history(company,order_id,created,actor,status,message,price) VALUES(?,?,?,'system','paid','Платёж за разовую услугу подтверждён',?)",c.id,p.order_id,db.now,p.amount)
+    db.notice(null,'Оплачена услуга','Заказ № '+p.order_id!.slice(0,8),'production')
   }
   history(db,p.id,'succeeded',reason)
   db.audit(c.id,p.provider==='bank'?'operator':'provider','payment.succeeded',p.id,reason,{amount:p.amount,paidAt:at,previous:c.paid_until,span,blocked:!!c.blocked})
@@ -207,7 +209,11 @@ export function completedRefund(db:DB,p:Payment,r:Refund,reason:string,receipt?:
       db.run('UPDATE payments SET review=? WHERE id=?','После возврата требуется сверка периода',p.id)
     }
   }
-  if(total===p.amount&&p.order_id)db.run("UPDATE orders SET status='refunded',updated=? WHERE company=? AND id=?",db.now,c.id,p.order_id)
+  if(total===p.amount&&p.order_id){
+    db.run("UPDATE orders SET status='refunded',seq=seq+1,updated=? WHERE company=? AND id=?",db.now,c.id,p.order_id)
+    db.run("UPDATE links SET revoked=? WHERE id=(SELECT link_id FROM orders WHERE company=? AND id=?)",db.now,c.id,p.order_id)
+    db.run("INSERT INTO order_history(company,order_id,created,actor,status,message,price) VALUES(?,?,?,'system','refunded','Оплата возвращена',?)",c.id,p.order_id,db.now,p.amount)
+  }
   history(db,p.id,'refund.succeeded',reason+' · '+r.reason)
   db.audit(c.id,p.provider==='bank'?'operator':'provider','refund.succeeded',r.id,r.reason,{payment:p.id,amount:r.amount,total,oldEnd:c.paid_until,newEnd})
   notify(db,c.id,'Возврат подтверждён',r.reason+' · '+(r.amount/100).toLocaleString('ru-RU')+' ₽. '+(newEnd===c.paid_until?'Срок доступа сохранён.':'Срок скорректирован до '+formatDate(newEnd,timeZone(c))), 'billing',true)

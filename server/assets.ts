@@ -16,7 +16,7 @@ type Status={state:string;id:string;confirmed:number|null;meta:string;archived:n
 const path='/api/team/:company'
 const turn=z.int().min(0).max(3)
 const measured=z.int().min(5).max(12000)
-const input=z.object({
+export const assetInput=z.object({
   action:z.enum(['retry','cancel','discard','archive','restore','confirm']),
   calibration:z.object({rot:z.tuple([turn,turn,turn]),scale:z.number().positive(),offset:z.int().min(0).max(50),height:z.int().min(0).max(6000),wall:z.boolean()}).optional(),
   expected:z.tuple([measured,measured,measured]).optional(),accept:z.boolean().optional()
@@ -38,26 +38,26 @@ function uploadHeaders(req:FastifyRequest){
   return {name,kind,previous}
 }
 export const maxUpload=limits.video*MiB
-export function queueUpload(db:DB,c:Company,actor:string,req:FastifyRequest){
+export function queueUpload(db:DB,c:Company,actor:string,req:FastifyRequest,production:string|null=null){
   const {name,kind,previous}=uploadHeaders(req)
   ensure(access(db,c).upload,'Загрузка ограничена. Проверьте подписку.',423)
   const data=req.body
   ensure(Buffer.isBuffer(data)&&data.length>0&&data.length<=limits[kind]*MiB,'Пустой файл или превышен лимит '+limits[kind]+' МиБ',413)
-  if(previous)ensure(db.one('SELECT 1 FROM assets WHERE company=? AND id=? AND kind=?',c.id,previous,kind),'Предыдущей версии этого типа нет в медиатеке',404)
+  if(previous)ensure(db.one('SELECT 1 FROM assets WHERE company=? AND id=? AND kind=? AND production IS ?',c.id,previous,kind,production),'Предыдущей версии этого типа нет в медиатеке',404)
   const policy=db.terms(c.policy)
   ensure(assetUsage(db,c.id)+data.length<=policy.storageMb*MiB,'Недостаточно места для исходного файла.',413)
   ensure(db.value("SELECT count(*) FROM assets WHERE company=? AND state IN ('queued','working')",c.id)<5,'Уже пять файлов в обработке. Дождитесь результата.',429)
   db.limit('asset-upload:'+c.id,60,hour)
   if(kind==='glb')db.limit('glb-upload:'+c.id,policy.modelsPerDay,day)
   const id=uid()
-  db.run(`INSERT INTO assets(id,company,name,kind,created,state,bytes,previous,source,meta)
-    VALUES(?,?,?,?,?,'queued',?,?,?,'{}')`,id,c.id,name,kind,db.now,data.length,previous||null,data)
+  db.run(`INSERT INTO assets(id,company,name,kind,created,state,bytes,previous,source,meta,production)
+    VALUES(?,?,?,?,?,'queued',?,?,?,'{}',?)`,id,c.id,name,kind,db.now,data.length,previous||null,data,production)
   db.consent(c.id,actor,'asset.rights',1,true,{id})
   db.audit(c.id,actor,'asset.upload',id,'Файл принят в обработку',{kind,previous,bytes:data.length})
   return {id}
 }
-function action(db:DB,c:Company,actor:string,id:string,d:z.infer<typeof input>){
-  const row=db.one<Status>('SELECT state,id,confirmed,meta,archived,kind,previous FROM assets WHERE company=? AND id=?',c.id,id)
+export function assetAction(db:DB,c:Company,actor:string,id:string,d:z.infer<typeof assetInput>,production:string|null=null){
+  const row=db.one<Status>('SELECT state,id,confirmed,meta,archived,kind,previous FROM assets WHERE company=? AND id=? AND production IS ?',c.id,id,production)
   ensure(row,'Нет такого файла',404)
   const {state,kind}=row
   if(!['cancel','discard'].includes(d.action))ensure(access(db,c).upload,'Изменения ограничены',423)
@@ -141,12 +141,14 @@ export function mediaRoutes(app:FastifyInstance,db:DB){
   app.post(path+'/assets/:id',async req=>{
     const {c,user}=member(db,req,['owner','editor'])
     const {id}=z.object({id:idSchema}).parse(req.params)
-    return db.tx(()=>action(db,c,user.id,id,input.parse(req.body)))
+    return db.tx(()=>assetAction(db,c,user.id,id,assetInput.parse(req.body)))
   })
   app.get(path+'/media/:id/:part',async(req,res)=>{
     const {c,role}=member(db,req)
     const {project}=z.object({project:idSchema.optional()}).parse(req.query)
     ensure(role!=='manager'||project,'Нужен проект заявки',403)
+    const {id}=fileParams.parse(req.params)
+    ensure(!db.one('SELECT 1 FROM assets WHERE company=? AND id=? AND production IS NOT NULL',c.id,id),'Файл недоступен',404)
     return sendMedia(db,c,req,res,project?projectSite(db,c,project):undefined,!project&&role!=='manager')
   })
   app.get('/api/store/:slug/media/:id/:part',async(req,res)=>{

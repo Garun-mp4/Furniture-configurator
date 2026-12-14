@@ -7,6 +7,7 @@ import {MediaLibrary} from './Uploads'
 import {Domains} from './Domains'
 import {Site} from './Site'
 import {Billing} from './Billing'
+import {Services} from './Services'
 import {Leads} from './Leads'
 import {Reports,Connections} from './Reports'
 import {api,appUrl,message,RequestError,roles,useAction,useQuery,type Dash,type Info,type Profile,type Workplace} from './api'
@@ -106,6 +107,7 @@ function Workspace({id,info,profile,refreshProfile}:{id:string;info:Info;profile
     domains:()=><Domains w={w}/>,
     site:()=><Site w={w}/>,
     billing:()=><Billing w={w}/>,
+    services:()=><Services w={w}/>,
     leads:()=><Leads w={w}/>,
     analytics:()=><Reports w={w}/>,connections:()=><Connections w={w}/>,
     home:()=><Home w={w}/>,setup:()=><Setup w={w}/>,catalog:()=><Catalog w={w}/>,

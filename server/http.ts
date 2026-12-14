@@ -9,6 +9,7 @@ import {identityRoutes,teamRoutes} from './accounts'
 import {intakeRoutes,leadRoutes} from './leads'
 import {reports} from './reports'
 import {tenantForHost,domainRoutes,primaryUrl} from './domains'
+import {serviceRoutes} from './production'
 import {mediaRoutes,mediaGrant} from './assets'
 import {billingRoutes} from './billing'
 import {controlRoutes} from './admin'
@@ -168,6 +169,7 @@ export async function server(db:DB,root=resolve('dist')){
   billingRoutes(app,db)
   domainRoutes(app,db)
   mediaRoutes(app,db)
+  serviceRoutes(app,db)
   app.get('/api/store/:slug/site',async req=>{
     const c=storefront(db,req)
     return publicSite(db,c,release(db,c))
