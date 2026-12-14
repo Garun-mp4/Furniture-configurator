@@ -570,7 +570,7 @@ export function Inspector() {
     old = prev?.items.find((i) => i.id === o.id)
   const delta = old ? cost(o).total - cost(old).total : 0
   return (
-    <aside className="inspector pane">
+    <aside className="inspector pane" data-isolated={s.edit || undefined}>
       {s.mobile && <ItemHeading delta={delta} />}
       {s.tab === 3 ? (
         s.mobile ? null : (

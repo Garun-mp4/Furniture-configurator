@@ -99,9 +99,15 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
     rig.resize(w, h)
     labels.width = w * Math.min(devicePixelRatio, 2)
     labels.height = h * Math.min(devicePixelRatio, 2)
-    invalidate()
   }
-  const observer = new ResizeObserver(sizing)
+  const observer = new ResizeObserver(() => {
+    if (dead || (canvas.clientWidth === rig.width && canvas.clientHeight === rig.height)) return
+    // Resizing clears both buffers. Draw before paint so a moving divider
+    // never exposes a blank canvas between the resize and the next frame.
+    cancelAnimationFrame(raf)
+    sizing()
+    draw(performance.now())
+  })
   observer.observe(canvas)
   function sync() {
     const s = get(),

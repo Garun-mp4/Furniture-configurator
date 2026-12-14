@@ -677,7 +677,14 @@ export function Right() {
                 if (s.mobile && !s.detail && s.panel === 'Комната') set({ panel: 'Мебель' })
               }}
             >
-              {s.detail || s.panel === 'Отделка' ? 'Готово' : 'Добавить мебель'}
+              {s.detail || s.panel === 'Отделка' ? (
+                'Готово'
+              ) : (
+                <>
+                  <span>Добавить мебель</span>
+                  <span hidden>К мебели</span>
+                </>
+              )}
             </button>
           )}
         </>

@@ -194,9 +194,23 @@
   .scroll {
     scroll-padding-block: 10px;
   }
+  .app :is(.inspector, .right[data-room]) {
+    --grip-size: 26px;
+    height: var(--sheet-height, var(--default-height));
+    max-height: min(74dvh, 100% - 166px);
+  }
+  .app :is(.inspector, .right[data-room])[data-resizing] {
+    transition: none;
+    user-select: none;
+  }
   .inspector.pane {
-    height: clamp(259px, 30.5dvh, 332px);
+    --default-height: clamp(264px, 31dvh, 332px);
+    min-height: 84px;
+    container: inspector / size;
     padding: 0 14px 6px;
+  }
+  .inspector[data-isolated] {
+    min-height: 176px;
   }
   .inspector .size-title,
   .inspector #sections > h3:first-child {
@@ -219,10 +233,10 @@
   .inspector section:has(.size-title) {
     padding-bottom: 8px;
   }
-  .app[data-level='work'] .phone-title {
+  .app:not([data-level='peek']) .phone-title {
     height: 46px;
   }
-  .app[data-level='work'] .inspector > .seg {
+  .app:not([data-level='peek']) .inspector > .seg {
     margin-top: 3px;
   }
   .app[data-level='work'] .inspector section:has(.palette) {
@@ -276,6 +290,11 @@
   .app[data-level='peek'] .inspector > :not(.phone-item) {
     display: none;
   }
+  @container inspector (height < 172px) {
+    .inspector > .seg {
+      display: none;
+    }
+  }
   .phone-item {
     flex: none;
   }
@@ -283,8 +302,11 @@
     position: relative;
     margin: 0 auto;
     width: 55%;
-    height: 22px;
+    height: var(--grip-size);
     flex: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
     touch-action: none;
     cursor: ns-resize;
     color: var(--muted);
@@ -295,15 +317,16 @@
     height: 4px;
     border-radius: 4px;
   }
-  .phone-grip svg {
-    position: absolute;
-    left: calc(50% + 24px);
-    width: 16px;
+  .phone-grip:active {
+    transform: none;
+  }
+  .phone-grip:active span {
+    background: #93939b;
   }
   .phone-grip:before {
     content: '';
     position: absolute;
-    inset: -9px 0;
+    inset: -5px 0 -7px;
   }
   .phone-title {
     display: flex;
@@ -347,11 +370,26 @@
     font-size: 14px;
   }
   .right[data-room] {
-    height: clamp(240px, 41dvh, 430px);
+    --default-height: clamp(264px, 41dvh, 430px);
+    min-height: 232px;
     padding-top: 0;
   }
+  .right[data-room] .scroll > p:first-child + section,
+  .right[data-room] section:has(.palette) {
+    padding-top: 0;
+  }
+  .right[data-room] .scroll > p:first-child {
+    font-size: 14px;
+    margin-bottom: 6px;
+  }
+  .right[data-room] section:has(.palette) .row {
+    min-height: 36px;
+  }
+  .right[data-room] > .pair {
+    margin-block: 6px 0;
+  }
   .app[data-level='large'] :is(.inspector, .right[data-room]) {
-    height: min(62dvh, 650px);
+    --default-height: min(62dvh, 650px);
   }
   .right .fold,
   .pane.left h2 button {
@@ -359,25 +397,42 @@
     width: 44px;
     flex: none;
   }
+  .pane.right:not([data-room]) {
+    padding-top: 6px;
+  }
   .right > .fold:not([hidden]) {
     left: 4px;
-    top: 6px;
+    top: var(--grip-size, 6px);
   }
-  .right[data-room] > .fold:not([hidden]) {
-    top: 12px;
+  .right > .fold[hidden] ~ h2 {
+    padding-left: 2px;
   }
   .right > h2 {
     padding: 0 8px 0 34px;
-    min-height: 28px;
+    min-height: 44px;
+    margin-bottom: 6px;
     align-items: center;
     font-size: 19px;
   }
   .pane.left h2 {
     margin: 0 -6px 6px 2px;
-    min-height: 40px;
+    min-height: 44px;
+  }
+  dialog:not(.guide) article {
+    padding: 18px;
+  }
+  dialog article > h2 {
+    margin: -10px -10px 8px 0;
+    font-size: 20px;
+    gap: 6px;
+  }
+  dialog article > h2 button {
+    flex: 0 0 44px;
+    height: 44px;
+    color: var(--muted);
   }
   .pane.left[data-panel='Комната']:not(.guide-panel) {
-    height: clamp(236px, 42dvh, 261px);
+    height: 236px;
     padding-top: 6px;
   }
   .room-menu > .menu {
@@ -447,6 +502,10 @@
     width: 42px;
     height: 44px;
     margin-right: -10px;
+  }
+  .app[data-menu] .categories > div {
+    mask-image: linear-gradient(to left, transparent, black 18px);
+    padding-right: 18px;
   }
   .app[data-menu] .categories > button {
     width: 38px;
@@ -531,6 +590,9 @@
     transition: none;
     height: min(67%, 310px);
   }
+  .app[data-keyboard] :is(.right[data-room], .inspector) {
+    max-height: none;
+  }
   .app[data-keyboard] .phone-title {
     height: 42px;
   }
@@ -552,13 +614,57 @@
   }
 
   .app[data-keyboard] .right[data-room] {
-    padding-top: 10px;
+    --grip-size: 4px;
+    padding-top: var(--grip-size);
+    min-height: 0;
   }
-  .app[data-keyboard] .right[data-room] .fold {
-    top: 3px;
+}
+/* Keep the plan usable even on short screens. At the smallest heights,
+   move the single completion action into the title row. */
+@media (max-width: 700px) and (orientation: portrait) {
+  .app:not([data-keyboard]) .right[data-room]:has(> .wide.primary) {
+    container: room / size;
+    min-height: 180px;
+  }
+  @container room (height < 218px) {
+    .right > h2 {
+      font-size: 17px;
+      padding-right: 76px;
+    }
+    .right .draw {
+      margin-top: 6px;
+    }
+    .right > .wide.primary {
+      font-size: 14px;
+      position: absolute;
+      top: var(--grip-size);
+      right: 8px;
+      background: transparent;
+      color: var(--accent);
+      margin: 0;
+      width: 76px;
+      padding: 0;
+    }
+    .right > .wide.primary span:first-child {
+      display: none;
+    }
+    .right > .wide.primary span[hidden] {
+      display: inline;
+    }
+    .right > .plan-info {
+      position: absolute;
+      bottom: calc(100% + 10px);
+      inset-inline: 8px;
+      box-shadow: 0 2px 8px #0001;
+    }
   }
 }
 @media (max-width: 355px) {
+  .left:not(.guide-panel) .room-menu > .menu {
+    padding-inline: 7px;
+    gap: 5px;
+    font-size: 12px;
+  }
   .phone-head {
     padding-inline: 4px;
   }
@@ -611,13 +717,14 @@
     order: 3;
     inset: auto;
     position: relative;
-    width: min(42%, 360px);
+    width: var(--sheet-width, min(42%, 360px));
+    max-height: none;
     height: auto;
     max-width: none;
     box-shadow: none;
   }
   .app:not(:has(.guide))[data-level='large'] :is(.inspector, .right[data-room]) {
-    width: min(54%, 460px);
+    width: var(--sheet-width, min(54%, 460px));
   }
   .app[data-level='peek']:not(.full) .inspector:not([hidden]) {
     position: absolute;
@@ -625,7 +732,7 @@
     bottom: 10px;
     right: 11px;
     width: min(324px, 59%);
-    height: 78px;
+    height: 64px;
     animation: none;
   }
   .app[data-level='peek'] .phone-tools {
@@ -677,8 +784,38 @@
   .app[data-menu] .pane footer {
     flex-wrap: wrap;
   }
+  .app:not(:has(.guide)) :is(.inspector, .right[data-room]):not([hidden]) {
+    max-width: min(62%, 100% - 186px);
+    min-height: 0;
+  }
+  .app:not([data-level='peek']) .inspector.pane,
+  .app .pane.right[data-room] {
+    --grip-size: 6px;
+    padding: var(--grip-size) 12px 8px 24px;
+  }
+  .app .right[data-room] > .fold:not([hidden]) {
+    left: 14px;
+  }
+  .app[data-level='peek'] .inspector .phone-grip {
+    display: none;
+  }
+  .app[data-level='peek'] .phone-item {
+    margin-top: 6px;
+  }
   .phone-grip {
-    cursor: pointer;
+    position: absolute;
+    top: 25%;
+    height: 50%;
+    left: 0;
+    width: 22px;
+    cursor: ew-resize;
+  }
+  .phone-grip:before {
+    inset: 0 -2px 0 -5px;
+  }
+  .phone-grip span {
+    width: 4px;
+    height: 40px;
   }
   .app:not(:has(.guide)) .left:not(.guide-panel) .room-menu {
     display: flex;

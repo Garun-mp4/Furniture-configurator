@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode, type PointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent } from 'react'
 import {
   ChevronDown,
-  ChevronUp,
   Copy,
   Cuboid,
   Ellipsis,
@@ -255,54 +254,118 @@ export function MobileTools({ fullscreen }: { fullscreen: () => void }) {
   )
 }
 
-// Drag only the title area. Scrolling settings and moving a slider should
-// never resize the sheet or send a gesture to OrbitControls.
+type PanelDrag = {
+  pointer: number
+  pane: HTMLElement
+  side: boolean
+  start: number
+  size: number
+  threshold: number
+}
+
+function resetSize(pane: HTMLElement) {
+  pane.style.removeProperty('--sheet-height')
+  pane.style.removeProperty('--sheet-width')
+  delete pane.dataset.resizing
+}
+
+// Resize the flex item itself. Keep pointer coordinates out of the project store
+// so dragging does not re-render the inspector, catalog and scene on every move.
 export function Grip({ room = false }: { room?: boolean }) {
   const level = useStore((s) => s.level)
-  const start = useRef<number | undefined>(undefined)
-  const dragged = useRef(false)
+  const id = useStore((s) => s.id)
+  const handle = useRef<HTMLButtonElement>(null)
+  const drag = useRef<PanelDrag | null>(null)
+  const moved = useRef(false)
   const large = level === 'large'
-  const toggle = () => setLevel(large ? 'work' : room || level === 'work' ? 'large' : 'work')
-  function pull(e: PointerEvent<HTMLButtonElement>, distance: number) {
-    const sheet = e.currentTarget.closest<HTMLElement>('.pane')
-    if (!sheet || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    sheet.style.translate = distance ? '0 ' + Math.tanh(distance / 60) * 12 + 'px' : ''
+  const peek = level === 'peek'
+
+  useLayoutEffect(() => {
+    const button = handle.current!
+    const pane = button.closest<HTMLElement>('.pane')!
+    // Stop native inertial scrolling on the handle only. Otherwise a fast
+    // pull can consume the first tap on a control after release in Chrome.
+    const preventScroll = (event: TouchEvent) => {
+      if (event.cancelable) event.preventDefault()
+    }
+    button.addEventListener('touchmove', preventScroll, { passive: false })
+    return () => {
+      button.removeEventListener('touchmove', preventScroll)
+      drag.current = null
+      resetSize(pane)
+    }
+  }, [id])
+
+  useLayoutEffect(() => {
+    if (peek) resetSize(handle.current!.closest<HTMLElement>('.pane')!)
+  }, [peek])
+
+  function start(e: PointerEvent<HTMLButtonElement>) {
+    if (!e.isPrimary || e.button !== 0 || drag.current) return
+    const pane = e.currentTarget.closest<HTMLElement>('.pane')!
+    const main = pane.parentElement!
+    const side = getComputedStyle(main).flexDirection === 'row'
+    moved.current = false
+    drag.current = {
+      pane,
+      side,
+      pointer: e.pointerId,
+      start: side ? e.clientX : e.clientY,
+      size: side ? pane.offsetWidth : pane.offsetHeight,
+      threshold: side ? Math.max(306, main.clientWidth * 0.48) : main.clientHeight * 0.52,
+    }
+    e.currentTarget.setPointerCapture(e.pointerId)
   }
+
+  function resize(e: PointerEvent<HTMLButtonElement>) {
+    const d = drag.current
+    if (!d || d.pointer !== e.pointerId) return
+    const delta = d.start - (d.side ? e.clientX : e.clientY)
+    if (!moved.current && Math.abs(delta) < 4) return
+    moved.current = true
+    if (get().level === 'peek' && delta <= 0) return
+    const size = d.size + delta
+    d.pane.dataset.resizing = ''
+    d.pane.style.setProperty(d.side ? '--sheet-width' : '--sheet-height', size + 'px')
+    const next = size > d.threshold ? 'large' : 'work'
+    if (get().level !== next) setLevel(next)
+  }
+
+  function finish(e: PointerEvent<HTMLButtonElement>) {
+    const d = drag.current
+    if (!d || d.pointer !== e.pointerId) return
+    if (e.type === 'pointerup') resize(e)
+    drag.current = null
+    delete d.pane.dataset.resizing
+    // Keep the active tab and the selected object even at the lower stop.
+    if (
+      moved.current &&
+      !room &&
+      !d.side &&
+      !get().edit &&
+      d.pane.offsetHeight < 124 &&
+      get().level !== 'peek'
+    )
+      set({ level: 'peek' })
+  }
+
   return (
     <button
+      ref={handle}
       className="phone-grip"
       aria-label={large ? 'Уменьшить панель' : 'Развернуть панель'}
-      onPointerDown={(e) => {
-        if (!e.isPrimary || e.button !== 0) return
-        e.currentTarget.setPointerCapture(e.pointerId)
-        start.current = e.clientY
-        dragged.current = false
-      }}
-      onPointerMove={(e) => {
-        if (e.isPrimary && start.current !== undefined) pull(e, e.clientY - start.current)
-      }}
-      onPointerCancel={(e) => {
-        start.current = undefined
-        pull(e, 0)
-      }}
-      onPointerUp={(e) => {
-        if (!e.isPrimary || start.current === undefined) return
-        pull(e, 0)
-        const dy = e.clientY - start.current
-        start.current = undefined
-        if (Math.abs(dy) < 22) return
-        dragged.current = true
-        if (dy < 0) setLevel(level === 'peek' && !room ? 'work' : 'large')
-        else if (large) setLevel('work')
-        else if (!room) setLevel('peek')
-        else if (!get().sketch) set({ sheet: false })
-      }}
+      onPointerDown={start}
+      onPointerMove={resize}
+      onPointerCancel={finish}
+      onLostPointerCapture={finish}
+      onPointerUp={finish}
       onClick={(e) => {
-        if (!e.detail || !dragged.current) toggle()
+        if (e.detail && moved.current) return
+        resetSize(e.currentTarget.closest<HTMLElement>('.pane')!)
+        setLevel(large || peek ? 'work' : 'large')
       }}
     >
       <span />
-      {large ? <ChevronDown /> : <ChevronUp />}
     </button>
   )
 }
@@ -327,7 +390,7 @@ export function ItemHeading({ delta }: { delta: number }) {
           aria-label="Предварительная смета"
           onClick={() => set({ dialog: 'Смета' })}
         >
-          <strong>{s.tab === 3 ? 'Расположение' : catalog[o.sku].name}</strong>
+          <strong>{!peek && s.tab === 3 ? 'Расположение' : catalog[o.sku].name}</strong>
           <span>
             ≈ {rub(cost(o).total)}
             {delta !== 0 && (
