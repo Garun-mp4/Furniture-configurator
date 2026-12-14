@@ -5,6 +5,7 @@ import {access} from './access'
 import {estimate,release,publicSite} from './pricing'
 import {storefront} from './http'
 import {day,hour,minute,token,uid} from './config'
+import {mediaGrant} from './assets'
 import {link,resolveLink} from './sites'
 import {member,codeSchema,idSchema,phoneSchema,checkCode,consume,proofOf,sendCode,operator,mask} from './identity'
 import {notify} from './jobs'
@@ -235,7 +236,7 @@ export function leadRoutes(app:FastifyInstance,db:DB){
     const {key}=z.object({key:z.string().length(43)}).parse(req.body)
     const {c,row}=resolveLink(db,key,'project')
     const {project,quote,site}=projectData(db,c,row.target)
-    return {project,quote,site}
+    return {project,quote,site:{...site,grant:mediaGrant(db,row.id)}}
   })
   app.post(base+'/leads/:lead/dispute',async req=>{
     const {c,user,l}=detail(req,true)

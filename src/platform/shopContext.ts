@@ -13,7 +13,7 @@ export function storefront(site:Showroom,key?:string):Store{
   const path='store/'+site.slug
   const base=key?'/preview':location.pathname.startsWith('/s/')?'/s/'+site.slug:''
   return {site,key,base,path,
-    media:(id,part='web')=>id?(key?'/api/guest-media/'+key+'/'+id+'/'+part:'/api/'+path+'/media/'+id+'/'+part):'',
+    media:(id,part='web')=>id?(key?'/api/guest-media/'+site.grant+'/'+id+'/'+part:'/api/'+path+'/media/'+id+'/'+part):'',
     estimate:(project,signal)=>api(key?'preview':path+'/quote',{project,key},'POST',signal)}
 }
 export function photo(s:Store,p:PublicProduct){
@@ -25,7 +25,7 @@ export function editorUrl(s:Store,p?:PublicProduct,item?:Item,room?:string,embed
   if(room)params.set('room',room)
   if(item){
     if(item.variant)params.set('variant',item.variant)
-    params.set('finish',item.body)
+    if(!item.asset||Object.keys(item.slots||{}).length)params.set('finish',item.body)
     for(const a of axes)params.set(a,String(item[a]))
     params.set('sections',String(item.sections.length))
   }

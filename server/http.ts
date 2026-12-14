@@ -9,6 +9,7 @@ import {identityRoutes,teamRoutes} from './accounts'
 import {intakeRoutes,leadRoutes} from './leads'
 import {reports} from './reports'
 import {tenantForHost,domainRoutes,primaryUrl} from './domains'
+import {mediaRoutes,mediaGrant} from './assets'
 import {billingRoutes} from './billing'
 import {controlRoutes} from './admin'
 import {siteRoutes,resolveLink} from './sites'
@@ -150,7 +151,7 @@ export async function server(db:DB,root=resolve('dist')){
     app.get('/*',async(req,res)=>{
       const file=req.url.split('?')[0].slice(1)
       if(file==='favicon.ico')return res.code(204).send()
-      ensure(/^(?:(?:assets|models|interiors|share|help)\/[a-zA-Z0-9_.\/-]+|widget\.js|floor.jpg|forest.hdr|mark(?:-light)?.svg)$/.test(file)&&!file.endsWith('.html'),'Не найдено',404)
+      ensure(/^(?:(?:assets|models|interiors|share|help)\/[a-zA-Z0-9_.\/-]+|widget\.js|forma-table\.glb|artist\.txt|floor.jpg|forest.hdr|mark(?:-light)?.svg)$/.test(file)&&!file.endsWith('.html'),'Не найдено',404)
       if(file.startsWith('assets/'))res.header('Cache-Control','public, max-age=31536000, immutable')
       return res.sendFile(file)
     })
@@ -166,6 +167,7 @@ export async function server(db:DB,root=resolve('dist')){
   controlRoutes(app,db)
   billingRoutes(app,db)
   domainRoutes(app,db)
+  mediaRoutes(app,db)
   app.get('/api/store/:slug/site',async req=>{
     const c=storefront(db,req)
     return publicSite(db,c,release(db,c))
@@ -181,7 +183,7 @@ export async function server(db:DB,root=resolve('dist')){
     const {c,row}=resolveLink(db,key,'preview')
     const s=decode<Snapshot>(row.target)
     if(project)return {quote:estimate(db,c,project,s,0).quote}
-    return publicSite(db,c,s,true,0)
+    return {...publicSite(db,c,s,true,0),grant:mediaGrant(db,row.id)}
   })
   return app
 }

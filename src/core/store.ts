@@ -257,6 +257,8 @@ export function change(update: Partial<Item>, magnet = false) {
         next={...fresh,id:o.id,x:o.x,z:o.z,angle:o.angle}
       }
       next=commerce.validate(next)
+      const issue=commerce.capacity([...s.p.items.filter(i=>i.id!==o.id),next])
+      if(issue){note(issue);return}
     }catch(e){note((e as Error).message);return}
   }
   if (magnet && s.magnet) next = snap(next, s.p)
@@ -305,6 +307,8 @@ export function previewModel(sku: string, initial?:Item) {
   const { p, preview: previous } = get()
   if (previous&&productKey(previous) === sku) return
   const o = initial||createItem(sku)
+  const issue=commerce?.capacity([...p.items,o])
+  if(issue){note(issue);return}
   const center = extent(p.room.vertices)
   const item = suggestPlace(o, p, previous) ?? { ...o, x: center.x, z: center.z }
   const moved =
@@ -351,7 +355,7 @@ export function placeItem(item: Item, via: 'quick' | 'drag' | 'preview' | 'copy'
     note('В проекте уже 150 предметов. Удалите один, чтобы добавить новый.')
     return
   }
-  const error = via === 'copy' ? problem(item, p) : placementIssue(item, p)
+  const error = commerce?.capacity([...p.items,item])||(via === 'copy' ? problem(item, p) : placementIssue(item, p))
   if (error) {
     note(error)
     return

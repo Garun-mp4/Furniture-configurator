@@ -48,6 +48,7 @@ export function suggestPlace(item: Item, p: Project, previous?: Item) {
   const r = p.room,
     center = extent(r.vertices),
     kind = family(item)
+  if(item.asset&&item.y+item.h>r.h)return
   const o = { ...item, y: Math.max(0, Math.min(item.y, r.h - item.h)) }
   if (o.h > r.h) return
   const comparison = previous && compareAt(o, previous, p)

@@ -37,6 +37,7 @@ export async function captureViews(
   const { gl, rig } = app,
     r = p.room
   if (gl.getContext().isContextLost()) throw Error('Графика восстанавливается. Повторите попытку.')
+  if(models.some(m=>m.model&&m.model.state!=='ready'&&p.items.some(o=>o.id===m.item.id)))throw Error('Для снимков нужны все модели. Повторите загрузку или сохраните JSON.')
   const saved = rig.snapshot(),
     width = 1440,
     height = 1080,

@@ -130,6 +130,10 @@ function Scene() {
     <>
       <canvas ref={canvas} aria-label="Трёхмерная комната" />
       <canvas ref={labels} aria-hidden="true" />
+      {commerce&&<>
+        <div className="asset-loading" role="status">Загружаем модель…</div>
+        <div className="asset-missing" role="alert">Модель недоступна. Проверьте сеть или запросите восстановление версии у компании. <button onClick={()=>engine.current?.retryAssets()}>Повторить загрузку</button></div>
+      </>}
       {guide && <Guide guide={guide} previewCamera={engine.current?.previewCamera} />}
       {error && (
         <div className="failure">

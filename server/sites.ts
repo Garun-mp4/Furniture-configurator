@@ -173,7 +173,7 @@ const path='/api/team/:company'
 export function siteRoutes(app:FastifyInstance,db:DB){
   app.get(path+'/assets',async req=>{
     const {c}=member(db,req,['owner','editor'])
-    return db.all('SELECT id,name,kind,created,state,bytes,meta,error,previous,archived,confirmed FROM assets WHERE company=? ORDER BY created DESC',c.id).map(a=>({...a,meta:JSON.parse(a.meta)}))
+    return db.all('SELECT id,name,kind,created,state,bytes,meta,error,previous,archived,confirmed,progress FROM assets WHERE company=? ORDER BY created DESC',c.id).map(a=>({...a,meta:JSON.parse(a.meta)}))
   })
   app.post(path+'/price-test',async req=>{
     const {c}=member(db,req,['owner','editor'])

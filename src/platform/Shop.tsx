@@ -55,7 +55,7 @@ function Turntable({item,img,s}:{item:Item;img:string;s:Store}){
     element.addEventListener('webglcontextlost',lost)
     import('../landing/viewer').then(({mountPreview})=>{
       if(cancelled)return
-      const renderer=mountPreview(element,document.createElement('div'),()=>set(true),true)
+      const renderer=mountPreview(element,document.createElement('div'),()=>set(true),true,s,()=>set(false))
       instance.current=renderer;renderer.update({...value.current,y:0},false)
     }).catch(()=>set(false))
     return ()=>{cancelled=true;instance.current?.dispose();instance.current=undefined;set(false);element.removeEventListener('webglcontextlost',lost)}
@@ -71,8 +71,8 @@ function Turntable({item,img,s}:{item:Item;img:string;s:Store}){
       {item.mode!=='none'&&<button onClick={()=>doors(!open)}>{open?labels(s).close:labels(s).open}</button>}</div>}
   </div>
 }
-function Swatches({values,current,choose}:{values:Finish[];current:Finish;choose:(f:Finish)=>void}){
-  return <div className="pf-row">{values.map(f=><button key={f} title={finishes[f][0]} aria-label={finishes[f][0]} aria-pressed={current===f} className="pf-swatch" onClick={()=>choose(f)} style={{background:finishes[f][1]}}/>)}<span>{finishes[current][0]}</span></div>
+function Swatches({values,current,choose}:{values:Finish[];current?:Finish;choose:(f:Finish)=>void}){
+  return <div className="pf-row">{values.map(f=><button key={f} title={finishes[f][0]} aria-label={finishes[f][0]} aria-pressed={current===f} className="pf-swatch" onClick={()=>choose(f)} style={{background:finishes[f][1]}}/>)}<span>{current?finishes[current][0]:'Исходный материал'}</span></div>
 }
 function Try({s,p,b}:{s:Store;p:PublicProduct;b:Block}){
   const params=new URLSearchParams()
@@ -98,16 +98,17 @@ function Try({s,p,b}:{s:Store;p:PublicProduct;b:Block}){
       <p>{b.subtitle||p.description}</p>
       <b>{p.name} · {[item.w,item.h,item.d].join(' × ')} мм</b>
       {!!p.variants.length&&<Select label={labels(s).variant} value={item.variant||''} options={Object.fromEntries(p.variants.map(v=>[v.id,v.name]))} on={v=>select(productItem(p,s.site.models,v))}/>}
-      {!variant?.finish&&(!item.asset||p.slots.length>0)&&<Swatches current={item.body} values={p.finishes} choose={f=>{
+      {!variant?.finish&&(!item.asset||p.slots.length>0)&&<Swatches current={item.asset&&!Object.keys(item.slots||{}).length?undefined:item.body} values={p.finishes.filter(f=>!item.asset||p.slots.some(s=>s.finishes.includes(f)))} choose={f=>{
         const next=productItem(p,s.site.models,item.variant,f)
         select(isStatic?next:normalize({...item,body:f,front:f,doors:item.doors.map(d=>({...d,mat:f}))}))
       }}/>}
+      {item.asset&&!variant?.finish&&!!Object.keys(item.slots||{}).length&&<button onClick={()=>select(productItem(p,s.site.models,item.variant))}>Исходный материал</button>}
       {!isStatic&&!s.site.limited&&dimension(p,'w',item.variant).max>dimension(p,'w',item.variant).min&&<label className="pf-field">
         <span>{labels(s).width} · {item.w} мм</span><input type="range" min={dimension(p,'w',item.variant).min} max={dimension(p,'w',item.variant).max} step={dimension(p,'w',item.variant).step} value={item.w} onChange={e=>select(normalize({...item,w:+e.target.value}))}/></label>}
       <div className="pf-row"><a className="pf-btn pf-primary" href={editorUrl(s,p,item)}><Box/>{b.button||s.site.cta}</a>
         <strong>{quote?labelAmount(quote.items[0].amount):error?'':'Расчёт…'}</strong></div>
       <Feedback error={error}/>
-    </div><Turntable item={item} s={s} img={photo(s,p)}/>
+    </div><Turntable item={item} s={s} img={item.asset?s.media(item.asset,'poster'):photo(s,p)}/>
   </div>
 }
 function Goods({s,b}:{s:Store;b:Block}){

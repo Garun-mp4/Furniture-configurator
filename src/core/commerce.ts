@@ -15,6 +15,7 @@ export type EditorContext={
   list:Record<string,{name:string;w:number;h:number;d:number;fixed?:boolean;family:Family;category:string;price:string;photo:string}>
   create:(id:string,variant?:string)=>Item
   validate:(item:Item)=>Item
+  capacity:(items:Item[])=>string
   checkout:(project:Project)=>ReactNode
   track:(name:string,product?:string)=>void
 }

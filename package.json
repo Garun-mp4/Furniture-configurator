@@ -7,7 +7,7 @@
     "start": "tsx server/start.ts",
     "forma": "tsx server/cli.ts",
     "worker": "tsx server/worker.ts",
-    "check:saas": "tsx tests/saas-browser.ts",
+    "check:saas": "tsx tests/saas-browser.ts && tsx tests/site-browser.ts && tsx tests/media-browser.ts && tsx tests/render-browser.ts",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
@@ -36,6 +36,8 @@
     "zustand": "^5.0.8"
   },
   "devDependencies": {
+    "@seankit/ffmpeg": "9.0.2",
+    "@seankit/ffprobe": "9.0.2",
     "@types/node": "^22.0.0",
     "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.2.0",

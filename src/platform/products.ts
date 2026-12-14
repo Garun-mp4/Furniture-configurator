@@ -30,7 +30,7 @@ export function productItem(p:Offer,models:Models,variantId?:string,finish?:Fini
     check(model,'Версия 3D-модели недоступна. Выберите другую версию или запросите восстановление.')
     const [w,h,d]=model.size
     return {...make('cube'),sku:model.wall?'wall-glb':'glb',asset,w,h,d,y:model.wall?model.height:0,product:p.id,variant:v?.id,
-      body:mat,front:mat,slots:Object.fromEntries(p.slots.filter(s=>s.finishes.includes(mat)).map(s=>[s.index,mat]))}
+      body:mat,front:mat,slots:Object.fromEntries(p.slots.filter(s=>(v?.finish||finish)&&s.finishes.includes(mat)).map(s=>[s.index,mat]))}
   }
   check(Object.hasOwn(catalog,p.template),'Неизвестный тип изделия')
   const base=make(p.template)
@@ -55,6 +55,7 @@ export function checkItem(raw:Item,p:Offer,models:Models) {
   const valid=(m:Finish)=>p.finishes.includes(m)&&(!allowed||m===allowed)
   check(valid(item.body)&&valid(item.front),'Эта отделка недоступна')
   if(base.asset){
+    if(allowed)check(canonical(base.slots)===canonical(item.slots),'Отделка задана вариантом')
     for(const [index,mat] of Object.entries(item.slots??{})){
       check(p.slots.some(s=>String(s.index)===index&&s.finishes.includes(mat)),'Недопустимая замена материала')
     }
@@ -105,14 +106,27 @@ export function checkProduct(p:Product,models:Models){
   }
   for(const v of p.variants.length?p.variants.filter(v=>v.enabled):[undefined]){
     const item=productItem(p,models,v?.id)
-    if(item.asset)check(p.slots.every(s=>s.index<models[item.asset!].slots.length&&s.finishes.length),'Выберите материалы существующих частей')
+    if(item.asset)check(p.slots.every(s=>s.index<models[item.asset!].slots.length&&s.name&&s.finishes.length&&s.finishes.every(f=>p.finishes.includes(f))),'Выберите материалы существующих частей')
     else{
       check(p.sections<=capacity(item),'Для секций не хватает ширины')
       if(isRack(item)||family(item)==='wardrobe')check(p.sections===item.sections.length,'Число секций не поддерживается')
       for(const a of axes)check(!v?.[a]||(item[a]===v[a]&&item[a]>=p[a].min&&item[a]<=p[a].max),'Проверьте размеры варианта')
     }
+    if(item.asset&&v?.finish)check(Object.values(item.slots||{}).length,'Выбранная отделка варианта не назначена ни одной части')
     checkItem(item,p,models)
   }
+}
+export function complexity(items:Item[],models:Models){
+  let triangles=0,memory=0,parts=0
+  const seen=new Set<string>()
+  for(const item of items)if(item.asset){
+    const meta=models[item.asset]
+    if(!meta)return 'Модель недоступна. Запросите актуальную версию у компании.'
+    triangles+=meta.triangles
+    parts+=meta.parts||1
+    if(!seen.has(item.asset)){seen.add(item.asset);memory+=meta.memory||0}
+  }
+  return triangles>600000||parts>800||memory>128*1024*1024?'Слишком много сложных моделей в одной комнате. Уберите часть изделий.':''
 }
 export function checkProject(data:unknown,company:string,offers:Offer[],models:Models,allowEmpty=false){
   const p=projectSchema.parse(data)
@@ -120,14 +134,13 @@ export function checkProject(data:unknown,company:string,offers:Offer[],models:M
   check(p.items.length||allowEmpty,'Сначала добавьте изделие в комнату')
   const ids=[...p.items,...p.room.openings,...p.room.obstacles,...p.room.vertices].map(x=>x.id)
   check(new Set(ids).size===ids.length&&!invalidRoom(p.room),'Проверьте контур комнаты и проёмы')
-  let triangles=0
+  const capacityError=complexity(p.items,models)
+  check(!capacityError,capacityError)
   p.items=p.items.map(item=>{
     const offer=offers.find(o=>o.id===item.product&&o.status==='available')
     check(offer,'Товар недоступен. Удалите или замените его в проекте.')
-    if(item.asset)triangles+=models[item.asset]?.triangles||0
     return checkItem(item,offer,models)
   })
-  check(triangles<=600000,'Слишком много сложных моделей в одной комнате')
   for(const item of p.items){
     const error=problem(item,p)
     check(!error,error||'Проверьте положение мебели')

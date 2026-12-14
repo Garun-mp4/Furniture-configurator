@@ -140,3 +140,7 @@ body:has(.pf){margin:0;background:#f5f6f8}
  .pf .pf-item>div:first-child{flex-basis:100%}
 }
 @media(prefers-reduced-motion:reduce){.pf *{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+
+.asset-loading,.asset-missing{display:none;position:absolute;z-index:7;left:50%;top:58px;transform:translateX(-50%);background:#fff;color:#203247;box-shadow:0 6px 24px #172f5426;padding:10px 16px;max-width:90%;width:max-content;border-radius:14px;font-size:13px;line-height:1.55}
+canvas[data-assets=loading]~.asset-loading,canvas[data-assets=error]~.asset-missing{display:block}
+.asset-missing button{color:#0756ac;text-decoration:underline;font-weight:600}

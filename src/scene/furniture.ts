@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {Models,type ModelView} from './webModel'
+import type {Store} from '../platform/shopContext'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { finishes, wood, rad, type Item } from '../core/model'
@@ -35,7 +37,9 @@ export class Library {
   grain = new T.CanvasTexture(document.createElement('canvas'))
   mats = new Map<string, T.MeshStandardMaterial>()
   shapes = new Map<string, { g: T.BufferGeometry; users: number }>()
-  constructor() {
+  models:Models
+  constructor(store?:Store) {
+    this.models=new Models(store)
     this.grain.image.width = 256
     this.grain.image.height = 1024
     this.grain.wrapS = this.grain.wrapT = T.MirroredRepeatWrapping
@@ -156,6 +160,7 @@ export type Pose = { doors: boolean; drawers: boolean; inside: boolean; section:
 export const closed: Pose = { doors: false, drawers: false, inside: false, section: -1 }
 export class Furniture {
   root = new T.Group()
+  model?:ModelView
   pieces: { mesh: T.Mesh; part: Part; mirror?: Reflector }[] = []
   decor?: T.Group
   shade = shadow(1, 1, 0.62)
@@ -167,7 +172,7 @@ export class Furniture {
   reflect = false
   preview = false
   get contactOpacity() {
-    return this.preview ? 0.24 : 0.62
+    return this.preview ? 0.24 : this.item?.asset ? 0.31 : 0.62
   }
   item!: Item
   key = ''
@@ -189,7 +194,9 @@ export class Furniture {
     if (this.key === key) return
     this.key = key
     if (this.decor) disposeTree(this.decor)
-    if (o.decor && !lite) {
+    this.model?.dispose()
+    this.model=o.asset?this.lib.models.show(o,this.root,preview,()=>this.lib.onload()):undefined
+    if (o.decor && !o.asset && !lite) {
       this.decor = accents(o)
       if (preview)
         this.decor.traverse((m) => {
@@ -269,7 +276,7 @@ export class Furniture {
     }
     const i = pose.section,
       s = o.sections[i]
-    this.highlight.visible = !!s && pose.inside
+    this.highlight.visible = !o.asset && !!s && pose.inside
     if (s && pose.inside) {
       this.highlight.scale.set(s.width, o.h - 2 * o.t, 5)
       this.highlight.position.set(
@@ -291,6 +298,7 @@ export class Furniture {
   }
   dispose() {
     if (this.decor) disposeTree(this.decor)
+    this.model?.dispose()
     this.root.removeFromParent()
     this.clear(this.pieces)
     this.highlight.geometry.dispose()

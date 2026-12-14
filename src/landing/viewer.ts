@@ -1,10 +1,11 @@
 import * as T from 'three'
 import { Furniture, Library } from '../scene/furniture'
+import type {Store} from '../platform/shopContext'
 import type { Item } from '../core/model'
 
 // This renderer is loaded only as the visitor approaches the try-out section.
 // It has no project store, camera loop or listeners in common with the editor.
-export function mountPreview(canvas: HTMLCanvasElement, rule: HTMLElement, onReady: () => void, fit=false) {
+export function mountPreview(canvas: HTMLCanvasElement, rule: HTMLElement, onReady: () => void, fit=false,store?:Store,onLoading?:()=>void) {
   const context = canvas.getContext('webgl2', { alpha: true, antialias: true })
   if (!context) throw Error('WebGL 2')
   const gl = new T.WebGLRenderer({ canvas, context, alpha: true, antialias: true })
@@ -13,7 +14,7 @@ export function mountPreview(canvas: HTMLCanvasElement, rule: HTMLElement, onRea
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 50, 16000)
   camera.position.set(0, 2000, 8500)
   camera.lookAt(0, 1220, 0)
-  const library = new Library()
+  const library = new Library(store)
   const cabinet = new Furniture(library)
   const main = new T.DirectionalLight(0xfff3e8, 2.4)
   main.position.set(-3900, 4900, 3600)
@@ -59,7 +60,7 @@ export function mountPreview(canvas: HTMLCanvasElement, rule: HTMLElement, onRea
   }
   function draw(now: number) {
     frame = 0
-    if (!visible || dead) return
+    if (!visible || dead||cabinet.model&&cabinet.model.state!=='ready') return
     const dt = Math.min(0.05, (now - last) / 1000)
     last = now
     const w = canvas.clientWidth,
@@ -75,6 +76,7 @@ export function mountPreview(canvas: HTMLCanvasElement, rule: HTMLElement, onRea
       Math.min(Math.abs(opening - progress), motion.matches ? 1 : dt * 1.65)
     const { w: width, h: height, d: depth } = cabinet.item
     cabinet.root.rotation.y = yaw
+    if(fit)cabinet.shade.material.opacity=cabinet.item.asset?.23:.39
     cabinet.swing = progress * progress * (3 - 2 * progress)
     inside.intensity = cabinet.swing * 215000
     cabinet.place()
@@ -122,6 +124,7 @@ export function mountPreview(canvas: HTMLCanvasElement, rule: HTMLElement, onRea
   return {
     update(item: Item, open: boolean) {
       if (cabinet.item !== item) cabinet.update(item, false, false)
+      if(cabinet.model?.state==='loading'&&ready){ready=false;onLoading?.()}
       opening = open ? 1 : 0
       invalidate()
     },

@@ -329,6 +329,7 @@ function FinishPanel({ o }: { o: Item }) {
     d = o.doors[j]
   const update = (patch: Partial<typeof d>) =>
     change({ doors: o.doors.map((v, i) => (i === j ? { ...v, ...patch } : v)) })
+  if(o.asset&&product?.variants.find(v=>v.id===o.variant)?.finish)return <p>Отделка задана выбранным исполнением.</p>
   if(o.asset&&product)return <>{!product.slots.length&&<p>У изделия фиксированные материалы.</p>}
     {product.slots.map(slot=><section key={slot.index}><Palette label={slot.name} choices={slot.finishes} v={o.slots?.[slot.index]||slot.finishes[0]} on={m=>change({slots:{...o.slots,[slot.index]:m}})}/>
       <button className="wide" onClick={()=>{const slots={...o.slots};delete slots[slot.index];change({slots})}}>Вернуть исходный материал</button></section>)}</>
@@ -514,7 +515,8 @@ function Position({ o }: { o: Item }) {
           />
         </>
       )}
-      {family(o) === 'wall' && (
+      {o.asset&&family(o)==='wall'&&<small>Монтаж на высоте {o.y} мм</small>}
+      {!o.asset&&family(o) === 'wall' && (
         <Field label="От пола" v={o.y} min={0} max={p.room.h - o.h} on={(y) => change({ y })} />
       )}
       <Switch label="Привязка" v={magnet} on={(magnet) => set({ magnet })} />

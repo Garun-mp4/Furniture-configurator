@@ -28,7 +28,7 @@ function Tariff({w}:{w:Workplace}){
 }
 
 export function Catalog({w}:{w:Workplace}){
-  const [id,choose]=useState(''),[template,pick]=useState('swing'),[query,search]=useState(''),[state,filter]=useState(''),[category,select]=useState('')
+  const [id,choose]=useState<string>(()=>history.state?.product||''),[template,pick]=useState('swing'),[query,search]=useState(''),[state,filter]=useState(''),[category,select]=useState('')
   const [percent,set]=useState(5),[preview,show]=useState(false)
   const products=w.draft.products
   const p=products.find(x=>x.id===id)
@@ -48,7 +48,7 @@ export function Catalog({w}:{w:Workplace}){
     <div className="pf-card pf-stack"><h2>Мои товары · {list.length}</h2><div className="pf-toolbar"><Field label="Найти по названию или артикулу" value={query} on={search} type="search"/><Select label="Статус" value={state} on={filter} options={{'':'Все',...statuses}}/><Select label="Категория" value={category} on={select} options={{'':'Все',...Object.fromEntries(products.map(p=>[p.category,p.category]))}}/></div>
       {!list.length&&<p>Здесь появятся подходящие товары. Измените фильтры или добавьте изделие.</p>}
       {list.map(p=><div className="pf-item" key={p.id}>
-        {p.template!=='glb'&&<img src={'/models/'+p.template+'.webp'} alt=""/>}
+        {p.template==='glb'?p.asset&&<img src={'/api/'+w.path+'/media/'+p.asset+'/thumb'} alt=""/>:<img src={'/models/'+p.template+'.webp'} alt=""/>}
         <div><b>{p.name||'Без названия'}</b><small>{p.sku} · {p.category} · {statuses[p.status]}</small><span>{p.priceMode==='fixed'?p.price?labelAmount(p.price):'Укажите цену':modes[p.priceMode]}</span></div>
         <div className="pf-row"><button onClick={()=>choose(p.id)}>Изменить</button><button aria-label={'Скопировать '+p.name} onClick={()=>add({...structuredClone(p),id:uid(),name:p.name+' · копия',sku:p.sku+'-2',status:'draft'})}><Copy/></button></div></div>)}
       {!!bulk.length&&<div className="pf-toolbar"><Field label="Изменить фиксированные цены выборки, %" type="number" value={percent} on={v=>set(+v)}/><button onClick={()=>show(true)}>Сравнить цены</button></div>}
@@ -95,10 +95,10 @@ function ProductEditor({w,p,back,change}:{w:Workplace;p:Product;back:()=>void;ch
       <div className="pf-row">{(['mirror','light','loft','rod'] as const).map((k,i)=><Check key={k} checked={p[k]} on={v=>change({[k]:v})}>{['Зеркала','Подсветка','Антресоль','Штанга'][i]}</Check>)}</div></>}
     </section>}
     <section className="pf-card pf-stack"><h2>Отделки и доплаты</h2>
-      <FinishPicker value={p.finishes} on={finishes=>change({finishes})}/>
+      <FinishPicker value={p.finishes} on={finishes=>change({finishes,slots:p.slots.map(s=>({...s,finishes:s.finishes.filter(f=>finishes.includes(f))}))})}/>
       <small>Доплата за материал учитывается один раз на изделие.</small>
       <div className="pf-grid">{p.finishes.map(f=><Field key={f} label={finishes[f][0]+' · ₽'} type="number" min={0} value={p.extras[f]||0} on={v=>change({extras:{...p.extras,[f]:+v}})}/>)}</div>
-      {glb&&<ModelSlots w={w} product={p} change={change}/>}
+      {glb&&<ModelSlots key={p.asset} w={w} product={p} change={change}/>}
     </section>
     <section className="pf-card pf-stack"><h2>Варианты</h2><p>Для разных исполнений задайте артикул, размер или модель. Первый доступный вариант открывается по умолчанию.</p>
       {p.variants.map((v,i)=>{

@@ -57,6 +57,7 @@ export function config(env: NodeJS.ProcessEnv = process.env){
   const dnsTarget = (env.FORMA_CNAME||url.hostname).toLowerCase()
   if(!/^[a-z0-9.-]+$/.test(dnsTarget)) throw Error('Проверьте FORMA_CNAME')
   return {
+    ffmpeg:env.FORMA_FFMPEG,ffprobe:env.FORMA_FFPROBE,
     local,mode,dir:directory,file:join(directory,'forma.sqlite'),key:Buffer.from(key,'base64url'),url,
     port:z.coerce.number().int().min(1).max(65535).parse(env.PORT||url.port||3080),
     host:local?'127.0.0.1':env.HOST||'127.0.0.1',dnsTarget,

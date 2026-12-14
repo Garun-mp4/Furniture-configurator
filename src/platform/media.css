@@ -1,0 +1,23 @@
+.pf .pf-library{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,255px),1fr));gap:16px}
+.pf .pf-library article{display:flex;flex-direction:column;align-items:stretch;justify-content:start;padding:14px;border:1px solid var(--line);border-radius:16px;overflow-wrap:anywhere;gap:12px}
+.pf .pf-library article[data-new]{border-color:#86b4e5;background:#f8fbff}
+.pf .pf-library article>.pf-row{margin-top:auto}
+.pf .pf-library small{display:block}
+.pf .pf-library img,.pf .pf-library .pf-doc,.pf .pf-proof{width:100%;height:174px;background:#f5f6f7;border-radius:10px;display:grid;place-items:center;object-fit:contain}
+.pf .pf-library .pf-doc svg{width:48px;height:48px;color:#859db4}
+.pf .pf-proof{height:245px}
+.pf .pf-modal video{width:100%;max-height:300px}
+.pf .pf-modal figure{margin:0;text-align:center;flex:1}
+.pf .pf-modal figure img{width:100%;object-fit:contain;height:140px;border-radius:12px}
+.pf .pf-bench-layout{display:grid;grid-template-columns:1.13fr 1fr;gap:22px;align-items:start}
+.pf .pf-bench-layout>div:first-child{position:sticky;top:0;display:grid;gap:18px}
+.pf .pf-glb-scene{position:relative;width:100%;height:clamp(240px,36svh,410px);overflow:hidden;border-radius:16px;background:#f4f7f9}
+.pf .pf-glb-scene.phone{max-width:360px;justify-self:center;outline:6px solid #253140;height:410px;margin:6px auto}
+.pf .pf-glb-scene canvas{width:100%;height:100%;touch-action:none;display:block;cursor:grab}
+.pf .pf-glb-scene canvas:active{cursor:grabbing}
+.pf .pf-glb-scene>div{position:absolute;inset:0;display:grid;place-content:center;text-align:center;justify-items:center;gap:14px;background:#f3f6f9;padding:16px}
+.pf .pf-measure{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.pf .pf-measure>div{display:grid;gap:3px;padding:8px 10px;background:#f4f7fa;border-radius:12px}
+.pf .pf-measure b{font-size:clamp(14px,1.3vw,17px)}
+.pf progress{width:100%;max-width:100%;accent-color:#0960bc}
+@media(max-width:850px){.pf .pf-bench-layout{grid-template-columns:1fr}.pf .pf-bench-layout>div:first-child{position:static}.pf .pf-measure{gap:4px}.pf .pf-measure>div{padding:7px}.pf .pf-modal.pf-wide{padding:15px}.pf .pf-bench-layout .pf-toolbar{align-items:flex-end}}

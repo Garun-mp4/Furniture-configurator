@@ -103,9 +103,9 @@ export function startingSite(name:string,notify:string):Draft{
     ]
   }
 }
-export type ModelMeta={size:[number,number,number];slots:string[];triangles:number;scale:number;rot:[number,number,number];offset:number;wall:boolean;height:number;originalSize:[number,number,number];bounds:[number,number,number,number,number,number]}
+export type ModelMeta={memory?:number;parts?:number;size:[number,number,number];slots:string[];triangles:number;scale:number;rot:[number,number,number];offset:number;wall:boolean;height:number;originalSize:[number,number,number];bounds:[number,number,number,number,number,number]}
 export type PublicProduct=Omit<Product,'cost'|'markup'> & {base:number|null}
-export type Showroom=Omit<Draft,'notify'|'tariff'|'products'> & {products:PublicProduct[];models:Record<string,ModelMeta>;release:number;company:string;slug:string;theme:string;accepting:boolean;limited:boolean;preview:boolean}
+export type Showroom=Omit<Draft,'notify'|'tariff'|'products'> & {products:PublicProduct[];models:Record<string,ModelMeta>;grant?:string;release:number;company:string;slug:string;theme:string;accepting:boolean;limited:boolean;preview:boolean}
 export type QuoteLine={id:string;product:string;sku:string;name:string;amount:number|null;lines:{name:string;value:number}[];square:number}
 export type Quote={items:QuoteLine[];partial:boolean;total:number|null;delivery:number;assembly:number;release:number}
 export const labelAmount=(n:number|null)=>n===null?'По запросу':n.toLocaleString('ru-RU')+' ₽'

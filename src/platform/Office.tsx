@@ -3,6 +3,7 @@ import {Blocks,Box,ChartNoAxesCombined,CircleUserRound,Contact,Globe,House,Inbox
 import {Account,NewCompany,SignIn,Team} from './Account'
 import {Home,Setup} from './Setup'
 import {Catalog} from './Catalog'
+import {MediaLibrary} from './Uploads'
 import {Domains} from './Domains'
 import {Site} from './Site'
 import {Billing} from './Billing'
@@ -101,6 +102,7 @@ function Workspace({id,info,profile,refreshProfile}:{id:string;info:Info;profile
   const w:Workplace={data,info,profile,path,draft:(draft||data.draft||{timezone:company.timezone}) as Draft,edit,refresh,go,run:task.run,busy:task.busy,flush,
     site:company.site}
   const actions:Record<string,()=>ReactNode>={
+    media:()=><MediaLibrary w={w}/>,
     domains:()=><Domains w={w}/>,
     site:()=><Site w={w}/>,
     billing:()=><Billing w={w}/>,

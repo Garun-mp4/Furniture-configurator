@@ -17,7 +17,7 @@ export function Text({label,value,on,rows=3,maxLength=5000,help}:{label:string;v
   return <label className="pf-field"><span>{label}</span><textarea aria-label={label} rows={rows} maxLength={maxLength} value={value} onChange={e=>on(e.target.value)}/>{help&&<small>{help}</small>}</label>
 }
 export function Select<T extends string>({label,value,on,options,disabled}:{label:string;value:T;on:(v:T)=>void;options:Record<T,string>;disabled?:boolean}){
-  return <label className="pf-field"><span>{label}</span><select value={value} disabled={disabled} onChange={e=>on(e.target.value as T)}>{Object.entries<string>(options).map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></label>
+  return <label className="pf-field"><span>{label}</span><select aria-label={label} value={value} disabled={disabled} onChange={e=>on(e.target.value as T)}>{Object.entries<string>(options).map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></label>
 }
 export function Check({children,checked,on,required,disabled}:{children:ReactNode;checked:boolean;on:(v:boolean)=>void;required?:boolean;disabled?:boolean}){
   return <label className="pf-check"><input type="checkbox" checked={checked} disabled={disabled} required={required} onChange={e=>on(e.target.checked)}/><span>{children}</span></label>
