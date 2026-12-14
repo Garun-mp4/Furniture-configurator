@@ -5,6 +5,7 @@ import {uid,day,minute,hour,token} from './config'
 import {session,member,loginSession,logout,verifyOperator,verifyPassword,hashPassword,passwordSchema,emailSchema,phoneSchema,codeSchema,idSchema,sendCode,checkCode,consume,operator,mask} from './identity'
 import {startingSite,slugSchema,type Draft} from '../src/platform/schema'
 import {access,checkIdentity,stopRenewal} from './access'
+import {primaryUrl} from './domains'
 import {validateSite} from './sites'
 
 const credentials=z.object({email:emailSchema,password:passwordSchema})
@@ -143,6 +144,7 @@ export function teamRoutes(app:FastifyInstance,db:DB){
   app.post('/api/team/create',async req=>{
     const s=session(db,req),u=db.user(s.user_id)
     const {name,slug,policy}=z.object({name:z.string().trim().min(1).max(90),slug:slugSchema,policy:z.int(),accept:z.literal(true)}).parse(req.body)
+    ensure(slug+'.'+db.cfg.url.hostname!==db.cfg.dnsTarget,'Служебный адрес занят',409)
     ensure(policy===db.terms().id&&db.terms().price,'Условия обновились. Обновите страницу.',409)
     db.limit('company:'+u.id,6,day)
     const id=uid()
@@ -231,7 +233,7 @@ function companyDashboard(db:DB,req:FastifyRequest) {
   const {errors,warnings}=edit?validateSite(db,c):{errors:[],warnings:[]}
   const a=access(db,c)
   const usage=db.one('SELECT count(*) AS files,coalesce(sum(bytes),0) AS bytes FROM assets WHERE company=?',c.id)
-  return {company:{id:c.id,slug:c.slug,name:c.name,revision:c.revision,review:c.review,published:c.published,timezone:draft.timezone,theme:c.theme,paidUntil:c.paid_until,graceUntil:c.grace_until,auto:!!c.auto,accepted:c.accepted,paused:!!c.paused},
+  return {company:{id:c.id,site:primaryUrl(db,c),slug:c.slug,name:c.name,revision:c.revision,review:c.review,published:c.published,timezone:draft.timezone,theme:c.theme,paidUntil:c.paid_until,graceUntil:c.grace_until,auto:!!c.auto,accepted:c.accepted,paused:!!c.paused},
     access:a,role,policy:db.terms(c.policy),errors,warnings,usage,draft:edit?draft:undefined,
     members:db.all("SELECT u.id,u.email,u.email_ok,m.role,m.joined FROM members m JOIN users u ON m.user_id=u.id WHERE m.company=?",c.id),
     invites:owner?db.all('SELECT id,email,role,expires FROM invites WHERE company=? AND used IS NULL AND revoked IS NULL AND expires>?',c.id,db.now):[],

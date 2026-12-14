@@ -8,6 +8,7 @@ import {DB,ensure,Failure,type Company,decode} from './db'
 import {identityRoutes,teamRoutes} from './accounts'
 import {intakeRoutes,leadRoutes} from './leads'
 import {reports} from './reports'
+import {tenantForHost,domainRoutes,primaryUrl} from './domains'
 import {billingRoutes} from './billing'
 import {controlRoutes} from './admin'
 import {siteRoutes,resolveLink} from './sites'
@@ -28,11 +29,7 @@ export function storefront(db:DB,req:FastifyRequest) {
   ensure(access(db,c).visible,'Сайт не найден',404)
   return c
 }
-export function siteOrigin(db:DB,c:Company) {
-  const host=db.value<string>('SELECT host FROM domains WHERE company=? AND is_primary=1 AND verified IS NOT NULL AND tls>?',c.id,db.now-day*2)
-  if(host)return 'https://'+host
-  return db.cfg.local?db.cfg.url.origin+'/s/'+c.slug:db.cfg.url.protocol+'//'+c.slug+'.'+db.cfg.url.host
-}
+export const siteOrigin=primaryUrl
 export const escapeHtml=(s:string)=>s.replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[x]!)
 function appRoutes(app:FastifyInstance,db:DB,root:string){
   function html(res:FastifyReply,c?:Company,site?:Draft,path='',embed=false){
@@ -105,14 +102,12 @@ function hostContext(db:DB,req:FastifyRequest) {
   ensure(!path.includes('\\')&&!path.includes('%')&&!path.includes('..')&&!path.includes('//'),'Некорректный адрес')
   if(host===db.cfg.url.host)return
   const domain=host.split(':')[0]
-  const suffix='.'+db.cfg.url.hostname
-  const tenant=domain.endsWith(suffix)?db.value<string>('SELECT id FROM companies WHERE slug=? AND deleted IS NULL',domain.slice(0,-suffix.length)):
-    db.value<string>('SELECT company FROM domains WHERE host=? AND verified IS NOT NULL AND tls>?',domain,db.now-day*2)
+  const tenant=tenantForHost(db,domain)
   ensure(tenant,'Неизвестный адрес',404)
   const c=db.company(tenant)
   ensure(access(db,c).visible,'Сайт недоступен',404)
   req.storefront=c.id
-  ensure(path.startsWith('/api/store/'+c.slug+'/')||/^\/(?:assets|models|interiors|page)\//.test(path)||['/','/robots.txt','/sitemap.xml','/edit','/embed','/form','/privacy','/floor.jpg','/forest.hdr','/mark.svg','/mark-light.svg','/favicon.ico'].includes(path),'Недоступно на этой витрине',404)
+  ensure(path.startsWith('/api/store/'+c.slug+'/')||/^\/(?:assets|models|interiors|page)\//.test(path)||['/','/robots.txt','/sitemap.xml','/edit','/embed','/form','/privacy','/floor.jpg','/forest.hdr','/mark.svg','/mark-light.svg','/favicon.ico','/widget.js'].includes(path),'Недоступно на этой витрине',404)
 }
 export async function server(db:DB,root=resolve('dist')){
   const app=Fastify({logger:false,trustProxy:db.cfg.trustProxy,bodyLimit:2_000_000,requestTimeout:30000})
@@ -155,7 +150,7 @@ export async function server(db:DB,root=resolve('dist')){
     app.get('/*',async(req,res)=>{
       const file=req.url.split('?')[0].slice(1)
       if(file==='favicon.ico')return res.code(204).send()
-      ensure(/^(?:(?:assets|models|interiors|share|help)\/[a-zA-Z0-9_.\/-]+|floor.jpg|forest.hdr|mark(?:-light)?.svg)$/.test(file)&&!file.endsWith('.html'),'Не найдено',404)
+      ensure(/^(?:(?:assets|models|interiors|share|help)\/[a-zA-Z0-9_.\/-]+|widget\.js|floor.jpg|forest.hdr|mark(?:-light)?.svg)$/.test(file)&&!file.endsWith('.html'),'Не найдено',404)
       if(file.startsWith('assets/'))res.header('Cache-Control','public, max-age=31536000, immutable')
       return res.sendFile(file)
     })
@@ -170,6 +165,7 @@ export async function server(db:DB,root=resolve('dist')){
   reports(app,db)
   controlRoutes(app,db)
   billingRoutes(app,db)
+  domainRoutes(app,db)
   app.get('/api/store/:slug/site',async req=>{
     const c=storefront(db,req)
     return publicSite(db,c,release(db,c))

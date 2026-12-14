@@ -34,7 +34,7 @@ export type Info={policy:Policy;local:boolean;origin:string}
 export type Profile={user:{id:string;email:string;email_ok:boolean;phone:string};sessions:Session[];companies:{id:string;name:string;slug:string;role:Role}[];invites:{id:string;role:Role;name:string;expires:number}[]}
 export type Session={id:string;agent:string;created:number;last_seen:number;expires:number;current:boolean}
 export type Dash={
-  company:{id:string;name:string;slug:string;revision:number;review:string;published:number|null;timezone:string;theme:string;paidUntil:number;graceUntil:number;auto:boolean;accepted:number;paused:boolean}
+  company:{id:string;site:string;name:string;slug:string;revision:number;review:string;published:number|null;timezone:string;theme:string;paidUntil:number;graceUntil:number;auto:boolean;accepted:number;paused:boolean}
   role:Role;policy:Policy;access:ReturnType<typeof rights>;errors:{tab:string;message:string}[];warnings:{tab:string;message:string}[]
   members:{id:string;email:string;email_ok:number;role:Role;joined:number}[]
   invites:{id:string;email:string;role:Role;expires:number}[]

@@ -70,7 +70,14 @@ export const tariffSchema=z.object({
   area:z.record(finish,z.number().positive().max(10000000)),
   rates:z.record(z.enum(Object.keys(rates) as (keyof typeof rates)[]),z.number().min(0).max(10000000))
 }).refine(t=>t.rates.thickness>=1&&t.rates.thickness<=100&&t.rates.back<=10&&t.rates.assembly>=1&&t.rates.assembly<=10,'Проверьте толщину и коэффициенты')
+export const defaultLabels={
+  all:'Все',search:'Поиск по каталогу',nothing:'По вашему запросу ничего не нашлось.',privacy:'Конфиденциальность',
+  privacyTitle:'Политика конфиденциальности',open:'Открыть двери',close:'Закрыть двери',play:'Смотреть видео',pause:'Пауза',
+  variant:'Исполнение',width:'Ширина',menu:'Меню',rotate:'Повернуть изделие',contact:'Написать в чат',form:'Выбрать изделие'
+}
+export type ShopLabel=keyof typeof defaultLabels
 export const draftSchema=z.object({
+  labels:z.partialRecord(z.enum(Object.keys(defaultLabels) as ShopLabel[]),text).optional(),
   name:text.max(90),phone:text.max(32),email:text,notify:text,timezone:text.refine(t=>{try{new Intl.DateTimeFormat('ru',{timeZone:t});return true}catch{return false}},'Укажите часовой пояс'),
   zones:z.array(zoneSchema).max(1000),address:text,logo:asset,icon:asset,accent:hex,paper:hex,ink:hex,
   font:z.enum(['Inter','Georgia','Arial']),title:text,description:body.max(380),cover:asset,footer:body,

@@ -60,6 +60,7 @@ export function config(env: NodeJS.ProcessEnv = process.env){
     local,mode,dir:directory,file:join(directory,'forma.sqlite'),key:Buffer.from(key,'base64url'),url,
     port:z.coerce.number().int().min(1).max(65535).parse(env.PORT||url.port||3080),
     host:local?'127.0.0.1':env.HOST||'127.0.0.1',dnsTarget,
+    certPort:env.FORMA_CERT_PORT?z.coerce.number().int().min(1024).max(65535).parse(env.FORMA_CERT_PORT):0,
     trustProxy:local?false:env.TRUST_PROXY||false,
     sms:local?'':env.SMS_RU_KEY, from:env.MAIL_FROM, smtp:local?'':env.SMTP_URL,
     telegram:local?'':env.TELEGRAM_TOKEN,

@@ -1,0 +1,15 @@
+.pf .pf-page-builder{display:grid;grid-template-columns:minmax(275px,.75fr) minmax(0,1.8fr);gap:20px;align-items:start}
+.pf .pf-block-list{max-height:68svh;overflow:auto;scrollbar-width:thin;padding-right:2px}
+.pf .pf-block-tab{border-radius:14px;padding:12px;border:1px solid transparent;display:grid;gap:12px}
+.pf .pf-block-tab[data-active=true]{border-color:#b1cef0;background:#f0f7ff}
+.pf .pf-block-tab .pf-link{padding:0;text-align:left;justify-content:flex-start;align-items:flex-start;display:flex;flex-direction:column;gap:4px;line-height:1.35;white-space:normal;word-break:break-word}
+.pf .pf-block-tab .pf-row{gap:4px}
+.pf .pf-block-tab .pf-row button{min-height:34px;padding:7px;flex:1}
+.pf .pf-style-sample{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;padding:28px}
+.pf .pf-style-sample strong{font-size:30px}
+.pf .pf-style-sample span{border-radius:28px;padding:12px 24px}
+.pf .pf-marker-map{position:relative}
+.pf .pf-marker-map img{width:100%;display:block;cursor:crosshair;border-radius:16px}
+.pf .pf-marker-map button{position:absolute;transform:translate(-50%,-50%);border-radius:50%;min-height:36px;width:36px}
+@media(min-width:901px){.pf .pf-page-builder>section:first-child{position:sticky;top:10px}}
+@media(max-width:900px){.pf .pf-page-builder{grid-template-columns:1fr}.pf .pf-block-list{max-height:45svh}}

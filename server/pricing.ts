@@ -1,5 +1,5 @@
 import {calculate} from '../src/core/price'
-import type {Item, Project} from '../src/core/model'
+import {finishes,type Item,type Project} from '../src/core/model'
 import {checkItem,checkProject,productItem,selectedVariant,type Models} from '../src/platform/products'
 import type {Draft,Product,Quote,QuoteLine,Showroom} from '../src/platform/schema'
 import {DB,ensure,decode,type Company} from './db'
@@ -29,7 +29,7 @@ export function priceLine(item:Item,p:Product,s:Snapshot):QuoteLine{
   const surfaces=item.asset?Object.values(item.slots||{}):[item.body,item.front,...(item.mode==='none'?[]:item.doors.map(d=>d.mat))]
   for(const mat of new Set(surfaces)){
     const extra=p.extras[mat]
-    if(extra)row.lines.push({name:'Доплата за отделку · '+mat,value:extra})
+    if(extra)row.lines.push({name:'Доплата за отделку · '+finishes[mat][0],value:extra})
   }
   row.amount=row.lines.reduce((a,b)=>a+b.value,0)
   ensure(Number.isSafeInteger(row.amount)&&row.amount>0&&row.amount<=1_000_000_000,'Проверьте цену и коэффициенты')
@@ -61,6 +61,6 @@ export function publicSite(db:DB,c:Company,s:Snapshot,preview=false,version=c.pu
     products:products.filter(p=>p.status==='available').map(p=>{
       const {cost,markup,...data}=p
       const base=priceLine(productItem(p,s.models),p,s).amount
-      return {...data,base}
+      return {...data,price:data.priceMode==='fixed'?data.price:null,base}
     }),models:s.models,accepting:!preview&&permission.accepting,limited:!preview&&!permission.edit}
 }

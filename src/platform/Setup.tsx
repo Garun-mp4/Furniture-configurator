@@ -83,12 +83,12 @@ export function Publish({w,fix}:{w:Workplace;fix?:(text:string)=>void}){
   const data=w.data,owner=data.role==='owner'
   const latest=issues??data.errors
   function request(action:string,source?:number){
-    if(['publish','unpublish','rollback'].includes(action)&&!confirm(action==='unpublish'?'Снять сайт с публикации? Все ссылки на витрину перестанут работать.':action==='rollback'?'Вернуть версию '+source+' вместе с ценами? Заявки и доступ сохранятся.':'Опубликовать текущую версию сайта и каталога для покупателей?'))return
+    if(['publish','unpublish','rollback','contacts'].includes(action)&&!confirm(action==='contacts'?'Опубликовать только новые контакты?':action==='unpublish'?'Снять сайт с публикации? Все ссылки на витрину перестанут работать.':action==='rollback'?'Вернуть версию '+source+' вместе с ценами? Заявки и доступ сохранятся.':'Опубликовать текущую версию сайта и каталога для покупателей?'))return
     w.run(async()=>{
       const revision=await w.flush()
       const result=await api<{id?:number;url?:string;errors?:typeof latest;warnings?:typeof warnings}>(w.path+'/site',{revision,action,source})
       if(result.errors){show(result.errors);warn(result.warnings||[])}
-      if(result.url)set(result.url)
+      if(result.url){set(result.url);w.refresh()}
       if(!['validate','preview'].includes(action)){show(undefined);w.refresh()}
     },action==='validate'?'Проверка завершена':action==='preview'?'Приватная ссылка действует три дня':'Состояние сайта обновлено')
   }

@@ -1,7 +1,8 @@
 import {DB,ensure,decode,json,type Company} from './db'
+import {obviousBadUrl,verifyLinks} from './links'
 import {access,checkIdentity} from './access'
-import {draftSchema,contrast, type Draft,type ModelMeta,type Block} from '../src/platform/schema'
-import {checkProduct,productItem, type Models} from '../src/platform/products'
+import {draftSchema,contrast, type Draft,type ModelMeta,type Block,type Showroom} from '../src/platform/schema'
+import {checkProduct,productItem,checkProject,roomWith,dimension,type Models} from '../src/platform/products'
 import {priceLine,release,type Snapshot} from './pricing'
 import {emailSchema,phoneSchema} from './identity'
 import {member} from './identity'
@@ -23,7 +24,11 @@ export function activeAssets(site:Draft){
   return media
 }
 export function storefrontDraft(site:Draft):Draft{
-  return {...site,notify:'',blocks:site.blocks.filter(b=>!b.hidden),
+  const blocks=site.blocks.filter(b=>!b.hidden).map(b=>({...b,entries:b.entries.filter(e=>e.label||e.image||e.product||e.description)})).filter(b=>{
+    if(['faq','reviews','benefits','steps','gallery'].includes(b.kind))return b.entries.length>0
+    return !!(b.title||b.subtitle||b.button||b.media||b.entries.length||['contacts','hero','catalog','categories','try','rooms','form','atelier'].includes(b.kind))
+  })
+  return {...site,notify:'',blocks,
     products:site.products.filter(p=>p.status==='available').map(p=>({...p,variants:p.variants.filter(v=>v.enabled)}))}
 }
 export type Issue={tab:string;message:string}
@@ -41,6 +46,9 @@ export function validateSite(db:DB,c:Company,draft=decode<Draft>(c.draft)){
   if(new Set(draft.zones.map(z=>z.id)).size!==draft.zones.length)problem('Повторяются территории. Исключения задаются отдельно.')
   if(!draft.consent||!draft.privacy)problem('Добавьте согласие на обработку данных и политику конфиденциальности')
   if(!db.terms(c.policy).price)problem('Владелец платформы ещё не опубликовал условия продолжения','billing')
+  const zoneNames=draft.zones.map(z=>(z.city.toLocaleLowerCase('ru')+'|'+z.region.toLocaleLowerCase('ru')).replace(/ё/g,'е').replace(/\s+/gu,' '))
+  if(new Set(zoneNames).size!==zoneNames.length)problem('Один и тот же город и регион добавлены дважды. Уточните зону.')
+  for(const p of draft.products.filter(p=>p.status==='available'))if(p.variants.length&&!p.variants.some(v=>v.enabled))problem(p.sku+' · нет доступных вариантов','catalog')
   const site=storefrontDraft(draft)
   const models:Models={}
   const assets=db.all<{id:string;kind:string;meta:string;state:string;confirmed:number;archived:number}>('SELECT id,kind,meta,state,confirmed,archived FROM assets WHERE company=?',c.id)
@@ -73,6 +81,8 @@ export function validateSite(db:DB,c:Company,draft=decode<Draft>(c.draft)){
   }
   if(site.products.length&&!priced)problem('Хотя бы одному товару нужна рассчитанная цена','catalog')
   if(!site.blocks.length)problem('Добавьте видимый блок','site')
+  if(site.pages.some(p=>!p.title||!p.body||p.id==='privacy'))problem('Укажите название и текст каждой страницы. Адрес privacy зарезервирован.','site')
+  if(site.cta.length>36||Object.values(site.labels||{}).some(v=>v&&v.length>65))warnings.push({tab:'site',message:'Сократите длинные подписи в шапке или подсказках.'})
   if(!site.cta)problem('Заполните подпись главной кнопки','site')
   if(contrast(site.paper,site.ink)<4.5||contrast(site.accent,'#ffffff')<4.5)warnings.push({tab:'site',message:'Малый контраст. Рекомендуется не меньше 4,5 к 1.'})
   for(const b of site.blocks){
@@ -83,29 +93,56 @@ export function validateSite(db:DB,c:Company,draft=decode<Draft>(c.draft)){
       if(!site.products.some(p=>p.id===id))issue('Товар недоступен. Выберите замену.')
     }
     if(![b.poster,...b.entries.map(e=>e.image)].every(image))issue('Постер и карточки должны быть изображениями')
-    if(b.media&&b.mode==='photo'&&!image(b.media))issue('Выберите фотографию')
+    if(b.media&&(b.kind!=='hero'||b.mode==='photo')&&!image(b.media))issue('Выберите фотографию')
+    if(b.kind==='hero'&&b.mode==='interactive'&&b.media)issue('Интерактивная модель добавляется через каталог')
+    if(b.kind==='gallery'&&b.entries.some(e=>!e.image||!e.product))issue('Укажите фотографию и изделие для каждой работы')
+    if(['faq','reviews'].includes(b.kind)&&b.entries.some(e=>!e.label||!e.description))issue('Карточки должны содержать заголовок и текст')
+    if(b.kind==='rooms'&&b.entries.some(e=>!b.products.includes(e.product)||!b.media))issue('Метки требуют фото и товара из состава комнаты')
     const p=site.products.find(p=>p.id===b.products[0])||site.products[0]
     if(b.mode==='video'){
+      if(b.kind!=='hero'||b.frames.length&&(b.frames[0].time!==0||p?.variants.find(v=>v.id===b.variant)?.finish))issue('Первый кадр должен начинаться с нуля, у изделия нужен выбор отделки')
       if(!b.media||!assets.some(a=>a.id===b.media&&a.kind==='video')||!b.poster)issue('Добавьте видео и постер')
       const video=assets.find(a=>a.id===b.media)
       const seconds=video?decode<{duration:number}>(video.meta).duration:0
       if(b.frames.some((f,i)=>!p?.finishes.includes(f.finish)||f.time>=seconds||(i>0&&f.time<=b.frames[i-1].time)))issue('Проверьте порядок и время кадров, доступность отделок')
     }
-    if(b.kind==='rooms'&&!b.products.length)issue('Укажите состав комнаты')
+    if(b.kind==='rooms'){
+      if(!b.products.length)issue('Укажите состав комнаты')
+      else try{
+        const items=b.products.map(id=>productItem(site.products.find(o=>o.id===id)!,models))
+        const room=roomWith({company:c.id,release:0} as Showroom,items)
+        checkProject(room,c.id,site.products,models)
+      }catch{issue('Проверьте состав и размещение мебели')}
+    }
     if(b.finish&&!p?.finishes.includes(b.finish))issue('Выберите доступную отделку')
     if(b.variant&&!p?.variants.some(v=>v.id===b.variant))issue('Выберите доступный вариант')
-    if(b.width&&p&&(p.template==='glb'||b.width<p.w.min||b.width>p.w.max||(b.width-p.w.min)%p.w.step!==0))issue('Проверьте стартовую ширину')
-    if(b.link&&new URL(b.link).hostname===db.cfg.url.hostname&&!new URL(b.link).pathname.startsWith('/s/'+c.slug+'/'))issue('Проверьте ссылку на витрину')
+    if(b.width&&p)try{
+      const dim=dimension(p,'w',b.variant)
+      if(p.template==='glb'||b.width<dim.min||b.width>dim.max||(b.width-dim.min)%dim.step!==0)issue('Проверьте стартовую ширину')
+    }catch{issue('Выберите доступный размер варианта')}
+    if(b.kind==='hero'&&b.mode==='video'&&b.frames.length&&p?.template==='glb'&&b.frames.some(f=>!p.slots.some(s=>s.finishes.includes(f.finish))))issue('Для кадров нужны соответствующие материалы модели')
+    if(b.link){
+      const u=new URL(b.link)
+      if(obviousBadUrl(u))issue('Укажите публичный HTTPS-адрес')
+      if(u.host===db.cfg.url.host){
+        const root='/s/'+c.slug
+        const part=u.pathname.slice(root.length).replace(/\/$/,'')
+        if(!u.pathname.startsWith(root)||!['','/edit','/privacy','/form',...site.pages.map(p=>'/page/'+p.id)].includes(part))issue('Проверьте ссылку на витрину')
+      }
+    }
   }
   return {errors,warnings,snapshot}
 }
 export function saveDraft(db:DB,c:Company,user:string,draft:Draft,revision:number) {
-  ensure(!c.blocked,'Доступ ограничен',403)
   ensure(new Set(draft.products.map(p=>p.id)).size===draft.products.length,'Повтор идентификатора изделия')
   ensure(new Set(draft.blocks.map(b=>b.id)).size===draft.blocks.length,'Повтор блока')
   ensure(new Set(draft.pages.map(b=>b.id)).size===draft.pages.length,'Повтор страницы')
   ensure(draft.blocks.every(b=>b.kind!=='atelier'||c.theme==='atelier'),'Авторская секция недоступна',403)
   const prior=decode<Draft>(c.draft)
+  if(!access(db,c).edit){
+    const fixed=(data:Draft)=>draftSchema.parse({...data,phone:'',email:'',address:'',chat:'',notify:''})
+    ensure(json(fixed(prior))===json(fixed(draft)),'Доступно изменение контактов. Для остальных правок продлите подписку.',423)
+  }
   const delta=draft.products.flatMap(p=>{
     const old=prior.products.find(a=>a.id===p.id)
     return json(old)===json(p)?[]:[{product:p.id,sku:p.sku,from:old?.price,to:p.price,status:p.status}]
@@ -182,6 +219,21 @@ export function siteRoutes(app:FastifyInstance,db:DB){
     if(action==='publish'||action==='rollback')db.tx(()=>checkIdentity(db,c))
     const current=db.company(c.id)
     const {errors,warnings,snapshot}=validateSite(db,current)
+    if(action==='validate'||action==='publish'||action==='rollback'){
+      const toCheck=action==='rollback'&&source?release(db,c,source).site:snapshot.site
+      if((!errors.length||action==='rollback')&&toCheck.blocks.some(b=>b.link)){
+        const external=await verifyLinks(db,c.id,toCheck)
+        const latest=member(db,req,action==='validate'?['owner','editor']:['owner']).c
+        ensure(latest.revision===revision&&latest.published===c.published,'Сайт изменился. Обновите страницу.',409)
+        if(action!=='validate'){
+          const fresh=validateSite(db,latest,{...toCheck,notify:draft.notify}).errors
+          ensure(!fresh.length,fresh[0]?.message||'Проверьте настройки',422,fresh)
+          ensure(!external.errors.length,external.errors[0]?.message||'Проверьте ссылки',422,external.errors)
+        }
+        errors.push(...external.errors)
+        warnings.push(...external.warnings)
+      }
+    }
     if(action==='validate')return {errors,warnings}
     if(action==='preview'){
       const technical=errors.filter(e=>['site','media','catalog'].includes(e.tab))

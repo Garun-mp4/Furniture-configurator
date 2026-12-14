@@ -3,6 +3,8 @@ import {Blocks,Box,ChartNoAxesCombined,CircleUserRound,Contact,Globe,House,Inbox
 import {Account,NewCompany,SignIn,Team} from './Account'
 import {Home,Setup} from './Setup'
 import {Catalog} from './Catalog'
+import {Domains} from './Domains'
+import {Site} from './Site'
 import {Billing} from './Billing'
 import {Leads} from './Leads'
 import {Reports,Connections} from './Reports'
@@ -81,6 +83,7 @@ function Workspace({id,info,profile,refreshProfile}:{id:string;info:Info;profile
     return state.pending
   }
   function edit(patch:Partial<Draft>){
+    if(data&&!data.access.edit&&Object.keys(patch).some(k=>!['phone','email','address','chat','notify'].includes(k))){setError('Сейчас можно обновить контакты или снять сайт с публикации. Остальные изменения требуют активного доступа.');return}
     const original=state.next||draft||data?.draft
     if(!original)return
     state.next={...original,...patch};setDraft(state.next)
@@ -96,8 +99,10 @@ function Workspace({id,info,profile,refreshProfile}:{id:string;info:Info;profile
   const allowed=Object.entries(tabs).filter(([,v])=>v[2].includes(data.role[0]))
   const active=allowed.some(([k])=>k===tab)?tab:'home'
   const w:Workplace={data,info,profile,path,draft:(draft||data.draft||{timezone:company.timezone}) as Draft,edit,refresh,go,run:task.run,busy:task.busy,flush,
-    site:info.local?info.origin+'/s/'+company.slug:'https://'+company.slug+'.'+location.host}
+    site:company.site}
   const actions:Record<string,()=>ReactNode>={
+    domains:()=><Domains w={w}/>,
+    site:()=><Site w={w}/>,
     billing:()=><Billing w={w}/>,
     leads:()=><Leads w={w}/>,
     analytics:()=><Reports w={w}/>,connections:()=><Connections w={w}/>,
