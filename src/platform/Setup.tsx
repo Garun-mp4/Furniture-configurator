@@ -18,6 +18,15 @@ export function Home({w}:{w:Workplace}){
     </div>
     {owner&&a.remaining<=1&&!a.paid&&!a.grace&&<div className="pf-card pf-item"><div><b>{a.remaining===1&&!c.paidUntil?'Осталось одно бесплатное обращение':'Приём новых проектов остановлен'}</b><p>Все полученные проекты доступны команде.</p></div><button onClick={()=>w.go('billing')}>Выбрать оплату</button></div>}
     {used>=.8*policy.storageMb&&w.data.role!=='manager'&&<div className="pf-item pf-card"><span>Использовано {Math.ceil(used/policy.storageMb*100)}% хранилища</span><button onClick={()=>w.go('media')}>Проверить файлы</button></div>}
+    {owner&&w.data.proposed&&<div className="pf-card pf-item"><p>Предложен новый тариф. До вашего решения действуют согласованные условия.</p><button onClick={()=>w.go('billing')}>Сравнить условия</button></div>}
+    {owner&&<details className="pf-card" open={usage.models.count>=policy.modelsPerDay*.8||usage.sms.count>=policy.smsPerDay*.8}>
+      <summary>Лимиты за сутки и хранилище</summary>
+      <p>Загрузки GLB · {usage.models.count} из {policy.modelsPerDay} {usage.models.expires?'· обновится '+date(usage.models.expires,c.timezone):''}</p>
+      <p>Попытки SMS · {usage.sms.count} из {policy.smsPerDay} {usage.sms.expires?'· обновится '+date(usage.sms.expires,c.timezone):''}</p>
+      <p>Файлы · {used.toFixed(1)} из {policy.storageMb} МБ</p>
+      {(usage.models.count>=policy.modelsPerDay*.8||usage.sms.count>=policy.smsPerDay*.8)&&<div className="pf-alert">Осталось мало ресурсов. Проверьте подключения или обратитесь в поддержку до достижения лимита.</div>}
+      <div className="pf-row"><button onClick={()=>w.go('connections')}>Проверить уведомления</button><button onClick={()=>w.go('media')}>Проверить медиатеку</button></div>
+    </details>}
     <div className="pf-split"><section className="pf-card pf-stack"><h2>Быстрые действия</h2>
       {c.published&&<External href={w.site}>Открыть витрину</External>}
       {w.data.role!=='manager'&&<><button className="pf-primary" onClick={()=>w.go('setup')}>Настроить витрину <ArrowRight/></button><button onClick={()=>w.go('catalog')}>Управлять каталогом</button></>}

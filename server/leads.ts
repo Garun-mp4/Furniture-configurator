@@ -40,8 +40,9 @@ function ensureOpen(db:DB,c:Company){
   return a
 }
 function eligible(db:DB,c:Company,phone:string){
-  const key=db.hash('phone',phone)
-  ensure(!db.one('SELECT 1 FROM members m JOIN users u ON u.id=m.user_id WHERE m.company=? AND u.phone_key=?',c.id,key),'Сотрудникам доступна тестовая отправка в предпросмотре.',403)
+  const phoneKey=db.hash('phone',phone)
+  const key=db.hash('contact:'+c.id,phoneKey)
+  ensure(!db.one('SELECT 1 FROM members m JOIN users u ON u.id=m.user_id WHERE m.company=? AND u.phone_key=?',c.id,phoneKey),'Сотрудникам доступна тестовая отправка в предпросмотре.',403)
   ensure(!db.one('SELECT 1 FROM quota WHERE company=? AND contact_key=? AND delta=-1',c.id,key),'Это обращение ранее рассмотрено. Свяжитесь с компанией напрямую.',422)
   return key
 }
@@ -75,7 +76,7 @@ function submit(db:DB,company:string,data:Submission){
     const c=db.company(company)
     const {a,zone,key,project,quote}=validate(db,c,data)
     const proof=proofOf(db,data.proof,company,'lead')
-    ensure(proof.address_key===key&&proof.subject==='buyer','Подтвердите новый номер телефона',403)
+    ensure(db.hash('contact:'+company,proof.address_key)===key&&proof.subject==='buyer','Подтвердите новый номер телефона',403)
     const {track}=db.open<Context>(proof.context,'context:'+proof.id)
     const existing=a.chargeQuota?db.value<string>('SELECT lead FROM quota WHERE company=? AND contact_key=? AND delta=1',company,key):undefined
     const lead=existing||uid()
@@ -160,15 +161,14 @@ export function leadRoutes(app:FastifyInstance,db:DB){
   const base='/api/team/:company'
   app.get(base+'/leads',async req=>{
     const {c}=member(db,req,['owner','manager'])
-    const q=z.object({find:z.string().max(90).optional(),from:z.coerce.number().optional(),to:z.coerce.number().optional(),source:z.string().optional(),manager:z.string().optional(),stage:z.string().optional()}).parse(req.query)
+    const q=z.object({from:z.coerce.number().optional(),to:z.coerce.number().optional(),source:z.string().optional(),manager:z.string().optional(),stage:z.string().optional()}).parse(req.query)
     let query='SELECT l.*,(SELECT count(*) FROM projects p WHERE p.company=l.company AND p.lead=l.id) AS versions FROM leads l WHERE company=? AND deleted IS NULL AND created BETWEEN ? AND ?'
     const args:(string|number)[]=[c.id,q.from??0,q.to??db.now]
     for(const field of ['manager','source','stage'] as const)if(q[field]){query+=' AND '+field+'=?';args.push(q[field])}
-    const search=q.find?.toLowerCase()
     return db.all<Lead&{versions:number}>(query+' ORDER BY created DESC',...args).map(l=>{
       const customer=db.open<Customer>(l.contact!,'lead:'+l.id)
       return {id:l.id,city:l.city,source:l.source,created:l.created,stage:l.stage,manager:l.manager,next_at:l.next_at,versions:l.versions,customer}
-    }).filter(l=>!search||[l.id,l.city,l.customer.name,l.customer.phone].join(' ').toLowerCase().includes(search))
+    })
   })
   function detail(req:FastifyRequest,owner=false){
     const {c,user,role}=member(db,req,owner?['owner']:['owner','manager'])
@@ -262,7 +262,7 @@ export function leadRoutes(app:FastifyInstance,db:DB){
         ensure(db.run('INSERT INTO quota(company,lead,contact_key,delta,reason,created) SELECT company,lead,contact_key,-1,?,? FROM quota WHERE lead=? AND company=? AND delta=1',reason,db.now,d.lead,c.id).changes,'Зачёт не найден')
         if(c.paid_once)db.notice(null,'Решение о компенсации',c.name+' · спор одобрен после оплаты. Рассмотрите отдельную компенсацию.','companies')
       }
-      activity(db,c.id,d.lead,'operator','decision',{decision,reason})
+      if(db.one('SELECT 1 FROM leads WHERE id=? AND company=? AND deleted IS NULL',d.lead,c.id))activity(db,c.id,d.lead,'operator','decision',{decision,reason})
       db.audit(c.id,'operator','dispute.'+decision,id,reason,{lead:d.lead})
       notify(db,c.id,approve?'Спор одобрен':'Спор отклонён',reason,'leads',true)
       return {ok:true}

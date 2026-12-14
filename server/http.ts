@@ -10,6 +10,7 @@ import {intakeRoutes,leadRoutes} from './leads'
 import {reports} from './reports'
 import {tenantForHost,domainRoutes,primaryUrl} from './domains'
 import {serviceRoutes} from './production'
+import {privacyRoutes} from './privacy'
 import {mediaRoutes,mediaGrant} from './assets'
 import {billingRoutes} from './billing'
 import {controlRoutes} from './admin'
@@ -64,7 +65,7 @@ function appRoutes(app:FastifyInstance,db:DB,root:string){
   }
   app.get('/configurator',async(req,res)=>res.redirect('/configurator/'+(req.url.includes('?')?'?'+req.url.split('?')[1]:'')))
   app.get('/configurator/',async(req,res)=>res.sendFile('configurator/index.html'))
-  for(const path of ['/business','/app','/control','/project','/preview','/editor','/payment','/payment/local']){
+  for(const path of ['/business','/data','/app','/control','/project','/preview','/editor','/payment','/payment/local']){
     app.get(path,async(req,res)=>html(res))
   }
   for(const path of ['/s/:slug','/s/:slug/*']){
@@ -170,6 +171,7 @@ export async function server(db:DB,root=resolve('dist')){
   domainRoutes(app,db)
   mediaRoutes(app,db)
   serviceRoutes(app,db)
+  privacyRoutes(app,db)
   app.get('/api/store/:slug/site',async req=>{
     const c=storefront(db,req)
     return publicSite(db,c,release(db,c))

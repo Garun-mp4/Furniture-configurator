@@ -4,8 +4,10 @@ import {processAsset} from './assetWorker'
 import {domainCycle} from './domains'
 import {billingCycle} from './renewals'
 import {minute} from './config'
+import {maintenance} from './retention'
 
 export async function cycle(db:DB,max=100){
+  maintenance(db)
   await billingCycle(db)
   await domainCycle(db)
   await runJobs(db,undefined,max)
@@ -35,5 +37,6 @@ export function startWorkers(db:DB){
   start('media',()=>processAsset(db),1500)
   start('domains',()=>domainCycle(db),minute)
   start('billing',()=>billingCycle(db),15000)
+  start('retention',async()=>maintenance(db),minute)
   return async()=>{for(const t of handles)clearInterval(t);await Promise.allSettled([...promises])}
 }

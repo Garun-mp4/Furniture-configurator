@@ -220,6 +220,7 @@ function CompanyPage(p:Props&{c:Company}){
       </section>
       <section className="pf-card pf-stack">
         <h2>Условия и платежи</h2><h3>{d.policy.name} · {money(c.price)} · скидка {c.discount}%</h3>
+        {c.proposed&&<div className="pf-alert">Предложена версия № {c.proposed}. До решения компании действует версия № {c.policy}.</div>}
         <p>Доступ до {date(c.paidUntil)} · льгота до {date(c.graceUntil)}</p>
         <p>{c.auto?'Автоплатёж '+date(c.paidUntil):'Продление вручную'}</p>
         {c.billing&&<p>{c.billing.name} · ИНН {c.billing.inn}</p>}
@@ -263,7 +264,7 @@ function Manage(p:Props&{c:Company}){
     bonus:['Выдать бонус','Добавятся отдельные бесплатные места до первой оплаты.','Количество мест'],
     extend:['Продлить вручную','Оплаченный режим будет продлён без платежа. Тест завершится. Дата следующего продления сдвинется.','Дней'],
     discount:['Назначить скидку','Изменится стоимость следующего месяца. Автопродление нужно подключить заново.','Скидка, %'],
-    policy:['Назначить тариф','Изменятся лимиты, цена и правила. История сохраняется, может измениться доступ. Автопродление отключится.','Версия тарифа'],
+    policy:['Предложить тариф','До принятия владельцем компании останутся прежние условия и списания. При согласии изменятся лимиты и цена, автопродление остановится. Выбор текущей версии отзовёт предложение.','Версия тарифа'],
     approve:['Разрешить тест','Приём возобновится в пределах оставшейся квоты. Списание не изменится.'],
     deny:['Отклонить тест','Бесплатный приём приостановится. Подписка и сайт останутся.'],
     atelier:['Открыть тему Atelier','Разрешает индивидуальную тему в редакторе. Опубликованная версия сохранится.'],
@@ -292,6 +293,8 @@ function Tariffs(p:Props){
       </div>
       <Text label="Возможности" value={policy.features} maxLength={1500} on={features=>set({...policy,features})}/>
       <Text label="Условия обслуживания" value={policy.terms} rows={6} maxLength={12000} on={terms=>set({...policy,terms})}/>
+      <Text label="Политика обработки данных аккаунта" value={policy.privacy} rows={5} maxLength={30000} on={privacy=>set({...policy,privacy})}/>
+      <Text label="Отдельное согласие на обработку данных аккаунта" value={policy.consent} rows={4} maxLength={20000} on={consent=>set({...policy,consent})}/>
       <Decision p={p} title="Опубликовать условия" path="policy" payload={{policy}} effect={'Цена для новых регистраций '+money(policy.price)+'. Действующие компании и их списания сохранят прежние условия.'}/>
     </div>
     <div className="pf-card"><h2>Версии</h2>

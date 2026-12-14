@@ -46,7 +46,8 @@ try{
   await page.getByText('Создать витрину').click()
   const email='join@example.test'
   await fill('Электронная почта',email);await fill('Пароль',token())
-  await page.getByRole('checkbox').check()
+  await page.getByLabel('Принимаю условия сервиса').check()
+  await page.getByLabel('Согласен на обработку данных для регистрации').check()
   await click('Зарегистрироваться')
   await fill('Название компании','Мастерская дерева')
   await page.getByPlaceholder('mebel').fill('master-test')

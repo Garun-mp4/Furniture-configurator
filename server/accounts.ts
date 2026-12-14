@@ -20,15 +20,18 @@ export function identityRoutes(app:FastifyInstance,db:DB){
       const row=db.one<{id:string;password:string}>('SELECT id,password FROM users WHERE email=?',email)
       let id=row?.id
       if(name==='register'){
-        const accepted=z.object({accept:z.literal(true),policy:z.int()}).parse(req.body)
+        const accepted=z.object({accept:z.literal(true),personal:z.literal(true),policy:z.int()}).parse(req.body)
         ensure(accepted.policy===db.terms().id,'Условия изменились. Обновите страницу.',409)
         ensure(db.terms().price,'Регистрация откроется после публикации тарифа',503)
+        ensure(db.terms().privacy&&db.terms().consent,'Регистрация откроется после публикации политики и согласия.',503)
         const hash=await hashPassword(password)
         id=uid()
         const user=id
         db.tx(()=>{
+          ensure(accepted.policy===db.terms().id,'Условия изменились. Обновите страницу.',409)
           ensure(db.run('INSERT OR IGNORE INTO users(id,email,password,created,changed) VALUES(?,?,?,?,?)',user,email,hash,db.now,db.now).changes,'Используйте вход или восстановление доступа',409)
           db.consent(null,user,'registration',accepted.policy,true)
+          db.consent(null,user,'personal',accepted.policy,true)
         })
       }else{
         const good=await verifyPassword(password,row?.password)
@@ -149,6 +152,7 @@ export function teamRoutes(app:FastifyInstance,db:DB){
     db.limit('company:'+u.id,6,day)
     const id=uid()
     db.tx(()=>{
+      ensure(!db.one('SELECT 1 FROM retired_slugs WHERE fingerprint=?',db.hash('slug',slug)),'Адрес занят',409)
       ensure(db.run('INSERT OR IGNORE INTO companies(id,slug,name,created,updated,draft,policy,accepted) VALUES(?,?,?,?,?,?,?,?)',id,slug,name,db.now,db.now,json(startingSite(name,u.email)),policy,db.now).changes,'Адрес занят',409)
       db.run("INSERT INTO members VALUES(?,?,'owner',?)",id,u.id,db.now)
       db.consent(id,u.id,'terms',policy,true)
@@ -171,6 +175,23 @@ export function teamRoutes(app:FastifyInstance,db:DB){
     })
   })
   const base='/api/team/:company'
+  app.post(base+'/policy',async req=>{
+    const {c,user}=member(db,req,['owner'])
+    const d=z.object({version:z.int(),accept:z.boolean(),confirm:z.literal(true),amount:z.int().positive()}).parse(req.body)
+    return db.tx(()=>{
+      ensure(c.proposed_policy===d.version,'Предложение изменилось. Обновите условия.',409)
+      const next=db.terms(d.version)
+      ensure(next.price&&d.amount===Math.round(next.price*(100-c.discount)/100),'Сумма изменилась. Проверьте предложение ещё раз.',409)
+      if(d.accept){
+        ensure(!db.one("SELECT 1 FROM payments WHERE company=? AND state IN ('creating','pending','review')",c.id),'Сначала завершите сверку текущего счёта.',409)
+        stopRenewal(db,c,user.id,'Принята новая версия тарифа')
+        db.run('UPDATE companies SET policy=?,accepted=?,proposed_policy=NULL WHERE id=?',d.version,db.now,c.id)
+      }else db.run('UPDATE companies SET proposed_policy=NULL WHERE id=?',c.id)
+      db.consent(c.id,user.id,'terms',d.version,d.accept,{amount:d.amount})
+      db.audit(c.id,user.id,'policy.decision',String(d.version),d.accept?'Новые условия приняты':'Предложение отклонено',{before:c.policy,version:d.version,amount:d.amount})
+      return {ok:true}
+    })
+  })
   app.post(base+'/appeal',async req=>{
     const {c,user}=member(db,req,['owner'])
     const {appeal}=z.object({appeal:z.string().trim().min(5).max(2000)}).parse(req.body)
@@ -232,9 +253,10 @@ function companyDashboard(db:DB,req:FastifyRequest) {
   const draft=decode<Draft>(c.draft),edit=role!=='manager',owner=role==='owner',sales=role!=='editor'
   const {errors,warnings}=edit?validateSite(db,c):{errors:[],warnings:[]}
   const a=access(db,c)
-  const usage=db.one('SELECT count(*) AS files,coalesce(sum(bytes),0) AS bytes FROM assets WHERE company=?',c.id)
+  const usage={...db.one('SELECT count(*) AS files,coalesce(sum(bytes),0) AS bytes FROM assets WHERE company=?',c.id),models:db.usage('glb-upload:'+c.id),sms:db.usage('sms:'+c.id)}
+  const proposed=owner&&c.proposed_policy?db.terms(c.proposed_policy):null
   return {company:{id:c.id,site:primaryUrl(db,c),slug:c.slug,name:c.name,revision:c.revision,review:c.review,published:c.published,timezone:draft.timezone,theme:c.theme,paidUntil:c.paid_until,graceUntil:c.grace_until,auto:!!c.auto,accepted:c.accepted,paused:!!c.paused},
-    access:a,role,policy:db.terms(c.policy),errors,warnings,usage,draft:edit?draft:undefined,
+    access:a,role,policy:db.terms(c.policy),proposed:proposed?.price?{...proposed,price:Math.round(proposed.price*(100-c.discount)/100)}:null,errors,warnings,usage,draft:edit?draft:undefined,
     members:db.all("SELECT u.id,u.email,u.email_ok,m.role,m.joined FROM members m JOIN users u ON m.user_id=u.id WHERE m.company=?",c.id),
     invites:owner?db.all('SELECT id,email,role,expires FROM invites WHERE company=? AND used IS NULL AND revoked IS NULL AND expires>?',c.id,db.now):[],
     history:edit?db.all('SELECT id,created,source FROM releases WHERE company=? ORDER BY id DESC',c.id):[],

@@ -28,7 +28,7 @@ function reason(db:DB,op:Operation,description:string){
   }
   if(p){
     history(db,p.id,'review',description)
-    if(p.type==='renewal'&&p.state!=='succeeded')failedRenewal(db,db.company(p.company),description,p)
+    if(p.type==='renewal'&&p.state!=='succeeded')failedRenewal(db,db.ledgerCompany(p.company),description,p)
   }
   db.audit(item.company,'system','finance.review',item.id,description,{table})
   db.notice(null,'Проверить операцию',item.id+' · '+description,'finance')
@@ -39,7 +39,7 @@ function validatePayment(db:DB,p:Payment,r:Remote){
   verify(r.metadata?.company===p.company&&r.metadata.invoice===p.id&&r.metadata.policy===String(p.policy))
   verify(r.status==='pending'||r.status==='succeeded'&&r.paid===true||r.status==='canceled'&&!r.paid)
   if(p.type==='renewal'&&r.status==='succeeded'){
-    const c=db.company(p.company)
+    const c=db.ledgerCompany(p.company)
     if(c.method&&c.auth_generation===p.consent&&r.payment_method?.id){
       const method=db.open<{id:string}>(c.method,'method:'+c.id)
       verify(method.id===r.payment_method.id)
@@ -104,7 +104,7 @@ function apply(db:DB,op:Operation,r:Remote){
     if(table==='bindings')db.run('UPDATE bindings SET url=coalesce(?,url) WHERE id=?',checkoutUrl(db.cfg,r),item.id)
     db.run('UPDATE '+table+" SET state='pending',updated=?,next_check=?,lease=0,problem=NULL WHERE id=?",db.now,next,item.id)
     if(p&&item.state!=='pending')history(db,p.id,table+'.pending','Ожидаем окончательного статуса провайдера')
-    if(p?.type==='renewal'&&table==='payments'&&db.now-item.created>minute)failedRenewal(db,db.company(p.company),'Подтверждение платежа задерживается.',p)
+    if(p?.type==='renewal'&&table==='payments'&&db.now-item.created>minute)failedRenewal(db,db.ledgerCompany(p.company),'Подтверждение платежа задерживается.',p)
     return
   }
   if(r.status==='canceled'||r.status==='inactive')return failed(db,op,'Провайдер подтвердил отмену.')
@@ -144,7 +144,7 @@ export async function sync(db:DB,table:Table,id:string,options:SyncOptions={}){
     if(item.state==='pending'&&item.created+7*day<=db.now&&!options.manual&&!options.external){
       reason(db,op,'Провайдер не сообщил итог за неделю. Нужна проверка.');return
     }
-    const c=db.company(item.company)
+    const c=db.ledgerCompany(item.company)
     if(table==='payments'&&p&&!item.external&&!options.external&&(p.type==='renewal'&&(p.consent!==c.auth_generation||!c.auto||!db.cfg.recurring||p.policy!==c.policy||p.amount!==c.auto_amount||!c.method||c.paid_until!==details(db,p).end)||c.blocked)){
       if(!item.attempts)cancel(db,p,'Платёж не инициирован из-за ограничения или отзыва согласия.')
       else reason(db,op,'Автопродление или доступ отозваны до получения номера операции. Запрос создания не повторяется.')
@@ -193,7 +193,7 @@ export async function sync(db:DB,table:Table,id:string,options:SyncOptions={}){
       if(e instanceof Declined&&!now.item.external&&!options.external&&now.item.attempts===1)return failed(db,now,'Магазин отклонил запрос. Проверьте настройки.')
       db.run('UPDATE '+table+' SET lease=0,problem=?,updated=?,next_check=? WHERE id=?',uncertain,db.now,db.now+again(now.item.attempts),id)
       if(now.p)history(db,now.p.id,'uncertain',uncertain)
-      if(now.p?.type==='renewal'&&table==='payments'&&inProgress(now.item.state))failedRenewal(db,db.company(now.p.company),uncertain,now.p)
+      if(now.p?.type==='renewal'&&table==='payments'&&inProgress(now.item.state))failedRenewal(db,db.ledgerCompany(now.p.company),uncertain,now.p)
       if(now.item.attempts===1||now.item.attempts===5)db.notice(null,'Задержка сверки',id+' · '+uncertain,'finance')
     })
   }finally{db.metric(op.item.company,'gateway.'+table,db.now-started,error)}

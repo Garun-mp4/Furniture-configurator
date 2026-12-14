@@ -4,6 +4,7 @@ import {api,appUrl,date,roles,useAction,money,useCountdown,type Info,type Profil
 import {Brand,Check,External,Feedback,Field,Plan,Select,submit} from './common'
 import {zoneSchema,zones, type Zone} from './schema'
 import {uid} from '../core/model'
+import {Personal} from './Privacy'
 
 export function Marketing({info}:{info:Info}){
   return <div className="pf-marketing">
@@ -17,14 +18,16 @@ export function Marketing({info}:{info:Info}){
       <p>Задайте цены и допустимые размеры. Покупатель расставит мебель без регистрации, подтвердит телефон и отправит вам проект. Менеджер сможет открыть его в 3D, уточнить детали и сохранить новую версию.</p>
       <img src="/interiors/preview-room.webp" alt="Редактор Forma с мебелью в комнате"/></div>
       <div><Plan policy={info.policy}/>{info.local&&<p>Локальная проверка. Цена и оплата тестовые.</p>}</div></div>
+    <div><a href="/data">Запрос по данным покупателя</a></div>
   </div>
 }
 export function SignIn({info,admin=false,done,confirm=false}:{info:Info;admin?:boolean;done:()=>void;confirm?:boolean}){
   const [mode,setMode]=useState<'login'|'register'|'reset'>(!admin&&location.search.includes('register=1')?'register':'login')
+  const [personal,allow]=useState(false)
   const [email,mail]=useState(''),[password,pass]=useState(''),[code,setCode]=useState(''),[id,ticket]=useState(''),[accept,agree]=useState(false)
   const task=useAction(),timer=useCountdown()
   const register=mode==='register',reset=mode==='reset'
-  function change(m:typeof mode){setMode(m);pass('');setCode('');ticket('');task.clear()}
+  function change(m:typeof mode){setMode(m);pass('');setCode('');ticket('');task.clear();allow(false);agree(false)}
   async function send(){
     const reply=await api<{id:string;wait:number}>('reset/request',{email})
     ticket(reply.id);timer.start(reply.wait)
@@ -36,7 +39,7 @@ export function SignIn({info,admin=false,done,confirm=false}:{info:Info;admin?:b
       change('login')
       return
     }
-    await api(admin?'control/'+(confirm?'confirm':'login'):mode,{email,password,code,policy:info.policy.id,accept})
+    await api(admin?'control/'+(confirm?'confirm':'login'):mode,{email,password,code,policy:info.policy.id,accept,personal})
     done()
   }
   return <div className={confirm?'pf-stack':'pf-auth'}>
@@ -50,7 +53,12 @@ export function SignIn({info,admin=false,done,confirm=false}:{info:Info;admin?:b
       <Field label="Электронная почта" type="email" autoComplete="email" required value={email} on={v=>{mail(v);ticket('')}}/>
       {(!reset||id)&&<Field label={reset?'Новый пароль':'Пароль'} type="password" autoComplete={register||reset?'new-password':'current-password'} minLength={12} maxLength={128} required value={password} on={pass} help={register||reset?'Не меньше 12 символов':''}/>}
       {(admin||reset&&id)&&<Field label={admin?'Код из приложения':'Код из письма'} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} on={setCode} help={admin?'Используйте новый шестизначный код.':'Если адрес найден, на него отправлен код.'}/>}
-      {register&&<Check required checked={accept} on={agree}>Принимаю условия сервиса версии {info.policy.id} и правила теста</Check>}
+      {register&&<>
+        <Check required checked={accept} on={agree}>Принимаю условия сервиса версии {info.policy.id} и правила теста</Check>
+        <details><summary>Политика обработки данных</summary><div className="pf-prose">{info.policy.privacy}</div></details>
+        <details><summary>Согласие на обработку данных</summary><div className="pf-prose">{info.policy.consent}</div></details>
+        <Check required checked={personal} on={allow}>Согласен на обработку данных для регистрации и работы в Forma</Check>
+      </>}
       <Feedback {...task}/>
       <button className="pf-primary" disabled={task.busy||register&&!info.policy.price}>{confirm?'Подтвердить':register?'Зарегистрироваться':reset?id?'Задать пароль':'Получить код':'Войти'} <ArrowRight/></button>
       {reset&&id&&<button type="button" disabled={!!timer.seconds} onClick={()=>task.run(send)}>Отправить ещё раз {timer.seconds||''}</button>}
@@ -103,6 +111,7 @@ export function Account({profile,reload,info}:{profile:Profile;reload:()=>void;i
     {profile.invites.map(i=><div className="pf-card pf-item" key={i.id}><div><strong>{i.name} · {roles[i.role]}</strong><small>Приглашение до {date(i.expires)}</small></div>
       <button onClick={()=>task.run(async()=>{const r=await api<{id:string}>('team/join',{id:i.id});location.assign(appUrl(r.id))})}>Принять приглашение</button></div>)}
     <SessionList sessions={profile.sessions} run={task.run} reload={reload}/>
+    <Personal profile={profile}/>
   </div>
 }
 export function NewCompany({info}:{info:Info}){

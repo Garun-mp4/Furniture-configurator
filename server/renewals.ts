@@ -65,7 +65,7 @@ export async function billingCycle(db:DB,client?:Gateway){
   // No network access inside SQLite transactions. Pending receipts also need verification.
   for(const table of ['payments','refunds','bindings'] as const){
     const candidates=db.all<{id:string}>(`SELECT id FROM ${table}
-      WHERE lease<=? AND next_check<=? AND company IN (SELECT id FROM companies WHERE deleted IS NULL)
+      WHERE lease<=? AND next_check<=?
       ${table==='payments'?"AND provider<>'bank'":''}
       AND (state IN ('creating','pending') ${table==='bindings'?'':"OR (state='succeeded' AND receipt='pending' AND confirmed>?)"})
       ORDER BY next_check LIMIT 20`,db.now,db.now,...(table==='bindings'?[]:[db.now-7*day]))

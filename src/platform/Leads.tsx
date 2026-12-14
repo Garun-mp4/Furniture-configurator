@@ -76,6 +76,7 @@ function Editor({w,detail:l,refresh}:{w:Workplace;detail:Detail;refresh:()=>void
   return <div className="pf-stack">
     <div className="pf-split"><section className="pf-card pf-stack">
       <small>Заявка № {l.id.slice(0,8)} · {date(l.created,zone)}</small>
+      <details><summary>Полный номер заявки</summary><Field label="Номер для запроса по данным" value={l.id} on={()=>{}} readOnly onFocus={e=>e.target.select()}/></details>
       <h2>{l.customer.name||'Покупатель'}</h2><a href={'tel:'+l.customer.phone}>{l.customer.phone}</a><p>{l.city} · {sources[l.source]} {l.campaign}</p>
       <p className="pf-prose">{l.customer.comment}</p>
       <div className="pf-alert good">Система подтвердила номер {date(l.verified,zone)}. Зона проверена по версии {l.zone_version}.</div>

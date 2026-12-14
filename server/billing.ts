@@ -204,7 +204,7 @@ function financeRoutes(app:FastifyInstance,db:DB){
     const d=action.extend(evidence.shape).extend({amount:z.int().positive()}).parse(req.body)
     return db.tx(()=>{
       const p=lookup(db,d.id)
-      const c=db.company(p.company)
+      const c=db.ledgerCompany(p.company)
       const late=p.state==='canceled'&&p.problem?.startsWith('Срок счёта истёк')&&!unsettled(db,c)&&!db.one("SELECT 1 FROM payments WHERE company=? AND created>? AND state<>'canceled' AND (order_id IS ?)",p.company,p.created,p.order_id)
       ensure(p.provider==='bank'&&(p.state==='pending'||late)&&p.amount===d.amount,'Сумма или состояние счёта изменились. Проверьте выписку.',409)
       ensure(p.order_id||!c.auto,'Отключите автопродление и проверьте историю платежей',409)
@@ -231,7 +231,7 @@ function financeRoutes(app:FastifyInstance,db:DB){
         cancel(db,p,'Провайдер подтвердил отсутствие платежа. '+d.reason)
       }else{
         ensure(p.state==='succeeded','Доступно для подтверждённой оплаты',409)
-        const c=db.company(p.company)
+        const c=db.ledgerCompany(p.company)
         if(d.status==='open'&&c.auto&&!p.order_id)stopRenewal(db,c,'operator','Спорная операция')
         db.run('UPDATE payments SET review=? WHERE id=?',d.status==='open'?d.reason:null,p.id)
       }
@@ -250,7 +250,7 @@ function financeRoutes(app:FastifyInstance,db:DB){
         ensure(old.payment===p.id&&old.amount===d.amount&&!!old.revoke===d.revoke,'Проверьте ключ запроса',409)
         return old.id
       }
-      const c=db.company(p.company)
+      const c=db.ledgerCompany(p.company)
       ensure(p.state==='succeeded'&&p.amount>=refunded(db,p.id)+d.amount,'Проверьте доступную сумму',409)
       ensure(!db.one("SELECT 1 FROM refunds WHERE payment=? AND state IN ('creating','pending','review')",p.id),'Дождитесь предыдущего возврата',409)
       ensure(!d.revoke||(!p.order_id&&d.amount===p.amount&&p.period_end===c.paid_until&&!unsettled(db,c)),'Срок можно отменить только при полном возврате последнего периода без незавершённых оплат',409)

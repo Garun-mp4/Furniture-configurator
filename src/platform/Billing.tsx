@@ -128,6 +128,7 @@ export function Billing({w}:{w:Workplace}){
   const path=w.path+'/billing'
   const {data:d,error,refresh}=useQuery<Account>(path)
   const [purchase,buy]=useState<Buy>()
+  const [agreeOffer,decide]=useState<number>()
   const [auto,allow]=useState(false),[save,link]=useState(false)
   const c=w.data.company,zone=c.timezone,a=w.data.access
   const working=d?.history.some(p=>['creating','pending'].includes(p.state)&&p.provider!=='bank')||d?.binding?.state==='pending'
@@ -154,7 +155,20 @@ export function Billing({w}:{w:Workplace}){
     </div>
   }
   const b=d.binding
+  const proposed=w.data.proposed
+  const answer=(accept:boolean)=>w.run(async()=>{
+    if(!proposed)return
+    await api(w.path+'/policy',{version:proposed.id,amount:proposed.price,accept,confirm:true})
+    decide(undefined);reload()
+  },accept?'Условия обновлены. Продление вручную.':'Предложение отклонено. Действуют прежние условия.')
   return <>
+    {proposed&&<section className="pf-card pf-stack"><h2>Предложение · версия № {proposed.id}</h2>
+      <p>Сейчас {money(d.amount)} в месяц. После принятия применятся новые лимиты. Ранее оплаченный срок сохранится. Новая цена действует со следующей оплаты. Автопродление остановится, включите его отдельно при необходимости.</p>
+      <Plan policy={proposed}/>
+      <Check checked={agreeOffer===proposed.id} on={v=>decide(v?proposed.id:undefined)}>Принимаю условия № {proposed.id} и стоимость {money(proposed.price)} в месяц</Check>
+      <div className="pf-row"><button disabled={agreeOffer!==proposed.id||w.busy} className="pf-primary" onClick={()=>answer(true)}>Подтвердить смену тарифа</button>
+      <button disabled={w.busy} onClick={()=>answer(false)}>Оставить прежний тариф</button></div>
+    </section>}
     {['local','test'].includes(d.mode)&&<div className="pf-alert">{channels[d.mode]} · без реального перевода средств</div>}
     <section className="pf-card pf-stack">
       <div className="pf-row between"><h2>{w.data.policy.name}</h2><span className={'pf-badge'+(a.edit?'':' warn')}>{a.label}</span></div>

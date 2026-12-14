@@ -89,7 +89,7 @@ export function operator(db:DB,req:FastifyRequest,sensitive=false){
   return s
 }
 
-type Purpose='email'|'phone'|'reset'|'lead'|'privacy'
+type Purpose='email'|'phone'|'reset'|'lead'|'privacy'|'owner-delete'|'account-delete'
 type Challenge={id:string;purpose:Purpose;tenant:string;subject:string;address_key:string;address:string;digest:string;created:number;expires:number;attempts:number;verified:number|null;used:number|null;context:string}
 type RequestCode={purpose:Purpose;tenant:string;subject:string;address:string;ip:string;context?:object}
 export function sendCode(db:DB,input:RequestCode) {

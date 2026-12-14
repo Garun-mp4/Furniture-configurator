@@ -111,7 +111,11 @@ export function Checkout({s,project,stored,manager,onVersion}:{s:Store;project:P
   }
   if(step==='finished')return <div className="pf pf-order pf-stack">
     <h3><CheckCircle2/>{result?'Проект отправлен':'Тест завершён'}</h3>
-    {result?<><p>«{s.site.name}» получила заявку № {result.number.slice(0,8)}. Сохраните номер для связи.</p><Breakdown q={result.quote}/>
+    {result?<><p>«{s.site.name}» получила заявку № {result.number.slice(0,8)}. Сохраните полный номер для связи и запросов по данным.</p>
+      <Field label="Полный номер заявки" readOnly value={result.number} on={()=>{}} onFocus={e=>e.target.select()}/>
+      <div className="pf-row"><button type="button" onClick={()=>download('Номер заявки.txt',s.site.name+'\n'+s.site.slug+'\n№ '+result.number+'\n'+location.origin+s.base+'/privacy')}>Сохранить номер</button>
+        <a target="_blank" rel="noopener noreferrer" href={s.base+'/privacy'}>Мои данные</a></div>
+      <Breakdown q={result.quote}/>
       {s.site.chat&&<a href={s.site.chat+'?text='+encodeURIComponent('Здравствуйте! Обращаюсь по заявке № '+result.number.slice(0,8))} target="_blank" rel="noopener noreferrer" className="pf-btn">Открыть чат</a>}</>:<p>Это предпросмотр. Контакты не отправлены, место не потрачено.</p>}</div>
   return <div className="pf pf-order pf-stack">
     <div><h3>{s.site.name}</h3><small>Проект · {project.items.length} поз. · версия {current.quote.release||'предпросмотр'}</small></div>

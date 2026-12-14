@@ -10,6 +10,7 @@ import {axisNames,axes,dimension,productItem,roomWith} from './products'
 import {editorUrl,photo,picked,storefront,type Store} from './shopContext'
 import {connectWidget} from './widget'
 import {track,tracking} from './tracking'
+import {SubjectRequest} from './subject'
 
 export async function openShop(root:HTMLElement,slug?:string) {
   const key=slug?undefined:location.hash.slice(1)
@@ -27,7 +28,7 @@ export async function openShop(root:HTMLElement,slug?:string) {
     connectWidget(s)
     return
   }
-  track(s,'visit')
+  if(!location.pathname.endsWith('/privacy'))track(s,'visit')
   await import('./platform.css')
   await import('./shop.css')
   createRoot(root).render(<Shop store={s}/>)
@@ -190,7 +191,8 @@ export function Shop({store:s}:{store:Store}){
       <a className="pf-btn pf-primary" href={editorUrl(s)}>{site.cta}</a>
       <button className="pf-shop-menu" aria-label={labels(s).menu} aria-expanded={menu} onClick={()=>toggle(!menu)}>{menu?<X/>:<Menu/>}</button></div></header>
     <main>
-      {policy||page?<section className="pf-stack"><h1>{page?.title||labels(s).privacyTitle}</h1><div className="pf-prose">{page?.body||site.privacy}</div></section>:
+      {policy||page?<section className="pf-stack pf-content-page"><h1>{page?.title||labels(s).privacyTitle}</h1><div className="pf-prose">{page?.body||site.privacy}</div>
+        {policy&&!s.key&&!site.preview&&<SubjectRequest shop={site.slug}/>}</section>:
       site.blocks.map(b=><section key={b.id} id={b.id} data-kind={b.kind} data-look={b.look}><Part s={s} b={b}/></section>)}
     </main>
     <footer><div className="pf-row between"><strong>{site.name}</strong><a href={'tel:'+site.phone}>{site.phone}</a>

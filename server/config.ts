@@ -21,6 +21,8 @@ export const policySchema = z.object({
   attempts:z.int().min(2).max(10),
   retentionDays:z.int().min(7).max(3650),
   terms: z.string().trim().min(2).max(12000),
+  privacy:z.string().trim().max(30000).default(''),
+  consent:z.string().trim().max(20000).default(''),
   name:z.string().trim().min(1).max(80),
   features:z.string().trim().min(1).max(1500),
 })
@@ -29,6 +31,8 @@ export function initialPolicy(local:boolean):Terms{
   return {price:local?790000:null,quota:3,disputeHours:48,graceDays:3,storageMb:100,
     modelsPerDay:10,smsPerDay:100,otpMinutes:5,attempts:5,retentionDays:365,
     terms:local?'Тестовая среда. Без реальных платежей.':'Ожидается настройка условий владельцем.',
+    privacy:local?'Локальная проверка. Вводите только вымышленные контакты.':'',
+    consent:local?'Согласие для проверки формы. Сообщения остаются в локальном ящике.':'',
     name:'Forma · месяц',features:'Сайт, редактор, каталог и кабинет. Приём проектов без пробного лимита.'}
 }
 
@@ -66,6 +70,7 @@ export function config(env: NodeJS.ProcessEnv = process.env){
     sms:local?'':env.SMS_RU_KEY, from:env.MAIL_FROM, smtp:local?'':env.SMTP_URL,
     telegram:local?'':env.TELEGRAM_TOKEN,
     smsCap:z.coerce.number().int().min(0).max(1000000).parse(env.SMS_DAILY_CAP??500),
+    recordYears:z.coerce.number().int().min(5).max(30).parse(env.FORMA_RECORD_YEARS||6),
     payment, shop:env.YOOKASSA_SHOP, shopSecret:env.YOOKASSA_KEY,
     recurring:payment==='local'||env.YOOKASSA_RECURRING==='yes',
     receipt:z.enum(['external','provider']).optional().parse(env.RECEIPTS), vat:z.coerce.number().int().min(1).max(15).optional().parse(env.YOOKASSA_VAT),

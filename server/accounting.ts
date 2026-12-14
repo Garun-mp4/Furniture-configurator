@@ -139,11 +139,18 @@ export function rememberMethod(db:DB,c:Company,id:string){
 // Invoked in the caller's write transaction after independent provider verification.
 export function settle(db:DB,p:Payment,at:number,reason:string,remote?:Remote){
   if(!inProgress(p.state))return
-  const c=db.company(p.company)
+  const c=db.ledgerCompany(p.company)
   const spec=details(db,p)
-  const span=p.order_id?null:renewPeriod(c,at,spec.zone,p.type==='renewal'&&c.paid_until===spec.end)
+  const span=p.order_id||c.deleted?null:renewPeriod(c,at,spec.zone,p.type==='renewal'&&c.paid_until===spec.end)
   ensure(db.run(`UPDATE payments SET state='succeeded',confirmed=?,period_start=?,period_end=?,updated=?,url=NULL,review=NULL,problem=NULL,lease=0,
     receipt=?,next_check=? WHERE id=? AND confirmed IS NULL`,at,span?.start??null,span?.end??null,db.now,remote?.receipt_registration||null,db.now+15*minute,p.id).changes,'Счёт уже обработан',409)
+  if(c.deleted){
+    db.run('UPDATE payments SET review=? WHERE id=?','Поступление после закрытия компании. Проверьте возврат.',p.id)
+    history(db,p.id,'succeeded',reason)
+    db.audit(c.id,'provider','payment.closed',p.id,reason,{amount:p.amount,paidAt:at})
+    db.notice(null,'Проверить возврат','Поступление после прекращения обслуживания · '+p.id,'finance')
+    return
+  }
   if(span){
     db.run('UPDATE companies SET paid_until=?,anchor=?,billing_zone=?,grace_until=0,paid_once=1 WHERE id=?',span.end,span.anchor,span.zone,c.id)
     if(p.type==='month'&&p.auto&&c.auth_generation===p.consent&&p.policy===c.policy&&!c.blocked&&monthly(db,c)===p.amount){
@@ -177,7 +184,7 @@ export function failedRenewal(db:DB,c:Company,reason:string,p?:Payment){
 }
 export function cancel(db:DB,p:Payment,reason:string){
   if(!inProgress(p.state))return
-  const c=db.company(p.company)
+  const c=db.ledgerCompany(p.company)
   db.run("UPDATE payments SET state='canceled',url=NULL,updated=?,lease=0,problem=?,review=NULL WHERE id=?",db.now,reason,p.id)
   if(p.type==='renewal'){
     failedRenewal(db,c,reason,p)
@@ -185,7 +192,7 @@ export function cancel(db:DB,p:Payment,reason:string){
   }
   db.audit(c.id,'system','payment.canceled',p.id,reason,{amount:p.amount})
   history(db,p.id,'canceled',reason)
-  notify(db,c.id,'Платёж отменён',reason+' Можно повторить оплату вручную.','billing',true)
+  if(!c.deleted)notify(db,c.id,'Платёж отменён',reason+' Можно повторить оплату вручную.','billing',true)
 }
 
 export function refunded(db:DB,id:string){
@@ -193,7 +200,7 @@ export function refunded(db:DB,id:string){
 }
 export function completedRefund(db:DB,p:Payment,r:Refund,reason:string,receipt?:string){
   if(!inProgress(r.state))return
-  const c=db.company(r.company)
+  const c=db.ledgerCompany(r.company)
   const total=refunded(db,p.id)+r.amount
   ensure(total<=p.amount,'Возврат превышает поступление',409)
   db.run("UPDATE refunds SET state='succeeded',updated=?,confirmed=?,lease=0,receipt=?,next_check=?,problem=NULL WHERE id=?",db.now,db.now,receipt||null,db.now+15*minute,r.id)
@@ -209,12 +216,12 @@ export function completedRefund(db:DB,p:Payment,r:Refund,reason:string,receipt?:
       db.run('UPDATE payments SET review=? WHERE id=?','После возврата требуется сверка периода',p.id)
     }
   }
-  if(total===p.amount&&p.order_id){
+  if(!c.deleted&&total===p.amount&&p.order_id){
     db.run("UPDATE orders SET status='refunded',seq=seq+1,updated=? WHERE company=? AND id=?",db.now,c.id,p.order_id)
     db.run("UPDATE links SET revoked=? WHERE id=(SELECT link_id FROM orders WHERE company=? AND id=?)",db.now,c.id,p.order_id)
     db.run("INSERT INTO order_history(company,order_id,created,actor,status,message,price) VALUES(?,?,?,'system','refunded','Оплата возвращена',?)",c.id,p.order_id,db.now,p.amount)
   }
   history(db,p.id,'refund.succeeded',reason+' · '+r.reason)
   db.audit(c.id,p.provider==='bank'?'operator':'provider','refund.succeeded',r.id,r.reason,{payment:p.id,amount:r.amount,total,oldEnd:c.paid_until,newEnd})
-  notify(db,c.id,'Возврат подтверждён',r.reason+' · '+(r.amount/100).toLocaleString('ru-RU')+' ₽. '+(newEnd===c.paid_until?'Срок доступа сохранён.':'Срок скорректирован до '+formatDate(newEnd,timeZone(c))), 'billing',true)
+  if(!c.deleted)notify(db,c.id,'Возврат подтверждён',r.reason+' · '+(r.amount/100).toLocaleString('ru-RU')+' ₽. '+(newEnd===c.paid_until?'Срок доступа сохранён.':'Срок скорректирован до '+formatDate(newEnd,timeZone(c))), 'billing',true)
 }

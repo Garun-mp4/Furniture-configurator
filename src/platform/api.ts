@@ -38,7 +38,7 @@ export type Dash={
   role:Role;policy:Policy;access:ReturnType<typeof rights>;errors:{tab:string;message:string}[];warnings:{tab:string;message:string}[]
   members:{id:string;email:string;email_ok:number;role:Role;joined:number}[]
   invites:{id:string;email:string;role:Role;expires:number}[]
-  usage:{bytes:number;files:number};draft?:Draft
+  usage:{bytes:number;files:number;models:{count:number;expires:number};sms:{count:number;expires:number}};draft?:Draft;proposed:Policy|null
   history:{id:number;created:number;source:number|null}[]
   prices:{created:number;changes:string}[]
   notices:{id:string;title:string;body:string;link:string;created:number;seen:number|null}[]

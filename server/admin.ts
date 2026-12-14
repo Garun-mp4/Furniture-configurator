@@ -25,7 +25,7 @@ export function companies(db:DB){
     const billing=c.billing?db.open<{inn:string;name:string}>(c.billing,'billing:'+c.id):null
     const currentPayment=db.value("SELECT p.amount FROM payments p WHERE p.company=? AND p.state='succeeded' AND p.order_id IS NULL AND p.revoked_at IS NULL AND p.period_start<=? AND p.period_end>? AND p.amount>(SELECT coalesce(sum(amount),0) FROM refunds WHERE payment=p.id AND state='succeeded') ORDER BY period_start DESC LIMIT 1",c.id,db.now,db.now)||0
     return {currentPayment,id:c.id,name:c.name,slug:c.slug,owner:c.owner,converted:!!db.value("SELECT count(*) FROM payments WHERE company=? AND state='succeeded' AND order_id IS NULL",c.id),contacts:!!c.email_ok&&!!c.phone_key,
-      created:c.created,updated:c.updated,policy:c.policy,accepted:c.accepted,mode:a.mode,remaining:a.remaining,
+      created:c.created,updated:c.updated,policy:c.policy,proposed:c.proposed_policy,accepted:c.accepted,mode:a.mode,remaining:a.remaining,
       capacity:a.capacity,paidUntil:c.paid_until,paidOnce:!!c.paid_once,graceUntil:c.grace_until,paused:!!c.paused,auto:!!c.auto,
       blocked:!!c.blocked,published:c.published,review:c.review,theme:c.theme,discount:c.discount,bytes:c.bytes,visits:c.visits,
       leads:c.count,first:c.first,price:p.price?Math.round(p.price*(100-c.discount)/100):null,
@@ -41,7 +41,7 @@ export function summary(db:DB){
   const list=companies(db)
   const paid=list.filter(c=>c.mode==='paid'&&c.currentPayment>0)
   const customers=list.filter(c=>c.converted)
-  const cash=db.value("SELECT coalesce(sum(amount),0) FROM payments WHERE state='succeeded'")-db.value("SELECT coalesce(sum(amount),0) FROM refunds WHERE state='succeeded'")
+  const cash=db.value("SELECT coalesce(sum(amount),0) FROM payments WHERE state='succeeded'")-db.value("SELECT coalesce(sum(amount),0) FROM refunds WHERE state='succeeded'")+db.value("SELECT coalesce(sum(quantity),0) FROM data_totals WHERE kind='cash' AND company=''")
   return {list,cash,mrr:paid.reduce((sum,c)=>sum+c.currentPayment,0),converted:customers.length,now:db.now,
     open:db.value('SELECT count(*) FROM disputes WHERE resolved IS NULL'),
     pending:db.value("SELECT count(*) FROM jobs WHERE state='failed'"),
@@ -59,6 +59,7 @@ export function controlRoutes(app:FastifyInstance,db:DB){
     operator(db,req,true)
     const {policy,reason,confirm}=z.object({policy:policySchema,reason:reasonSchema,confirm:z.literal(true)}).parse(req.body)
     ensure(policy.price,'Задайте цену в рублях')
+    ensure(policy.consent&&policy.privacy&&policy.terms!=='Ожидается настройка условий владельцем.','Добавьте действующие условия, политику и отдельный текст согласия на обработку данных.')
     return db.tx(()=>{
       const previous=db.terms()
       const id=Number(db.run('INSERT INTO policies(created,settings,reason) VALUES(?,?,?)',db.now,json(policy),reason).lastInsertRowid)
@@ -160,16 +161,16 @@ export function controlRoutes(app:FastifyInstance,db:DB){
           if(c.auto)stopRenewal(db,c,'operator','Нужно согласовать цену')
           break
         case 'policy':
-          db.terms(value)
-          db.run('UPDATE companies SET policy=? WHERE id=?',value,c.id)
-          if(c.auto)stopRenewal(db,c,'operator','Нужно принять новую версию')
+          ensure(db.terms(value).price,'У этого тарифа не опубликована цена.')
+          db.run('UPDATE companies SET proposed_policy=? WHERE id=?',value===c.policy?null:value,c.id)
           break
         case 'atelier':case 'forma':db.run('UPDATE companies SET theme=? WHERE id=?',action,c.id);break
       }
       const updated=db.company(c.id)
       const after=access(db,updated)
       db.audit(c.id,'operator','access.'+action,c.id,reason,{value,before,after,oldPolicy:c.policy,newPolicy:updated.policy,oldEnd:c.paid_until,newEnd:updated.paid_until})
-      notify(db,c.id,'Условия доступа обновлены',reason+' · '+after.label,'billing',true)
+      if(action==='policy')notify(db,c.id,updated.proposed_policy?'Предложен новый тариф':'Предложение отозвано',reason+' · До принятия остаются прежние условия.','billing',true)
+      else notify(db,c.id,'Условия доступа обновлены',reason+' · '+after.label,'billing',true)
       return after
     })
   })
