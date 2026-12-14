@@ -5,8 +5,8 @@ import {finishKeys,finishes,uid,type Finish} from '../core/model'
 import {rates} from '../core/tariff'
 import {axes,axisNames} from './products'
 import {labelAmount,starter,type Draft,type Product,type QuoteLine} from './schema'
-import {api,date,type Workplace} from './api'
-import {Check,Field,Modal,Select,Text} from './common'
+import {api,date,useAction,useQuery,type Workplace} from './api'
+import {Check,Feedback,Field,Loading,Modal,Select,Text} from './common'
 import {AssetField} from './Media'
 
 const modes={fixed:'Фиксированная цена',parts:'По деталям',request:'По запросу'}
@@ -53,10 +53,62 @@ export function Catalog({w}:{w:Workplace}){
         <div className="pf-row"><button onClick={()=>choose(p.id)}>Изменить</button><button aria-label={'Скопировать '+p.name} onClick={()=>add({...structuredClone(p),id:uid(),name:p.name+' · копия',sku:p.sku+'-2',status:'draft'})}><Copy/></button></div></div>)}
       {!!bulk.length&&<div className="pf-toolbar"><Field label="Изменить фиксированные цены выборки, %" type="number" value={percent} on={v=>set(+v)}/><button onClick={()=>show(true)}>Сравнить цены</button></div>}
       {preview&&<Modal title="Проверка новых цен" close={()=>show(false)}>{bulk.map(o=><div className="pf-item" key={o.id}>{o.sku} · {labelAmount(products.find(p=>p.id===o.id)!.price)} → {labelAmount(o.price)}</div>)}<p>Варианты и доплаты не меняются.</p><button className="pf-primary" disabled={bulk.some(p=>p.price<=0||p.price>1e8)} onClick={()=>{update(products.map(p=>bulk.find(o=>o.id===p.id)||p));show(false)}}>Применить к черновику</button></Modal>}
-    </div><details className="pf-card"><summary>История каталога</summary>{w.data.prices.map((row,i)=>{
-      const changes=JSON.parse(row.changes) as {delta:{sku:string;from?:number;to:number;status:keyof typeof statuses}[];tariff:boolean}
-      return <div key={i} className="pf-item"><small>{date(row.created,w.draft.timezone)}</small><div>{changes.tariff&&'Изменены ставки'}{changes.delta.map((d,i)=><div key={i}>{d.sku} · {statuses[d.status]} · {d.from||'—'} → {d.to||'—'} ₽</div>)}</div></div>
+    </div><CatalogHistory w={w}/><details className="pf-card"><summary>История каталога</summary>{w.data.prices.map((row,i)=>{
+      const changes=JSON.parse(row.changes) as {delta:{sku:string;from?:number;to:number;status:keyof typeof statuses}[];tariff:boolean;removed?:string[];assembly?:boolean;delivery?:boolean}
+      return <div key={i} className="pf-item"><small>{date(row.created,w.draft.timezone)}</small><div>
+      {changes.tariff&&<p>Изменены ставки</p>}{changes.assembly&&<p>Изменён монтаж</p>}{changes.delivery&&<p>Изменена доставка</p>}
+      {changes.removed?.map((s,i)=><div key={i}>Убрано · {s}</div>)}
+      {changes.delta.map((d,i)=><div key={i}>{d.sku} · {statuses[d.status]} · {d.from||'—'} → {d.to||'—'} ₽</div>)}</div></div>
     })}</details></div>
+}
+
+type Book=Pick<Draft,'products'|'tariff'|'assembly'|'delivery'>
+function CatalogHistory({w}:{w:Workplace}){
+  const [before,move]=useState(0),[version,choose]=useState(0),[confirmed,confirm]=useState(false)
+  const task=useAction()
+  const root=w.path+'/catalogs'
+  const list=useQuery<{revision:number;products:number;created:number}[]>(root+(before?'?before='+before:''),w.data.company.revision)
+  const preview=useQuery<Book>(version?root+'/'+version:'')
+  const b=preview.data
+  const close=()=>{choose(0);confirm(false);task.clear()}
+  function restore(){
+    task.run(async()=>{
+      const revision=await w.flush()
+      await api(root+'/restore',{version,revision,confirm:confirmed})
+      move(0);close();w.refresh()
+    },'Версия перенесена в черновик. Проверьте связи с секциями и моделями перед публикацией.')
+  }
+  const value=(p:Product|undefined)=>p?p.priceMode==='fixed'?labelAmount(p.price):modes[p.priceMode]:'Нет в версии'
+  return <details className="pf-card"><summary>Версии прайса и товаров</summary>
+    <div className="pf-stack"><p>Сохраняются товары со всеми вариантами, ставки, доставка и монтаж. Здесь можно сравнить их с текущим черновиком.</p>
+    {!version&&<Feedback {...task}/>}
+    {!list.data?<Loading error={list.error} retry={list.refresh}/>:<>
+      {!list.data.length&&<p>Здесь появятся сохранённые версии.</p>}
+      {list.data.map(v=><div key={v.revision} className="pf-item"><div>
+        <b>Черновик № {v.revision} · товаров {v.products}</b><small>{date(v.created,w.draft.timezone)}</small></div>
+        <button onClick={()=>{task.clear();choose(v.revision)}}>Сравнить версию № {v.revision}</button></div>)}
+      {before>0&&<button onClick={()=>move(0)}>К новым версиям</button>}
+      {list.data.length===50&&<button onClick={()=>move(list.data!.at(-1)!.revision)}>Более ранние</button>}
+    </>}
+    {version>0&&<Modal wide title={'Каталог № '+version} close={close}>{!b?<Loading retry={preview.refresh} error={preview.error}/>:<div className="pf-stack">
+      <p>Сейчас → в выбранной версии</p>
+      <div>Доставка · {labelAmount(w.draft.delivery)} → {labelAmount(b.delivery)}<br/>Монтаж · {labelAmount(w.draft.assembly)} → {labelAmount(b.assembly)}</div>
+      {JSON.stringify(b.tariff)!==JSON.stringify(w.draft.tariff)&&<div className="pf-alert">Ставки материалов или работ отличаются.</div>}
+      {b.tariff&&<details><summary>Ставки выбранной версии</summary>
+      {finishKeys.map(k=><div key={k}>{finishes[k][0]} · {labelAmount(b.tariff!.area[k])} за м²</div>)}
+      {(Object.keys(rateNames) as (keyof typeof rates)[]).map(k=><div key={k}>{rateNames[k]} · {b.tariff!.rates[k]}</div>)}</details>}
+      {[...new Set([...w.draft.products,...b.products].map(p=>p.id))].map(id=>{
+        const now=w.draft.products.find(p=>p.id===id),to=b.products.find(p=>p.id===id)
+        const diff=JSON.stringify(now)!==JSON.stringify(to)
+        return <div key={id} className="pf-item"><div><b>{(to||now)!.sku} · {(to||now)!.name}</b>
+          <small>{to?statuses[to.status]+' · вариантов '+to.variants.length:'Будет убран'}{diff?' · Изменение':''}</small></div>
+          <span>{value(now)} → {value(to)}</span></div>
+      })}
+      <p>Текущая версия останется в истории. Оформление, контакты, опубликованная витрина и полученные заявки сохранятся. Файлы из архива при необходимости верните через медиатеку.</p>
+      <Check checked={confirmed} on={confirm}>Заменить товары и прайс в черновике</Check>
+      <Feedback {...task}/><button className="pf-primary" onClick={restore} disabled={!w.data.access.edit||!confirmed||task.busy}>Восстановить в черновике</button>
+    </div>}</Modal>}
+    </div></details>
 }
 
 function ProductEditor({w,p,back,change}:{w:Workplace;p:Product;back:()=>void;change:(patch:Partial<Product>)=>void}){
