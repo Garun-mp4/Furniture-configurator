@@ -1,0 +1,118 @@
+import {useEffect,useRef,useState,type ReactNode} from 'react'
+import {Blocks,Box,ChartNoAxesCombined,CircleUserRound,Contact,Globe,House,Inbox,Layers,LogOut,Package,Palette,Plug,ReceiptText,Settings,UsersRound,Wallet} from 'lucide-react'
+import {Account,NewCompany,SignIn,Team} from './Account'
+import {Home,Setup} from './Setup'
+import {Catalog} from './Catalog'
+import {api,appUrl,message,RequestError,roles,useAction,useQuery,type Dash,type Info,type Profile,type Workplace} from './api'
+import {Brand,Feedback,Loading,Select} from './common'
+import type {Draft} from './schema'
+import {download} from '../core/storage'
+
+const tabs:Record<string,[string,typeof House,string]>={
+  home:['Обзор',House,'oem'],setup:['Настройка витрины',Settings,'oe'],catalog:['Каталог и цены',Package,'oe'],
+  media:['Медиа и 3D',Box,'oe'],site:['Дизайн сайта',Blocks,'oe'],domains:['Домены и виджет',Globe,'o'],
+  leads:['Заявки',Inbox,'om'],analytics:['Аналитика',ChartNoAxesCombined,'om'],connections:['Уведомления',Plug,'o'],
+  billing:['Подписка',Wallet,'o'],services:['Услуги',Palette,'oe'],team:['Команда',UsersRound,'oem'],
+  privacy:['Мои данные',ReceiptText,'o'],account:['Мой аккаунт',CircleUserRound,'oem']
+}
+export function Office({info}:{info:Info}){
+  const me=useQuery<Profile>('team')
+  if(me.error instanceof RequestError&&me.error.status===401)return <SignIn info={info} done={()=>location.replace('/app')}/>
+  if(!me.data)return <Loading error={me.error} retry={me.refresh}/>
+  const params=new URLSearchParams(location.search)
+  const company=me.data.companies.find(c=>c.id===params.get('company'))??me.data.companies[0]
+  if(!company||params.has('create'))return <div className="pf-main pf-stack">
+    <div className="pf-row between"><Brand/><div className="pf-row">{company&&<a href={appUrl(company.id)}>Вернуться в кабинет</a>}<button onClick={()=>api('team/logout',{}).then(()=>location.reload()).catch(e=>alert(message(e)))}>Выйти</button></div></div>
+    <h1>Начало работы</h1><p>Настройки сохраняются в черновике. Подтвердите контакты до публикации. Если вас пригласили в команду, примите приглашение в разделе аккаунта.</p>
+    <NewCompany info={info}/><Account profile={me.data} reload={me.refresh} info={info}/>
+  </div>
+  return <Workspace key={company.id} id={company.id} info={info} profile={me.data} refreshProfile={me.refresh}/>
+}
+
+function Workspace({id,info,profile,refreshProfile}:{id:string;info:Info;profile:Profile;refreshProfile:()=>void}){
+  const path='team/'+id
+  const {data,error,refresh}=useQuery<Dash>(path)
+  const task=useAction()
+  const [tab,move]=useState(new URLSearchParams(location.search).get('tab')||'home')
+  const [draft,setDraft]=useState<Draft>()
+  const [saveError,setError]=useState(''),[status,statusSet]=useState('')
+  const state=useRef<{next?:Draft;revision:number;pending?:Promise<number>;conflict:boolean;timer?:number}>({revision:0,conflict:false}).current
+  useEffect(()=>{
+    if(data&&!state.next&&!state.pending){
+      state.revision=data.company.revision;setDraft(data.draft);state.conflict=false
+    }
+  },[data])
+  useEffect(()=>{
+    const exit=(e:BeforeUnloadEvent)=>{if(state.next||state.pending){e.preventDefault();e.returnValue=true}}
+    window.addEventListener('beforeunload',exit)
+    return ()=>{clearTimeout(state.timer);window.removeEventListener('beforeunload',exit)}
+  },[])
+  useEffect(()=>{
+    const back=()=>move(new URLSearchParams(location.search).get('tab')||'home')
+    window.addEventListener('popstate',back)
+    return ()=>window.removeEventListener('popstate',back)
+  },[])
+  async function flush():Promise<number>{
+    clearTimeout(state.timer)
+    if(state.conflict)throw new Error('В другой вкладке есть изменения. Скачайте черновик и обновите страницу.')
+    if(state.pending)return state.pending
+    if(!state.next)return state.revision
+    const save=async()=>{
+      try{
+        statusSet('Сохраняем…')
+        while(state.next){
+          const current:Draft=state.next
+          const r=await api<{revision:number}>(path+'/draft',{revision:state.revision,draft:current},'PUT')
+          state.revision=r.revision
+          if(state.next===current)state.next=undefined
+        }
+        setError('');statusSet('Черновик сохранён')
+        refresh()
+        return state.revision
+      }catch(e){
+        state.conflict=e instanceof RequestError&&e.status===409
+        setError(message(e));statusSet('Есть несохранённые изменения');throw e
+      }finally{state.pending=undefined}
+    }
+    state.pending=save()
+    return state.pending
+  }
+  function edit(patch:Partial<Draft>){
+    const original=state.next||draft||data?.draft
+    if(!original)return
+    state.next={...original,...patch};setDraft(state.next)
+    statusSet('Есть изменения');clearTimeout(state.timer)
+    state.timer=window.setTimeout(()=>flush().catch(()=>{}),700)
+  }
+  function go(next:string){
+    if(!Object.hasOwn(tabs,next))return
+    move(next);history.pushState(null,'',appUrl(id,next));window.scrollTo(0,0);task.clear()
+  }
+  if(!data)return <Loading error={error} retry={refresh}/>
+  const company=data.company
+  const allowed=Object.entries(tabs).filter(([,v])=>v[2].includes(data.role[0]))
+  const active=allowed.some(([k])=>k===tab)?tab:'home'
+  const w:Workplace={data,info,profile,path,draft:(draft||data.draft||{timezone:company.timezone}) as Draft,edit,refresh,go,run:task.run,busy:task.busy,flush,
+    site:info.local?info.origin+'/s/'+company.slug:'https://'+company.slug+'.'+location.host}
+  const actions:Record<string,()=>ReactNode>={
+    home:()=><Home w={w}/>,setup:()=><Setup w={w}/>,catalog:()=><Catalog w={w}/>,
+    team:()=><Team w={w}/>,account:()=><Account profile={profile} reload={()=>{refreshProfile();refresh()}} info={info}/>
+  }
+  return <div className="pf-shell"><aside className="pf-side">
+    <Brand/>
+    <Select label="Текущая компания" value={company.id} on={v=>task.run(async()=>{await flush();location.assign(v==='new'?'/app?create=1':appUrl(v))})} options={{...Object.fromEntries(profile.companies.map(c=>[c.id,c.name])),new:'+ Создать компанию'}}/>
+    <nav aria-label="Разделы кабинета">{allowed.filter(([k])=>!!actions[k]).map(([k,[name,Icon]])=><button key={k} aria-current={active===k?'page':undefined} onClick={()=>go(k)}><Icon/>{name}</button>)}</nav>
+    <button className="pf-bottom" onClick={()=>task.run(async()=>{await flush();await api('team/logout',{});location.assign('/app')})} aria-label="Выйти"><LogOut/><span>Выйти</span></button>
+  </aside>
+    <main className="pf-main"><div className="pf-top pf-row between"><div><small>{company.name} · {roles[data.role]}</small><h1>{tabs[active][0]}</h1></div>
+      <div className="pf-row"><small role="status">{status}</small>{data.role==='owner'&&<span className={'pf-badge'+(!data.access.edit?' warn':'')}>{data.access.label}</span>}</div>
+    </div>
+    <div className="pf-stack">
+      {saveError&&<div className="pf-card pf-stack"><Feedback error={saveError}/><div className="pf-row">
+        {state.conflict?<button onClick={()=>download('Мой черновик.json',JSON.stringify(state.next,null,2),'application/json')}>Скачать свой черновик</button>:<button onClick={()=>flush().catch(()=>{})}>Повторить сохранение</button>}
+        <button onClick={()=>{if(confirm('Загрузить сохранённую версию и отменить несохранённые правки?')){state.next=undefined;location.reload()}}}>Отменить правки</button>
+      </div></div>}
+      {(task.error||task.notice||task.busy)&&<div className="pf-sticky"><Feedback {...task}/></div>}
+      {(actions[active]||actions.home)()}
+    </div></main></div>
+}

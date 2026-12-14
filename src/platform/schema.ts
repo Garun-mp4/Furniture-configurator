@@ -1,0 +1,113 @@
+import {z} from 'zod'
+import {catalog, limits} from '../core/catalog'
+import {finishKeys, uid, type Finish} from '../core/model'
+import {rates} from '../core/tariff'
+
+const key=z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{1,63}$/)
+const text=z.string().trim().max(160)
+const body=z.string().trim().max(5000)
+export const slugSchema=z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/,'Адрес от 3 до 40 латинских букв, цифр и дефисов').refine(v=>!['www','app','api','crm','admin','demo','mail','forma','operator','static','assets','support','configurator'].includes(v),'Этот адрес зарезервирован')
+const hex=z.string().regex(/^#[0-9a-f]{6}$/i)
+const rubles=z.int().min(0).max(100_000_000)
+const finish=z.enum(finishKeys)
+const asset=z.string().regex(/^([a-f0-9]{32})?$/)
+export const sizeRule=z.object({min:z.int().min(1).max(15000),max:z.int().min(1).max(15000),step:z.int().min(1).max(15000),value:z.int().min(1).max(15000)})
+const variantSchema=z.object({
+  id:key, name:text.min(1), sku:text.min(1), extra:rubles, enabled:z.boolean(),
+  asset,finish:finish.optional(), w:z.int().positive().optional(),h:z.int().positive().optional(),d:z.int().positive().optional()
+})
+export const productSchema=z.object({
+  id:key,sku:text.max(60),name:text,category:text,description:body,photo:asset,
+  status:z.enum(['draft','available','archive']), template:z.string().refine(k=>k==='glb'||Object.hasOwn(catalog,k)),
+  asset,variants:z.array(variantSchema).max(40),
+  priceMode:z.enum(['fixed','parts','request']),price:rubles.nullable(),cost:rubles.nullable(),markup:z.number().min(0.01).max(100),
+  w:sizeRule,h:sizeRule,d:sizeRule, finishes:z.array(finish).max(14), sections:z.int().min(1).max(8),maxSections:z.int().min(1).max(8),
+  modes:z.array(z.enum(['swing','slide','none'])).max(3),drawers:z.int().min(0).max(7),shelves:z.int().min(0).max(12),
+  extras:z.partialRecord(finish,rubles), mirror:z.boolean(),light:z.boolean(),rod:z.boolean(),loft:z.boolean(),
+  slots:z.array(z.object({index:z.int().min(0).max(63),name:text,finishes:z.array(finish).max(14)})).max(32),
+})
+export type Product=z.infer<typeof productSchema>
+export function starter(template='swing'):Product{
+  const e=catalog[template]||catalog.swing
+  const range=limits[e.family]
+  const axis=(value:number,i:number)=>({min:e.fixed?value:range[i],max:e.fixed?value:range[i+1],step:1,value})
+  return {
+    id:uid(),sku:template.toUpperCase(),name:template==='glb'?'Модель GLB':e.name,
+    category:template==='glb'?'Готовые изделия':({wardrobe:'Шкафы',desk:'Столы',chest:'Комоды',night:'Тумбы',shelf:'Полки',wall:'Настенные полки',dining:'Столы',rack:'Стеллажи'})[e.family],
+    status:'draft',description:'',photo:'',template,asset:'',variants:[],priceMode:'fixed',price:null,cost:null,markup:1,
+    w:axis(e.w,0),h:axis(e.h,2),d:axis(e.d,4),finishes:['sand','ash','oak','walnut','graphite'],sections:e.n||1,maxSections:8,
+    modes:e.options?.mode==='slide'?['slide','swing','none']:['swing','slide','none'],drawers:6,shelves:12,mirror:true,light:true,rod:true,loft:true,extras:{},slots:[]
+  }
+}
+
+export const sectionLabels={
+  hero:'Первый экран',catalog:'Каталог',categories:'Категории',try:'3D-примерка',rooms:'Комната',gallery:'Галерея',
+  benefits:'Преимущества',story:'Текст с изображением',steps:'Этапы заказа',reviews:'Отзывы',faq:'Частые вопросы',form:'Точный расчёт',
+  contacts:'Контакты',atelier:'Авторская коллекция'
+}
+export type SectionKind=keyof typeof sectionLabels
+const sectionSchema=z.object({
+  id:key,kind:z.enum(Object.keys(sectionLabels) as SectionKind[]),hidden:z.boolean(),look:z.enum(['plain','accent','split']),
+  title:text,subtitle:body,button:text,menu:text,media:asset,poster:asset,mode:z.enum(['photo','video','interactive']),
+  products:z.array(key).max(150), entries:z.array(z.object({label:text,description:body,product:key.or(z.literal('')),image:asset,x:z.number().min(0).max(100),y:z.number().min(0).max(100)})).max(50),
+  frames:z.array(z.object({time:z.number().min(0).max(600),finish})).max(20),
+  width:z.int().min(0).max(15000),finish:finish.optional(),variant:key.optional(),link:z.string().max(300).refine(v=>!v||/^https:\/\/[^\s]+$/i.test(v)&&URL.canParse(v)&&!new URL(v).username&&!new URL(v).password,'Нужна ссылка HTTPS'),
+})
+export type Block=z.infer<typeof sectionSchema>
+export function block(kind:SectionKind):Block{
+  return {id:uid(),kind,title:sectionLabels[kind],hidden:false,look:'plain',subtitle:'',button:'',menu:'',media:'',poster:'',mode:'photo',products:[],entries:[],frames:[],width:0,link:''}
+}
+export const zoneSchema=z.object({id:key,city:text.min(1),region:text.min(1),exclude:z.boolean()})
+export type Zone=z.infer<typeof zoneSchema>
+export const zones:Zone[]=[
+ ['ru-77-msk','Москва','Москва'],['ru-78-spb','Санкт-Петербург','Санкт-Петербург'],['ru-30-ast','Астрахань','Астраханская область'],
+ ['ru-16-kzn','Казань','Татарстан'],['ru-23-krd','Краснодар','Краснодарский край'],['ru-66-ekb','Екатеринбург','Свердловская область'],
+ ['ru-54-nsk','Новосибирск','Новосибирская область'],['ru-61-rnd','Ростов-на-Дону','Ростовская область'],
+ ['ru-50-push','Пушкино','Московская область'],['ru-50-bal','Балашиха','Московская область'],['ru-34-vol','Волгоград','Волгоградская область'],
+ ['ru-47-kir','Кировск','Ленинградская область'],['ru-51-kir','Кировск','Мурманская область'],
+].map(([id,city,region])=>({id,city,region,exclude:false}))
+export const tariffSchema=z.object({
+  area:z.record(finish,z.number().positive().max(10000000)),
+  rates:z.record(z.enum(Object.keys(rates) as (keyof typeof rates)[]),z.number().min(0).max(10000000))
+}).refine(t=>t.rates.thickness>=1&&t.rates.thickness<=100&&t.rates.back<=10&&t.rates.assembly>=1&&t.rates.assembly<=10,'Проверьте толщину и коэффициенты')
+export const draftSchema=z.object({
+  name:text.max(90),phone:text.max(32),email:text,notify:text,timezone:text.refine(t=>{try{new Intl.DateTimeFormat('ru',{timeZone:t});return true}catch{return false}},'Укажите часовой пояс'),
+  zones:z.array(zoneSchema).max(1000),address:text,logo:asset,icon:asset,accent:hex,paper:hex,ink:hex,
+  font:z.enum(['Inter','Georgia','Arial']),title:text,description:body.max(380),cover:asset,footer:body,
+  pages:z.array(z.object({id:key,title:text,body:z.string().trim().max(30000)})).max(30),
+  consent:z.string().trim().max(20000),privacy:z.string().trim().max(30000),blocks:z.array(sectionSchema).max(60),
+  products:z.array(productSchema).max(300),tariff:tariffSchema.nullable(),delivery:rubles,assembly:rubles,
+  embeds:z.array(z.string().max(255).refine(x=>URL.canParse(x)&&new URL(x).protocol==='https:'&&new URL(x).origin===x,'Укажите точный адрес HTTPS без пути')).max(20),
+  experiment:z.enum(['off','form','configurator','split']),cta:text,chat:z.string().max(150).regex(/^(?:https:\/\/(?:t\.me\/[\w]{5,64}|wa\.me\/\d{10,15}))?$/),
+})
+export type Draft=z.infer<typeof draftSchema>
+export function startingSite(name:string,notify:string):Draft{
+  return {
+    name,phone:'',email:'',notify,timezone:'Europe/Moscow',zones:[],address:'',logo:'',icon:'',accent:'#185fae',paper:'#ffffff',ink:'#202024',
+    font:'Inter',title:'',description:'',cover:'',footer:'',pages:[],consent:'',privacy:'',embeds:[],tariff:null,delivery:0,assembly:0,products:[],
+    experiment:'off',cta:'Открыть в 3D',chat:'',
+    blocks:[
+      {...block('hero'),title:'Мебель по вашим размерам',subtitle:'Выберите изделие, примерьте в комнате и узнайте предварительную стоимость.',button:'Рассчитать в 3D',mode:'interactive'},
+      {...block('catalog'),title:'Выберите мебель',menu:'Каталог'},
+      {...block('try'),title:'Примерьте в 3D',menu:'Примерка',look:'split',mode:'interactive'},
+      {...block('steps'),menu:'Как заказать',title:'От идеи до расчёта',entries:['Выберите мебель','Уточните размеры и отделку','Отправьте проект на расчёт'].map(label=>({label,description:'',image:'',product:'',x:50,y:50}))},
+      {...block('form'),title:'Обсудим ваш проект',button:'Получить точный расчёт',look:'accent'},
+      {...block('contacts'),menu:'Контакты'}
+    ]
+  }
+}
+export type ModelMeta={size:[number,number,number];slots:string[];triangles:number;scale:number;rot:[number,number,number];offset:number;wall:boolean;height:number;originalSize:[number,number,number];bounds:[number,number,number,number,number,number]}
+export type PublicProduct=Omit<Product,'cost'|'markup'> & {base:number|null}
+export type Showroom=Omit<Draft,'notify'|'tariff'|'products'> & {products:PublicProduct[];models:Record<string,ModelMeta>;release:number;company:string;slug:string;theme:string;accepting:boolean;limited:boolean;preview:boolean}
+export type QuoteLine={id:string;product:string;sku:string;name:string;amount:number|null;lines:{name:string;value:number}[];square:number}
+export type Quote={items:QuoteLine[];partial:boolean;total:number|null;delivery:number;assembly:number;release:number}
+export const labelAmount=(n:number|null)=>n===null?'По запросу':n.toLocaleString('ru-RU')+' ₽'
+export function contrast(a:string,b:string) {
+  function luma(hex:string){
+    const c=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
+    return c[0]*.2126+c[1]*.7152+c[2]*.0722
+  }
+  const x=luma(a),y=luma(b)
+  return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)
+}
+export type {Finish}

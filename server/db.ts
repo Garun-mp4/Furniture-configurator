@@ -1,0 +1,131 @@
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
+import { readdirSync, readFileSync } from 'node:fs'
+import { createCipheriv, createDecipheriv, randomBytes, createHmac, timingSafeEqual } from 'node:crypto'
+import { initialPolicy, type Config, type Terms, uid, hour } from './config'
+
+export class Failure extends Error {
+  constructor(message: string, public status = 400, public details?: unknown){super(message)}
+}
+export function ensure(condition:unknown,message:string,status=400,details?:unknown):asserts condition {
+  if(!condition)throw new Failure(message,status,details)
+}
+export function equal(a:string,b:string) {
+  const x = Buffer.from(a), y = Buffer.from(b)
+  return x.length===y.length && timingSafeEqual(x,y)
+}
+export const json=JSON.stringify
+export function decode<T>(v:string):T {return JSON.parse(v) as T}
+export type Realm='business'|'operator'
+export type Role='owner'|'editor'|'manager'
+export type Company={
+  id:string;slug:string;name:string;created:number;updated:number;draft:string;revision:number;published:number|null
+  policy:number;accepted:number;bonus:number;blocked:number;paused:number;review:string;theme:string
+  paid_until:number;anchor:number|null;grace_until:number;paid_once:number;auto:number;method:string|null
+  auto_amount:number|null;auto_policy:number|null;discount:number;billing:string|null;deleted:number|null;integrations:string|null
+}
+export type User={id:string;email:string;email_ok:number;phone:string|null;phone_key:string|null;password:string;created:number;changed:number}
+export type Session={id:string;user_id:string;realm:Realm;created:number;last_seen:number;verified:number;expires:number;agent:string}
+export type Policy=Terms & {id:number}
+export class DB {
+  sql:DatabaseSync
+  constructor(public cfg:Config) {
+    this.sql=new DatabaseSync(cfg.file)
+    this.sql.exec('PRAGMA foreign_keys=ON;PRAGMA busy_timeout=5000;PRAGMA journal_mode=WAL;PRAGMA synchronous=FULL;PRAGMA secure_delete=ON;')
+    this.migrate()
+  }
+  get now(){return this.cfg.now()}
+  one<T=Record<string,string>>(query:string,...params:SQLInputValue[]):T|undefined {
+    return this.sql.prepare(query).get(...params) as T|undefined
+  }
+  all<T=Record<string,string>>(query:string,...params:SQLInputValue[]):T[]{
+    return this.sql.prepare(query).all(...params) as T[]
+  }
+  value<T=number>(query:string,...params:SQLInputValue[]):T{
+    const row=this.one<Record<string,T>>(query,...params)
+    return (row?Object.values(row)[0]:undefined) as T
+  }
+  run(query:string,...params:SQLInputValue[]){return this.sql.prepare(query).run(...params)}
+  tx<T>(fn:()=>T):T {
+    this.sql.exec('BEGIN IMMEDIATE')
+    try {
+      const result=fn()
+      if(result instanceof Promise)throw Error('Async operations must run outside SQLite transactions')
+      this.sql.exec('COMMIT')
+      return result
+    }catch(error){this.sql.exec('ROLLBACK');throw error}
+  }
+  private migrate(){
+    const base=new URL('./migrations/',import.meta.url)
+    this.sql.exec('CREATE TABLE IF NOT EXISTS migrations (name TEXT PRIMARY KEY, created INTEGER NOT NULL) STRICT')
+    this.tx(()=>{
+      for(const name of readdirSync(base).filter(x=>/^\d+[-\w]+\.sql$/.test(x)).sort()){
+        if(this.one('SELECT name FROM migrations WHERE name=?',name))continue
+        this.sql.exec(readFileSync(new URL(name,base),'utf8'))
+        this.run('INSERT INTO migrations VALUES(?,?)',name,this.now)
+      }
+      this.sql.exec('CREATE TABLE IF NOT EXISTS environment (id INTEGER PRIMARY KEY CHECK(id=1), mode TEXT NOT NULL, check_key TEXT NOT NULL) STRICT')
+      const signature=this.hash('environment',this.cfg.mode)
+      this.run('INSERT OR IGNORE INTO environment VALUES(1,?,?)',this.cfg.mode,signature)
+      ensure(this.value<string>('SELECT check_key FROM environment')===signature,'Другая среда или ключ базы')
+      if(!this.one('SELECT id FROM policies'))this.run('INSERT INTO policies(created,settings,reason) VALUES(?,?,?)',this.now,json(initialPolicy(this.cfg.local)),'Первичная настройка')
+    })
+  }
+  hash(scope:string,data:string) {return createHmac('sha256',this.cfg.key).update(scope+'\0'+data).digest('hex')}
+  seal(value:unknown,scope:string) {
+    const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',this.cfg.key,iv)
+    cipher.setAAD(Buffer.from(scope))
+    const bytes=Buffer.concat([cipher.update(json(value)),cipher.final()])
+    return Buffer.concat([iv,cipher.getAuthTag(),bytes]).toString('base64url')
+  }
+  open<T=string>(data:string,scope:string):T{
+    const bytes=Buffer.from(data,'base64url')
+    const cipher=createDecipheriv('aes-256-gcm',this.cfg.key,bytes.subarray(0,12))
+    cipher.setAAD(Buffer.from(scope))
+    cipher.setAuthTag(bytes.subarray(12,28))
+    return decode<T>(Buffer.concat([cipher.update(bytes.subarray(28)),cipher.final()]).toString())
+  }
+  company(id:string){
+    const row=this.one<Company>('SELECT * FROM companies WHERE id=? AND deleted IS NULL',id)
+    ensure(row,'Компания недоступна',404)
+    return row
+  }
+  user(id:string){
+    const row=this.one<User>('SELECT * FROM users WHERE id=?',id)
+    ensure(row,'Войдите заново',401)
+    return row
+  }
+  terms(id?:number){
+    const row=id?this.one<{id:number;settings:string}>('SELECT * FROM policies WHERE id=?',id):this.one<{id:number;settings:string}>('SELECT * FROM policies ORDER BY id DESC LIMIT 1')
+    ensure(row,'Версия условий не найдена',404)
+    return {...decode<Terms>(row.settings),id:row.id}
+  }
+  audit(company:string|null,actor:string,action:string,object:string,reason:string,changes:unknown={}){
+    this.run('INSERT INTO audit(company,actor,action,object,reason,changes,created) VALUES(?,?,?,?,?,?,?)',company,actor,action,object,reason,json(changes),this.now)
+  }
+  consent(company:string|null,subject:string,purpose:string,version:string|number,decision:boolean,details:unknown={}){
+    this.run('INSERT INTO consents(company,subject,purpose,version,decision,created,details) VALUES(?,?,?,?,?,?,?)',company,subject,purpose,String(version),Number(decision),this.now,json(details))
+  }
+  notice(company:string|null,title:string,body:string,link='',ownerOnly=false){
+    this.run('INSERT INTO notices(id,company,title,body,created,owner_only,link) VALUES(?,?,?,?,?,?,?)',uid(),company,title,body,this.now,+ownerOnly,link)
+  }
+  enqueue(company:string|null,type:string,payload:unknown,dedup:string|null=null,due=this.now) {
+    const id=uid()
+    this.run("INSERT INTO jobs(id,company,type,payload,state,created,due,dedup) VALUES(?,?,?,?,'queued',?,?,?) ON CONFLICT(dedup) DO NOTHING",id,company,type,this.seal(payload,'job:'+id),this.now,due,dedup)
+    return id
+  }
+  // Atomic per-key counters. A shared IP may slow requests but never establishes business identity.
+  limit(key:string,max:number,period:number) {
+    const digest=this.hash('limit',key)
+    const result=this.one<{count:number}>(`INSERT INTO limits VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET
+    count=CASE WHEN expires<=? THEN 1 ELSE count+1 END,
+    expires=CASE WHEN expires<=? THEN excluded.expires ELSE expires END RETURNING count`,digest,this.now+period,this.now,this.now)!
+    ensure(result.count<=max,'Слишком много попыток. Попробуйте позже.',429)
+    return result.count
+  }
+  metric(company:string,name:string,duration:number,error=false){
+    this.run(`INSERT INTO metrics VALUES(?,?,?,1,?,?,?) ON CONFLICT(hour,company,name) DO UPDATE SET
+      count=count+1,failures=failures+excluded.failures,total=total+excluded.total,maximum=max(maximum,excluded.maximum)`,
+      Math.floor(this.now/hour)*hour,company,name,+error,duration,duration)
+  }
+  close(){this.sql.close()}
+}

@@ -4,7 +4,7 @@ import type { Item } from '../core/model'
 
 // This renderer is loaded only as the visitor approaches the try-out section.
 // It has no project store, camera loop or listeners in common with the editor.
-export function mountPreview(canvas: HTMLCanvasElement, rule: HTMLElement, onReady: () => void) {
+export function mountPreview(canvas: HTMLCanvasElement, rule: HTMLElement, onReady: () => void, fit=false) {
   const context = canvas.getContext('webgl2', { alpha: true, antialias: true })
   if (!context) throw Error('WebGL 2')
   const gl = new T.WebGLRenderer({ canvas, context, alpha: true, antialias: true })
@@ -79,7 +79,11 @@ export function mountPreview(canvas: HTMLCanvasElement, rule: HTMLElement, onRea
     inside.intensity = cabinet.swing * 215000
     cabinet.place()
     // Fit the open door envelope as well as the carcass. Keep the same scale while resizing.
-    const scale = Math.min(w / 3730, h / 3060)
+    if(fit) {
+      camera.position.set(0,height/2+Math.min(3200,depth+700),8500)
+      camera.lookAt(0,height/2,0)
+    }
+    const scale = fit ? Math.min(w/(Math.hypot(width,depth)*1.24),h/(height*1.22+depth*.45+170)) : Math.min(w / 3730, h / 3060)
     camera.left = -w / scale / 2
     camera.right = -camera.left
     camera.top = h / scale / 2 + 85
@@ -122,7 +126,7 @@ export function mountPreview(canvas: HTMLCanvasElement, rule: HTMLElement, onRea
       invalidate()
     },
     rotate(dx: number) {
-      target = T.MathUtils.clamp(target + dx, -1.05, 1.05)
+      target = fit ? target + dx : T.MathUtils.clamp(target + dx, -1.05, 1.05)
       invalidate()
     },
     turn() {

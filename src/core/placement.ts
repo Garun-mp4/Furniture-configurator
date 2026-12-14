@@ -164,7 +164,7 @@ export function blocked(o: Body, r: Room) {
   return r.openings.find((a) => blocks(o, a, r))
 }
 export function fitOptions(o: Item, r: Room, clearance: number) {
-  if (catalog[o.sku].fixed) return []
+  if (o.asset || catalog[o.sku].fixed) return []
   const [min, max] = limits[family(o)]
   return edges(r)
     .flatMap((e) => {

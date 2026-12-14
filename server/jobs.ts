@@ -1,0 +1,138 @@
+import {createHmac} from 'node:crypto'
+import {lookup} from 'node:dns/promises'
+import {request} from 'node:https'
+import ipaddr from 'ipaddr.js'
+import {createTransport} from 'nodemailer'
+import {DB,ensure,json,Failure,decode} from './db'
+import {minute,uid,day} from './config'
+import type {Draft} from '../src/platform/schema'
+
+export type Job={id:string;type:string;company:string|null;payload:string;created:number;attempts:number;lease:string;state:string}
+export type Handler=(db:DB,job:Job)=>Promise<void>
+type Message={address:string;title:string;body?:string;code?:string;expires?:number;challenge?:string;invite?:string}
+type Integration={webhook:string;secret:string;chat:string}
+export const jobData=<T>(db:DB,j:Job)=>db.open<T>(j.payload,'job:'+j.id)
+export function integrations(db:DB,company:string):Integration{
+  const c=db.company(company)
+  return c.integrations?db.open<Integration>(c.integrations,'webhook:'+company):{webhook:'',secret:'',chat:''}
+}
+export function notify(db:DB,company:string,title:string,body:string,link:string,owner=false,external=false){
+  const c=db.company(company)
+  db.notice(company,title,body,link,owner)
+  const address=owner?db.value<string>("SELECT email FROM users JOIN members m ON m.user_id=users.id WHERE company=? AND role='owner' AND email_ok=1",company):decode<Draft>(c.draft).notify
+  if(address)db.enqueue(company,'mail',{address,title,body:body+' '+db.cfg.url.origin+'/app',member:true})
+  const connections=integrations(db,company)
+  if(external&&connections.webhook)db.enqueue(company,'webhook',{title,body})
+  if(external&&connections.chat)db.enqueue(company,'telegram',{title,body})
+}
+
+export async function safeAddress(url:string) {
+  const u=new URL(url)
+  ensure(u.protocol==='https:'&&!u.port&&!u.username&&!u.password&&!u.hash&&u.hostname.includes('.')&&u.hostname.length<=253,'Укажите публичный HTTPS-адрес без логина и нестандартного порта')
+  const ips=await lookup(u.hostname,{all:true,verbatim:true})
+  ensure(ips.length&&ips.every(ip=>ipaddr.process(ip.address).range()==='unicast'),'Адрес должен быть публичным')
+  return {url:u,ip:ips[0]}
+}
+export async function postSigned(url:string,secret:string,data:string,now:number) {
+  const target=await safeAddress(url)
+  const stamp=String(now)
+  const signature=createHmac('sha256',secret).update(stamp+'.'+data).digest('hex')
+  await new Promise<void>((ok,reject)=>{
+    const req=request(target.url,{method:'POST',agent:false,signal:AbortSignal.timeout(8000),family:target.ip.family,
+      lookup:(_hostname,_options,cb)=>cb(null,target.ip.address,target.ip.family),
+      headers:{'content-type':'application/json','content-length':Buffer.byteLength(data),'X-Forma-Time':stamp,'X-Forma-Signature':'sha256='+signature}},res=>{
+      const successful=res.statusCode&&res.statusCode>=200&&res.statusCode<300
+      res.destroy()
+      if(successful)ok()
+      else reject(new Error('webhook'))
+    })
+    req.on('error',reject);req.end(data)
+  })
+}
+
+async function deliver(db:DB,job:Job){
+  const data=jobData<Message & {member?:boolean}>(db,job)
+  const cfg=db.cfg
+  if(job.company&&db.value('SELECT deleted FROM companies WHERE id=?',job.company))return
+  if(data.challenge&&!db.one('SELECT 1 FROM challenges WHERE id=? AND used IS NULL AND verified IS NULL AND expires>?',data.challenge,db.now))return
+  if(data.invite&&!db.one('SELECT 1 FROM invites WHERE id=? AND revoked IS NULL AND used IS NULL AND expires>?',data.invite,db.now))return
+  if(data.member&&!db.one('SELECT 1 FROM members m JOIN users u ON u.id=m.user_id WHERE m.company=? AND u.email=? AND u.email_ok=1',job.company,data.address))return
+  if(cfg.local){
+    db.run('INSERT OR IGNORE INTO inbox VALUES(?,?,?)',job.id,db.seal({...data,type:job.type},'inbox:'+job.id),data.expires||db.now+day)
+    return
+  }
+  const text=data.code?'Forma. Код подтверждения '+data.code+'. Никому его не сообщайте.':data.body||data.title
+  switch(job.type){
+    case 'sms':{
+      ensure(cfg.sms,'Не настроен SMS.RU')
+      const r=await fetch('https://sms.ru/sms/send',{method:'POST',body:new URLSearchParams({api_id:cfg.sms,to:data.address.slice(1),msg:text,json:'1'}),signal:AbortSignal.timeout(8000),redirect:'error'})
+      const answer=await r.json() as {sms?:Record<string,{status_code:number}>}
+      ensure(r.ok&&Number(answer.sms?.[data.address.slice(1)]?.status_code)===100,'SMS.RU не подтвердил приём сообщения')
+      break
+    }
+    case 'mail':{
+      ensure(cfg.smtp&&cfg.from,'Не настроена почта')
+      const url=new URL(cfg.smtp)
+      ensure(['smtp:','smtps:'].includes(url.protocol),'Неверный протокол почты')
+      const secure=url.protocol==='smtps:'
+      const transport=createTransport({host:url.hostname,port:Number(url.port)||(secure?465:587),secure,auth:url.username?{user:decodeURIComponent(url.username),pass:decodeURIComponent(url.password)}:undefined,connectionTimeout:8000,socketTimeout:10000,requireTLS:true,disableUrlAccess:true,disableFileAccess:true})
+      const sent=await transport.sendMail({from:cfg.from,to:data.address,subject:data.title,text,messageId:'<'+job.id+'@'+cfg.url.hostname+'>'})
+      ensure(sent.accepted.length,'Почтовый сервер отклонил сообщение')
+      break
+    }
+    case 'telegram':{
+      const {chat}=integrations(db,job.company!)
+      if(!chat)return
+      ensure(cfg.telegram,'Не настроен Telegram')
+      const r=await fetch('https://api.telegram.org/bot'+cfg.telegram+'/sendMessage',{method:'POST',headers:{'content-type':'application/json'},body:json({text:data.title+'\n'+text,chat_id:chat,protect_content:true}),signal:AbortSignal.timeout(8000),redirect:'error'})
+      ensure(r.ok&&(await r.json() as {ok:boolean}).ok,'Telegram не подтвердил доставку')
+      break
+    }
+    case 'webhook':{
+      const {webhook,secret}=integrations(db,job.company!)
+      if(webhook)await postSigned(webhook,secret,json({id:job.id,company:job.company,created:job.created,title:data.title,body:data.body}),db.now)
+      break
+    }
+    default:throw new Error('unknown job')
+  }
+}
+
+export const deliveryHandlers:Record<string,Handler>={mail:deliver,sms:deliver,telegram:deliver,webhook:deliver}
+export async function runJobs(db:DB,handlers=deliveryHandlers,max=20){
+  let count=0
+  while(count<max){
+    const j=db.one<Job>(`UPDATE jobs SET state='running',due=?,lease=?,attempts=attempts+1 WHERE id=(
+      SELECT id FROM jobs WHERE state IN ('queued','running') AND due<=? ORDER BY due,created LIMIT 1
+    ) RETURNING *`,db.now+2*minute,uid(),db.now)
+    if(!j)break
+    count++
+    const start=db.now
+    try{
+      ensure(Object.hasOwn(handlers,j.type),'Не найден обработчик')
+      await handlers[j.type](db,j)
+      db.run("UPDATE jobs SET state='done',last_error=NULL,done=?,payload='',lease=NULL WHERE id=? AND lease=?",db.now,j.id,j.lease)
+      db.metric(j.company||'','job:'+j.type,db.now-start)
+    }catch(error){
+      const reason=error instanceof Failure?error.message:'Нет подтверждения от сервиса'
+      const final=j.attempts>=5||(j.type==='sms'&&j.attempts>=2)
+      if(j.type==='sms'&&!final){
+        try {
+          if(j.company)db.limit('sms:'+j.company,db.terms(db.company(j.company).policy).smsPerDay,day)
+          db.limit('sms:all',db.cfg.smsCap,day)
+        }catch{
+          db.run("UPDATE jobs SET state='failed',last_error='Достигнут лимит SMS' WHERE id=? AND lease=?",j.id,j.lease)
+          db.notice(null,'Достигнут лимит SMS','Доставка приостановлена','ops')
+          continue
+        }
+      }
+      const result=db.run('UPDATE jobs SET state=?,last_error=?,due=?,lease=NULL WHERE id=? AND lease=?',final?'failed':'queued',reason,db.now+Math.min(3600,5**j.attempts)*1000,j.id,j.lease)
+      if(result.changes&&final)db.notice(null,'Сбой задания '+j.type,reason,'ops')
+      db.metric(j.company||'','job:'+j.type,db.now-start,true)
+    }
+  }
+  return count
+}
+export function localInbox(db:DB){
+  ensure(db.cfg.local,'Локальный ящик выключен',403)
+  return db.all('SELECT id,data FROM inbox WHERE expires>? ORDER BY rowid DESC LIMIT 50',db.now).map(row=>db.open<Message&{type:string}>(row.data,'inbox:'+row.id))
+}

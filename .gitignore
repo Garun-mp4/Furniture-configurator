@@ -3,3 +3,9 @@ dist/
 artifacts/
 test-results/
 *.local
+.forma/
+.env
+.env.*
+!.env.example
+*.sqlite*
+*.backup

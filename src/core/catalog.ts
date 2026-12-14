@@ -11,7 +11,8 @@ export const limits: Record<Family, number[]> = {
   wall: [350, 2100, 180, 1100, 150, 470],
   shelf: [400, 2400, 330, 1600, 200, 600],
 }
-export const family = (o: Item) => catalog[o.sku].family
+export const family = (o: Item):Family => o.asset ? (o.sku==='wall-glb'?'wall':'shelf') : catalog[o.sku].family
+export const fixedItem = (o:Item)=>!!o.asset || !!catalog[o.sku]?.fixed
 export const isTable = (o: Item) => ['desk', 'dining'].includes(family(o))
 export const isChest = (o: Item) => ['chest', 'night'].includes(family(o))
 export const isRack = (o: Item) => ['rack', 'shelf', 'wall'].includes(family(o))
@@ -70,6 +71,7 @@ export function drawerLimit(o: Item) {
   return Math.min(7, Math.floor((o.h - baseHeight(o) - o.t * 2) / 100))
 }
 export function normalize(raw: Item): Item {
+  if(raw.asset)return {...raw,angle:((raw.angle%360)+360)%360}
   const [w, W, h, H, d, D] = limits[family(raw)]
   const o = {
     ...raw,

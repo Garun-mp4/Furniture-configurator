@@ -4,7 +4,11 @@ import { generate } from './parts'
 import { rub, kinds, type Item, type Project, finishes } from './model'
 import { baseHeight, catalog, isRack, isTable, isChest, family } from './catalog'
 const cache = new WeakMap<Item, ReturnType<typeof calculate>>()
-function calculate(o: Item) {
+export function calculate(o: Item, book = {area,rates}) {
+  const {area: materialRates, rates: partsRates} = book
+  return compute(o,materialRates,partsRates)
+}
+function compute(o:Item,area:typeof import('./tariff').area,rates:typeof import('./tariff').rates){
   let board = 0,
     front = 0,
     equipment = 0,

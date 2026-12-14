@@ -32,6 +32,7 @@ export type Part = {
 }
 export function generate(o: Item) {
   const parts: Part[] = []
+  if(o.asset)return parts
   const { w, h, d, t, body, hardware } = o
   function add(
     role: Role,

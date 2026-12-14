@@ -1,0 +1,55 @@
+import {api} from './api'
+import {normalize,catalog} from '../core/catalog'
+import {type Finish,type Project,type Item} from '../core/model'
+import {productItem,dimension,axes,roomWith,checkItem} from './products'
+import type {Showroom,PublicProduct,Quote} from './schema'
+
+export type Store={
+  site:Showroom;key?:string;base:string;path:string
+  media:(asset:string,part?:string)=>string
+  estimate:(project:Project,signal?:AbortSignal)=>Promise<{quote:Quote;signature:string}>
+}
+export function storefront(site:Showroom,key?:string):Store{
+  const path='store/'+site.slug
+  const base=key?'/preview':location.pathname.startsWith('/s/')?'/s/'+site.slug:''
+  return {site,key,base,path,
+    media:(id,part='web')=>id?(key?'/api/guest-media/'+key+'/'+id+'/'+part:'/api/'+path+'/media/'+id+'/'+part):'',
+    estimate:(project,signal)=>api(key?'preview':path+'/quote',{project,key},'POST',signal)}
+}
+export function photo(s:Store,p:PublicProduct){
+  return p.photo?s.media(p.photo):p.template==='glb'?s.media(p.variants[0]?.asset||p.asset,'poster'):'/models/'+p.template+'.webp'
+}
+export function editorUrl(s:Store,p?:PublicProduct,item?:Item,room?:string,embed=false) {
+  const params=new URLSearchParams()
+  if(p)params.set('item',p.id)
+  if(room)params.set('room',room)
+  if(item){
+    if(item.variant)params.set('variant',item.variant)
+    params.set('finish',item.body)
+    for(const a of axes)params.set(a,String(item[a]))
+    params.set('sections',String(item.sections.length))
+  }
+  if(s.key)params.set('edit','1')
+  return s.base+(s.key?'':embed?'/embed':'/edit')+'?'+params+(s.key?'#'+s.key:'')
+}
+export function picked(s:Store,p:PublicProduct,params:URLSearchParams){
+  const v=params.get('variant')||undefined
+  const finish=params.get('finish') as Finish
+  const item=productItem(p,s.site.models,v,p.finishes.includes(finish)?finish:undefined)
+  if(!item.asset&&!catalog[item.sku].fixed){
+    for(const a of axes)if(params.has(a)){
+      const n=Number(params.get(a)),r=dimension(p,a,v)
+      if(n>=r.min&&n<=r.max&&(n-r.min)%r.step===0)item[a]=n
+    }
+  }
+  return checkItem(normalize(item),p,s.site.models)
+}
+export function roomProject(s:Store,id:string){
+  const block=s.site.blocks.find(x=>x.kind==='rooms'&&x.id===id)
+  if(!block)throw Error('Комната больше недоступна')
+  return roomWith(s.site,block.products.map(id=>{
+    const p=s.site.products.find(o=>o.id===id)
+    if(!p)throw Error('Изделие больше недоступно')
+    return productItem(p,s.site.models)
+  }))
+}

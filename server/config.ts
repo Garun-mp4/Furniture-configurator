@@ -1,0 +1,71 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
+import { resolve, join } from 'node:path'
+import { z } from 'zod'
+import { loadEnvFile } from 'node:process'
+
+export const day = 86400_000
+export const hour = 3600_000
+export const minute = 60_000
+export const token = () => randomBytes(32).toString('base64url')
+export const uid = () => randomBytes(16).toString('hex')
+export const policySchema = z.object({
+  price: z.int().min(100).max(100_000_000).nullable(),
+  quota: z.int().min(1).max(100),
+  disputeHours: z.int().min(1).max(720),
+  graceDays: z.int().min(0).max(30),
+  storageMb: z.int().min(1).max(4096),
+  modelsPerDay:z.int().min(1).max(1000),
+  smsPerDay: z.int().min(1).max(20000),
+  otpMinutes:z.int().min(2).max(15),
+  attempts:z.int().min(2).max(10),
+  retentionDays:z.int().min(7).max(3650),
+  terms: z.string().trim().min(2).max(12000),
+  name:z.string().trim().min(1).max(80),
+  features:z.string().trim().min(1).max(1500),
+})
+export type Terms = z.infer<typeof policySchema>
+export function initialPolicy(local:boolean):Terms{
+  return {price:local?790000:null,quota:3,disputeHours:48,graceDays:3,storageMb:100,
+    modelsPerDay:10,smsPerDay:100,otpMinutes:5,attempts:5,retentionDays:365,
+    terms:local?'Тестовая среда. Без реальных платежей.':'Ожидается настройка условий владельцем.',
+    name:'Forma · месяц',features:'Сайт, редактор, каталог и кабинет. Приём проектов без пробного лимита.'}
+}
+
+export function config(env: NodeJS.ProcessEnv = process.env){
+  if(env===process.env && existsSync('.env')) loadEnvFile('.env')
+  const mode=z.enum(['development','test','staging','production']).parse(env.FORMA_ENV??(env.NODE_ENV==='production'?'production':'development'))
+  const local=mode==='development'||mode==='test'
+  if(env.NODE_ENV==='production'&&mode!=='production')throw Error('NODE_ENV требует FORMA_ENV=production')
+  const url = new URL(env.FORMA_URL || 'http://127.0.0.1:3080')
+  if(url.pathname!=='/'||url.search||url.hash||url.username||url.password||!['http:','https:'].includes(url.protocol))throw Error('Укажите origin в FORMA_URL')
+  if(local&&!['localhost','127.0.0.1','[::1]'].includes(url.hostname))throw Error('Локальные адаптеры работают только на loopback')
+  if(!local && (url.protocol!=='https:'||!env.FORMA_DATA||!env.FORMA_KEY))throw Error('Нужны HTTPS, FORMA_DATA и FORMA_KEY')
+  const directory=resolve(env.FORMA_DATA||'.forma/'+mode)
+  mkdirSync(directory,{recursive:true,mode:0o700})
+  const keyFile=join(directory,'local.key')
+  if(local&&!env.FORMA_KEY&&!existsSync(keyFile))writeFileSync(keyFile,token(),{mode:0o600,flag:'wx'})
+  const key=env.FORMA_KEY||readFileSync(keyFile,'utf8').trim()
+  if(!/^[A-Za-z0-9_-]{43}$/.test(key)||new Set(key).size<12)throw Error('Нужен случайный ключ из 32 байтов base64url')
+  const payment = z.enum(['local','disabled','test','live']).parse(env.YOOKASSA_MODE||(local?'local':'disabled'))
+  if((payment==='local'&&!local)||(payment==='test'&&mode==='production')||(payment==='live'&&(mode!=='production'||env.PAYMENTS_LIVE_APPROVED!=='yes')))throw Error('Недопустимый режим оплаты')
+  if((payment==='test'||payment==='live')&&(!env.YOOKASSA_SHOP||!env.YOOKASSA_KEY))throw Error('Не настроен магазин ЮKassa')
+  if(payment==='live'&&!['external','provider'].includes(env.RECEIPTS||''))throw Error('Не согласованы настройки чеков')
+  const dnsTarget = (env.FORMA_CNAME||url.hostname).toLowerCase()
+  if(!/^[a-z0-9.-]+$/.test(dnsTarget)) throw Error('Проверьте FORMA_CNAME')
+  return {
+    local,mode,dir:directory,file:join(directory,'forma.sqlite'),key:Buffer.from(key,'base64url'),url,
+    port:z.coerce.number().int().min(1).max(65535).parse(env.PORT||url.port||3080),
+    host:local?'127.0.0.1':env.HOST||'127.0.0.1',dnsTarget,
+    trustProxy:local?false:env.TRUST_PROXY||false,
+    sms:local?'':env.SMS_RU_KEY, from:env.MAIL_FROM, smtp:local?'':env.SMTP_URL,
+    telegram:local?'':env.TELEGRAM_TOKEN,
+    smsCap:z.coerce.number().int().min(0).max(1000000).parse(env.SMS_DAILY_CAP??500),
+    payment, shop:env.YOOKASSA_SHOP, shopSecret:env.YOOKASSA_KEY,
+    recurring:payment==='local'||env.YOOKASSA_RECURRING==='yes',
+    receipt:env.RECEIPTS, vat:env.YOOKASSA_VAT, tax:env.YOOKASSA_TAX,
+    bank:env.BANK_DETAILS||'', 
+    now:()=>Date.now(),
+  }
+}
+export type Config = ReturnType<typeof config>

@@ -1,0 +1,211 @@
+import {DB,ensure,decode,json,type Company} from './db'
+import {access,checkIdentity} from './access'
+import {draftSchema,contrast, type Draft,type ModelMeta,type Block} from '../src/platform/schema'
+import {checkProduct,productItem, type Models} from '../src/platform/products'
+import {priceLine,release,type Snapshot} from './pricing'
+import {emailSchema,phoneSchema} from './identity'
+import {member} from './identity'
+import {token,uid,day} from './config'
+import type {FastifyInstance} from 'fastify'
+import {z} from 'zod'
+
+export function activeAssets(site:Draft){
+  const media=new Set([site.icon,site.logo,site.cover])
+  for(const b of site.blocks)if(!b.hidden){
+    media.add(b.media);media.add(b.poster)
+    for(const entry of b.entries)media.add(entry.image)
+  }
+  for(const p of site.products)if(p.status==='available'){
+    media.add(p.photo);media.add(p.asset)
+    for(const v of p.variants)if(v.enabled)media.add(v.asset)
+  }
+  media.delete('')
+  return media
+}
+export function storefrontDraft(site:Draft):Draft{
+  return {...site,notify:'',blocks:site.blocks.filter(b=>!b.hidden),
+    products:site.products.filter(p=>p.status==='available').map(p=>({...p,variants:p.variants.filter(v=>v.enabled)}))}
+}
+export type Issue={tab:string;message:string}
+export function validateSite(db:DB,c:Company,draft=decode<Draft>(c.draft)){
+  const errors:Issue[]=[],warnings:Issue[]=[]
+  const problem=(message:string,tab='setup')=>errors.push({tab,message})
+  const owner=db.user(db.value<string>("SELECT user_id FROM members WHERE company=? AND role='owner'",c.id))
+  if(!owner.email_ok||!owner.phone_key)problem('Подтвердите почту и телефон владельца','account')
+  if(!c.paid_once&&['pending','denied'].includes(c.review))problem('Дождитесь решения по праву на тест или отправьте пояснение','team')
+  if(!access(db,c).publish)problem('Публикация ограничена. Проверьте доступ','billing')
+  if(!draft.name)problem('Укажите название бизнеса')
+  if(!emailSchema.safeParse(draft.email).success||!phoneSchema.safeParse(draft.phone).success)problem('Заполните телефон и email для покупателей')
+  if(!emailSchema.safeParse(draft.notify).success||!db.one('SELECT users.id FROM users JOIN members ON members.user_id=users.id WHERE members.company=? AND users.email=? AND users.email_ok=1',c.id,draft.notify.toLowerCase()))problem('Получателем уведомлений должен быть сотрудник с подтверждённым email')
+  if(!draft.zones.some(x=>!x.exclude))problem('Укажите зону обслуживания')
+  if(new Set(draft.zones.map(z=>z.id)).size!==draft.zones.length)problem('Повторяются территории. Исключения задаются отдельно.')
+  if(!draft.consent||!draft.privacy)problem('Добавьте согласие на обработку данных и политику конфиденциальности')
+  if(!db.terms(c.policy).price)problem('Владелец платформы ещё не опубликовал условия продолжения','billing')
+  const site=storefrontDraft(draft)
+  const models:Models={}
+  const assets=db.all<{id:string;kind:string;meta:string;state:string;confirmed:number;archived:number}>('SELECT id,kind,meta,state,confirmed,archived FROM assets WHERE company=?',c.id)
+  for(const id of activeAssets(site)){
+    const row=assets.find(a=>a.id===id&&!a.archived&&a.state==='ready')
+    if(!row)problem('Файл недоступен. Замените вложение '+id.slice(0,8),'media')
+    else if(row.kind==='glb'){
+      if(!row.confirmed)problem('Подтвердите размеры модели '+id.slice(0,8),'media')
+      models[id]=decode<ModelMeta>(row.meta)
+    }
+  }
+  const image=(id:string)=>!id||assets.some(a=>a.id===id&&a.kind==='image')
+  if(![site.logo,site.icon,site.cover,...site.products.map(p=>p.photo)].every(image))problem('Для логотипа, обложек и фото выберите изображения','site')
+  const snapshot:Snapshot={site,models,theme:c.theme}
+  if(!site.products.length)problem('Добавьте хотя бы одно доступное изделие с проверенной ценой','catalog')
+  const sku=new Set<string>()
+  let priced=false
+  for(const p of site.products){
+    for(const name of [p.sku,...p.variants.map(v=>v.sku)]){
+      const k=name.toUpperCase()
+      if(sku.has(k))problem('Повтор артикула '+name,'catalog')
+      sku.add(k)
+    }
+    try{
+      checkProduct(p,models)
+      for(const v of p.variants.length?p.variants:[undefined]) {
+        if(priceLine(productItem(p,models,v?.id),p,snapshot).amount!==null)priced=true
+      }
+    }catch(e){problem((p.name||p.sku)+' · '+(e instanceof Error?e.message:'Проверьте параметры'),'catalog')}
+  }
+  if(site.products.length&&!priced)problem('Хотя бы одному товару нужна рассчитанная цена','catalog')
+  if(!site.blocks.length)problem('Добавьте видимый блок','site')
+  if(!site.cta)problem('Заполните подпись главной кнопки','site')
+  if(contrast(site.paper,site.ink)<4.5||contrast(site.accent,'#ffffff')<4.5)warnings.push({tab:'site',message:'Малый контраст. Рекомендуется не меньше 4,5 к 1.'})
+  for(const b of site.blocks){
+    const issue=(s:string)=>problem((b.title||b.kind)+' · '+s,'site')
+    if(b.kind==='atelier'&&c.theme!=='atelier')issue('Авторская тема не назначена')
+    if(b.button.length>36||b.menu.length>20)warnings.push({message:'Сократите подпись в блоке «'+b.title+'»',tab:'site'})
+    for(const id of [...b.products,...b.entries.map(x=>x.product).filter(Boolean)]){
+      if(!site.products.some(p=>p.id===id))issue('Товар недоступен. Выберите замену.')
+    }
+    if(![b.poster,...b.entries.map(e=>e.image)].every(image))issue('Постер и карточки должны быть изображениями')
+    if(b.media&&b.mode==='photo'&&!image(b.media))issue('Выберите фотографию')
+    const p=site.products.find(p=>p.id===b.products[0])||site.products[0]
+    if(b.mode==='video'){
+      if(!b.media||!assets.some(a=>a.id===b.media&&a.kind==='video')||!b.poster)issue('Добавьте видео и постер')
+      const video=assets.find(a=>a.id===b.media)
+      const seconds=video?decode<{duration:number}>(video.meta).duration:0
+      if(b.frames.some((f,i)=>!p?.finishes.includes(f.finish)||f.time>=seconds||(i>0&&f.time<=b.frames[i-1].time)))issue('Проверьте порядок и время кадров, доступность отделок')
+    }
+    if(b.kind==='rooms'&&!b.products.length)issue('Укажите состав комнаты')
+    if(b.finish&&!p?.finishes.includes(b.finish))issue('Выберите доступную отделку')
+    if(b.variant&&!p?.variants.some(v=>v.id===b.variant))issue('Выберите доступный вариант')
+    if(b.width&&p&&(p.template==='glb'||b.width<p.w.min||b.width>p.w.max||(b.width-p.w.min)%p.w.step!==0))issue('Проверьте стартовую ширину')
+    if(b.link&&new URL(b.link).hostname===db.cfg.url.hostname&&!new URL(b.link).pathname.startsWith('/s/'+c.slug+'/'))issue('Проверьте ссылку на витрину')
+  }
+  return {errors,warnings,snapshot}
+}
+export function saveDraft(db:DB,c:Company,user:string,draft:Draft,revision:number) {
+  ensure(!c.blocked,'Доступ ограничен',403)
+  ensure(new Set(draft.products.map(p=>p.id)).size===draft.products.length,'Повтор идентификатора изделия')
+  ensure(new Set(draft.blocks.map(b=>b.id)).size===draft.blocks.length,'Повтор блока')
+  ensure(new Set(draft.pages.map(b=>b.id)).size===draft.pages.length,'Повтор страницы')
+  ensure(draft.blocks.every(b=>b.kind!=='atelier'||c.theme==='atelier'),'Авторская секция недоступна',403)
+  const prior=decode<Draft>(c.draft)
+  const delta=draft.products.flatMap(p=>{
+    const old=prior.products.find(a=>a.id===p.id)
+    return json(old)===json(p)?[]:[{product:p.id,sku:p.sku,from:old?.price,to:p.price,status:p.status}]
+  })
+  ensure(db.run('UPDATE companies SET draft=?,name=?,revision=revision+1,updated=? WHERE id=? AND revision=?',json(draft),draft.name||c.name,db.now,c.id,revision).changes,'Черновик изменён в другой вкладке. Скачайте свои изменения перед обновлением.',409)
+  if(delta.length||json(prior.tariff)!==json(draft.tariff))db.audit(c.id,user,'catalog.edit',String(revision+1),'Сохранение каталога',{delta,tariff:json(prior.tariff)!==json(draft.tariff)})
+  return {revision:revision+1}
+}
+export function publish(db:DB,c:Company,actor:string,snapshot:Snapshot,source:number|null=null){
+  const id=Number(db.run('INSERT INTO releases(company,created,actor,snapshot,source) VALUES(?,?,?,?,?)',c.id,db.now,actor,json(snapshot),source).lastInsertRowid)
+  db.run('UPDATE companies SET published=?,updated=? WHERE id=?',id,db.now,c.id)
+  db.audit(c.id,actor,source?'site.rollback':'site.publish',String(id),'Публикация версии',{previous:c.published,source})
+  return id
+}
+export function link(db:DB,c:Company,kind:'preview'|'project',target:string,days=3){
+  const raw=token(),id=uid(),expires=db.now+days*day
+  db.run('INSERT INTO links VALUES(?,?,?,?,?,?,?,NULL)',id,c.id,db.hash('link',raw),kind,target,db.now,expires)
+  return {id,expires,url:db.cfg.url.origin+(kind==='preview'?'/preview':'/project')+'#'+raw}
+}
+export function resolveLink(db:DB,raw:string,kind:'preview'|'project'){
+  const row=db.one<{id:string;company:string;target:string}>('SELECT id,company,target FROM links WHERE token=? AND kind=? AND expires>? AND revoked IS NULL',db.hash('link',raw),kind,db.now)
+  ensure(row,'Срок ссылки истёк или доступ отозван',410)
+  const c=db.company(row.company)
+  ensure(!c.blocked,'Доступ приостановлен',403)
+  return {row,c}
+}
+const path='/api/team/:company'
+export function siteRoutes(app:FastifyInstance,db:DB){
+  app.get(path+'/assets',async req=>{
+    const {c}=member(db,req,['owner','editor'])
+    return db.all('SELECT id,name,kind,created,state,bytes,meta,error,previous,archived,confirmed FROM assets WHERE company=? ORDER BY created DESC',c.id).map(a=>({...a,meta:JSON.parse(a.meta)}))
+  })
+  app.post(path+'/price-test',async req=>{
+    const {c}=member(db,req,['owner','editor'])
+    const {id}=z.object({id:z.string()}).parse(req.body)
+    const draft=decode<Draft>(c.draft)
+    const selected=draft.products.find(p=>p.id===id)
+    ensure(selected,'Товар не найден',404)
+    const product={...selected,status:'available' as const}
+    const {snapshot}=validateSite(db,c,{...draft,products:[product]})
+    checkProduct(product,snapshot.models)
+    const item=productItem(product,snapshot.models)
+    const items=[item]
+    if(product.template!=='glb'&&!product.variants.length){
+      for(const width of [product.w.min, product.w.min+Math.floor((product.w.max-product.w.min)/product.w.step)*product.w.step]){
+        if(width!==item.w)items.push(productItem({...product,sections:1,w:{...product.w,value:width}},snapshot.models))
+      }
+    }else for(const v of product.variants.filter(v=>v.enabled).slice(1))items.push(productItem(product,snapshot.models,v.id))
+    return items.map(o=>({dimensions:[o.w,o.h,o.d],...priceLine(o,product,snapshot)}))
+  })
+  app.put(path+'/draft',async req=>{
+    const {c,user}=member(db,req,['owner','editor'])
+    const {draft,revision}=z.object({draft:draftSchema,revision:z.int()}).parse(req.body)
+    return db.tx(()=>saveDraft(db,c,user.id,draft,revision))
+  })
+  app.post(path+'/site',async req=>{
+    const {action,revision,source,days}=z.object({action:z.enum(['validate','preview','publish','rollback','unpublish','contacts']),revision:z.int(),source:z.int().optional(),days:z.int().min(1).max(14).default(3)}).parse(req.body)
+    const {c,user}=member(db,req,['validate','preview'].includes(action)?['owner','editor']:['owner'])
+    ensure(revision===c.revision,'Обновите черновик',409)
+    if(action==='unpublish'){
+      db.tx(()=>{
+        db.run('UPDATE companies SET published=NULL WHERE id=?',c.id)
+        db.audit(c.id,user.id,'site.hide',c.id,'Снятие с публикации')
+      })
+      return {ok:true}
+    }
+    const draft=decode<Draft>(c.draft)
+    if(action==='contacts'){
+      const prev=release(db,c)
+      ensure(emailSchema.safeParse(draft.email).success&&phoneSchema.safeParse(draft.phone).success,'Проверьте контакты')
+      Object.assign(prev.site,{email:draft.email,phone:draft.phone,address:draft.address,chat:draft.chat})
+      return {id:db.tx(()=>publish(db,c,user.id,prev))}
+    }
+    if(action==='publish'||action==='rollback')db.tx(()=>checkIdentity(db,c))
+    const current=db.company(c.id)
+    const {errors,warnings,snapshot}=validateSite(db,current)
+    if(action==='validate')return {errors,warnings}
+    if(action==='preview'){
+      const technical=errors.filter(e=>['site','media','catalog'].includes(e.tab))
+      ensure(!technical.length,technical[0]?.message||'Проверьте витрину',422,technical)
+      return link(db,c,'preview',json(snapshot),days)
+    }
+    if(action==='rollback'){
+      ensure(source&&access(db,c).publish,'Откат недоступен',403)
+      const prev=release(db,c,source)
+      ensure(prev.theme==='forma'||prev.theme===c.theme,'Тема недоступна')
+      const problems=validateSite(db,current,{...prev.site,notify:draft.notify}).errors
+      ensure(!problems.length,problems[0]?.message||'Устаревшая версия',422,problems)
+      return {id:db.tx(()=>publish(db,c,user.id,prev,source))}
+    }
+    ensure(!errors.length,errors[0]?.message||'Не удалось опубликовать',422,errors)
+    return {id:db.tx(()=>publish(db,c,user.id,snapshot))}
+  })
+  app.post(path+'/revoke',async req=>{
+    const {c,user,role}=member(db,req)
+    const {id}=z.object({id:z.string()}).parse(req.body)
+    const kind=db.value<string>('SELECT kind FROM links WHERE company=? AND id=?',c.id,id)
+    ensure(kind&&(role==='owner'||(kind==='preview'?role==='editor':role==='manager')),'Нет прав',403)
+    db.run('UPDATE links SET revoked=? WHERE id=? AND company=?',db.now,id,c.id)
+    db.audit(c.id,user.id,'link.revoke',id,'Отзыв ссылки')
+    return {ok:true}
+  })
+}

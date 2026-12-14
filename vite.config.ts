@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   build: {
     rolldownOptions: {
-      input: { site: 'index.html', configurator: 'configurator/index.html' },
+      input: { site: 'index.html', configurator: 'configurator/index.html', platform:'app.html' },
       output: {
         codeSplitting: {
           groups: [
