@@ -1,3 +1,4 @@
+import './favicon'
 import { catalog } from './core/catalog'
 import { createRoot } from 'react-dom/client'
 import { useEffect, useRef, useState, type ReactNode } from 'react'

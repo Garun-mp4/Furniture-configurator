@@ -1,3 +1,4 @@
+import '../favicon'
 import { createRoot } from 'react-dom/client'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
