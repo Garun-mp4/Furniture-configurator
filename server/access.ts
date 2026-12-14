@@ -41,7 +41,8 @@ export function checkIdentity(db:DB,c:Company){
   return owner
 }
 export function stopRenewal(db:DB,c:Company,actor:string,reason:string,forget=false){
-  db.run('UPDATE companies SET auto=0,method=CASE WHEN ? THEN NULL ELSE method END WHERE id=?',+forget,c.id)
+  db.run('UPDATE companies SET auto=0,auth_generation=auth_generation+1,method=CASE WHEN ? THEN NULL ELSE method END WHERE id=?',+forget,c.id)
+  db.run("UPDATE bindings SET state='canceled',url=NULL,external=NULL,updated=? WHERE company=? AND state IN ('creating','pending')",db.now,c.id)
   db.consent(c.id,actor,'auto',c.auto_policy||c.policy,false,{reason})
   db.audit(c.id,actor,'auto.stop',c.id,reason,{previous:!!c.auto,forget})
 }

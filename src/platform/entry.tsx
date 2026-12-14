@@ -19,6 +19,10 @@ async function bootstrap(){
   await import('./platform.css')
   const info=await api<Info>('info')
   const app=createRoot(root)
+  if(path==='/payment/local'&&info.local){
+    const {LocalPayment}=await import('./Billing')
+    app.render(<div className="pf"><LocalPayment/></div>);return
+  }
   if(path==='/control'){
     const {Control}=await import('./Control')
     app.render(<div className="pf"><Control info={info}/></div>);return

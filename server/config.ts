@@ -51,6 +51,9 @@ export function config(env: NodeJS.ProcessEnv = process.env){
   if((payment==='local'&&!local)||(payment==='test'&&mode==='production')||(payment==='live'&&(mode!=='production'||env.PAYMENTS_LIVE_APPROVED!=='yes')))throw Error('Недопустимый режим оплаты')
   if((payment==='test'||payment==='live')&&(!env.YOOKASSA_SHOP||!env.YOOKASSA_KEY))throw Error('Не настроен магазин ЮKassa')
   if(payment==='live'&&!['external','provider'].includes(env.RECEIPTS||''))throw Error('Не согласованы настройки чеков')
+  if(payment==='live'&&/^test_/i.test(env.YOOKASSA_KEY||''))throw Error('Тестовый ключ в рабочей среде')
+  if(payment==='test'&&/^live_/i.test(env.YOOKASSA_KEY||''))throw Error('Рабочий ключ в тестовой среде')
+  if(payment==='live'&&env.RECEIPTS==='provider'&&(!env.YOOKASSA_VAT||!env.YOOKASSA_PAYMENT_MODE||!env.YOOKASSA_SUBJECT))throw Error('Не настроены параметры чека')
   const dnsTarget = (env.FORMA_CNAME||url.hostname).toLowerCase()
   if(!/^[a-z0-9.-]+$/.test(dnsTarget)) throw Error('Проверьте FORMA_CNAME')
   return {
@@ -63,7 +66,10 @@ export function config(env: NodeJS.ProcessEnv = process.env){
     smsCap:z.coerce.number().int().min(0).max(1000000).parse(env.SMS_DAILY_CAP??500),
     payment, shop:env.YOOKASSA_SHOP, shopSecret:env.YOOKASSA_KEY,
     recurring:payment==='local'||env.YOOKASSA_RECURRING==='yes',
-    receipt:env.RECEIPTS, vat:env.YOOKASSA_VAT, tax:env.YOOKASSA_TAX,
+    receipt:z.enum(['external','provider']).optional().parse(env.RECEIPTS), vat:z.coerce.number().int().min(1).max(15).optional().parse(env.YOOKASSA_VAT),
+    tax:z.coerce.number().int().min(1).max(6).optional().parse(env.YOOKASSA_TAX),
+    receiptMode:z.enum(['full_payment','full_prepayment','partial_prepayment','advance']).optional().parse(env.YOOKASSA_PAYMENT_MODE),
+    receiptSubject:z.enum(['service','intellectual_activity','payment','another']).optional().parse(env.YOOKASSA_SUBJECT),
     bank:env.BANK_DETAILS||'', 
     now:()=>Date.now(),
   }

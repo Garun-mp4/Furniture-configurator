@@ -6,11 +6,12 @@ import {Brand,Check,Feedback,Field,Loading,Metric,Modal,Plan,Select,submit,Text}
 import {SessionList,SignIn} from './Account'
 import {api,date,money,RequestError,roles,useAction,useQuery,type Info,type Session,type Policy,type Role,type Run} from './api'
 import {csv,disputes,jobs,sources,stages,utcTime} from './reportUtils'
+import {Finance} from './Finance'
 import {download} from '../core/storage'
 
 const sections={
   dashboard:['Обзор',ChartPie],companies:['Компании',Building2],disputes:['Заявки и споры',Scale],
-  policy:['Тарифы',SlidersHorizontal],ops:['Эксплуатация',History],access:['Безопасность',ShieldCheck]
+  finance:['Финансы',CircleDollarSign],policy:['Тарифы',SlidersHorizontal],ops:['Эксплуатация',History],access:['Безопасность',ShieldCheck]
 } as const
 const labels={draft:'Черновик',trial:'Тест',limit:'Лимит исчерпан',paid:'Оплачено',grace:'Льготный период',expired:'Срок истёк',blocked:'Заблокировано'}
 type Tab=keyof typeof sections
@@ -22,7 +23,7 @@ const day=86400000
 function options(data:Stat){
   const rules:Record<string,[string,(c:Company)=>boolean]>={
     all:['Все компании',()=>true],
-    active:['Активные подписки',c=>c.mode==='paid'&&c.converted],
+    active:['Активные подписки',c=>c.mode==='paid'&&c.currentPayment>0],
     trials:['На тесте',c=>c.mode==='trial'],
     limit:['Исчерпали тест',c=>c.mode==='limit'],
     drafts:['Черновики',c=>c.mode==='draft'],
@@ -67,6 +68,7 @@ export function Control({info}:{info:Info}){
     dashboard:()=><Overview {...p}/>,
     companies:()=>current?<CompanyPage key={current.id} {...p} c={current}/>:<Directory key={filter} {...p} filter={filter}/>,
     disputes:()=><Claims {...p} filter={filter}/>,
+    finance:()=><Finance {...p} filter={filter}/>,
     policy:()=><Tariffs {...p}/>,
     ops:()=><Operations {...p} filter={filter}/>,
     access:()=><div className="pf-card pf-stack"><h2>Сессии владельца</h2><p>Для опасных действий нужны пароль и новый код из приложения. Подтверждение действует пять минут. Восстановление возможно только из консоли с резервным ключом.</p><SessionList sessions={data.sessions} run={p.run} reload={p.refresh} admin/></div>
@@ -89,6 +91,8 @@ function Overview(p:Props){
     <div className="pf-metrics">
       {Object.entries(rules).map(([id,[label,match]])=><Metric key={id} name={label} value={d.list.filter(match).length} click={()=>go('companies',id)}
         hint={id==='converted'&&n?Math.round(d.converted/n*1000)/10+' % компаний':id==='churn'?'Оплачивали, срок истёк':undefined}/>)}
+      <Metric name="Поступления за вычетом возвратов" value={money(d.cash)} click={()=>go('finance','succeeded')}/>
+      <Metric name="В месяц по подпискам" value={money(d.mrr)} click={()=>go('companies','active')}/>
       <Metric name="Споры без решения" value={d.open} click={()=>go('disputes','open')}/>
       <Metric name="Ошибки задач" value={d.pending} click={()=>go('ops','failed')}/>
     </div>
@@ -102,7 +106,7 @@ function Overview(p:Props){
     </div>
   </>
 }
-function Name({p,id}:{p:Props;id:string}){
+export function Name({p,id}:{p:Props;id:string}){
   const c=p.data.list.find(c=>c.id===id)
   return c?<button className="pf-link" onClick={()=>p.card(id)}>{c.name}</button>:<span>{id||'Сервис'}</span>
 }
@@ -133,7 +137,8 @@ export function Decision({p,title,children,path,payload,disabled,done,reasonLabe
   const [open,show]=useState(false),[reason,write]=useState(''),[agreed,agree]=useState(false),[reauth,check]=useState(false)
   const task=useAction()
   function close(){show(false);agree(false);check(false);task.clear()}
-  function apply(){
+  function apply(verified=false){
+    if(!verified&&p.data.verifiedUntil<=p.data.now){check(true);return}
     task.run(async()=>{
       try{await api('control/'+path,{...payload,reason,confirm:agreed})}
       catch(e){if(e instanceof RequestError&&e.status===428){check(true);return}throw e}
@@ -142,7 +147,7 @@ export function Decision({p,title,children,path,payload,disabled,done,reasonLabe
   }
   return <><button disabled={disabled} onClick={()=>show(true)}>{title}</button>
     {open&&<Modal title={title} close={close}><div className="pf-stack"><div className="pf-alert">{effect}</div>
-      {reauth?<SignIn info={p.info} admin confirm done={()=>{check(false);apply()}}/>:<form className="pf-stack" onSubmit={submit(apply)}>
+      {reauth?<SignIn info={p.info} admin confirm done={()=>{check(false);apply(true)}}/>:<form className="pf-stack" onSubmit={submit(apply)}>
         {children}
         <Field label={reasonLabel} minLength={3} maxLength={500} required value={reason} on={write}/>
         <Check checked={agreed} required on={agree}>Подтверждаю действие и его последствия</Check>
@@ -151,7 +156,7 @@ export function Decision({p,title,children,path,payload,disabled,done,reasonLabe
       <Feedback {...task}/>
     </div></Modal>}</>
 }
-type Audit={id:number;created:number;actor:string;action:string;object:string;reason:string;company:string;changes:string}
+export type Audit={id:number;created:number;actor:string;action:string;object:string;reason:string;company:string;changes:string}
 export function Log({rows}:{rows:Audit[]}){
   const [q,search]=useState('')
   return <section className="pf-card pf-stack"><h2>Журнал действий</h2><Field label="Поиск по журналу" value={q} type="search" on={search}/>

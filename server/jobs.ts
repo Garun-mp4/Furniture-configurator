@@ -20,10 +20,11 @@ export function notify(db:DB,company:string,title:string,body:string,link:string
   const c=db.company(company)
   db.notice(company,title,body,link,owner)
   const address=owner?db.value<string>("SELECT email FROM users JOIN members m ON m.user_id=users.id WHERE company=? AND role='owner' AND email_ok=1",company):decode<Draft>(c.draft).notify
-  if(address)db.enqueue(company,'mail',{address,title,body:body+' '+db.cfg.url.origin+'/app',member:true})
+  const mail=address?db.enqueue(company,'mail',{address,title,body:body+' '+db.cfg.url.origin+'/app',member:true,owner}):null
   const connections=integrations(db,company)
   if(external&&connections.webhook)db.enqueue(company,'webhook',{title,body})
   if(external&&connections.chat)db.enqueue(company,'telegram',{title,body})
+  return mail
 }
 
 export async function safeAddress(url:string) {
@@ -51,12 +52,12 @@ export async function postSigned(url:string,secret:string,data:string,now:number
 }
 
 async function deliver(db:DB,job:Job){
-  const data=jobData<Message & {member?:boolean}>(db,job)
+  const data=jobData<Message & {member?:boolean;owner?:boolean}>(db,job)
   const cfg=db.cfg
   if(job.company&&db.value('SELECT deleted FROM companies WHERE id=?',job.company))return
   if(data.challenge&&!db.one('SELECT 1 FROM challenges WHERE id=? AND used IS NULL AND verified IS NULL AND expires>?',data.challenge,db.now))return
   if(data.invite&&!db.one('SELECT 1 FROM invites WHERE id=? AND revoked IS NULL AND used IS NULL AND expires>?',data.invite,db.now))return
-  if(data.member&&!db.one('SELECT 1 FROM members m JOIN users u ON u.id=m.user_id WHERE m.company=? AND u.email=? AND u.email_ok=1',job.company,data.address))return
+  if(data.member&&!db.one("SELECT 1 FROM members m JOIN users u ON u.id=m.user_id WHERE m.company=? AND u.email=? AND u.email_ok=1 AND (?=0 OR m.role='owner')",job.company,data.address,Number(!!data.owner)))return
   if(cfg.local){
     db.run('INSERT OR IGNORE INTO inbox VALUES(?,?,?)',job.id,db.seal({...data,type:job.type},'inbox:'+job.id),data.expires||db.now+day)
     return

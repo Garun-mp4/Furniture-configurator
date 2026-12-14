@@ -20,7 +20,7 @@ export type Role='owner'|'editor'|'manager'
 export type Company={
   id:string;slug:string;name:string;created:number;updated:number;draft:string;revision:number;published:number|null
   policy:number;accepted:number;bonus:number;blocked:number;paused:number;review:string;theme:string
-  paid_until:number;anchor:number|null;grace_until:number;paid_once:number;auto:number;method:string|null
+  auth_generation:number;billing_zone:string|null;paid_until:number;anchor:number|null;grace_until:number;paid_once:number;auto:number;method:string|null
   auto_amount:number|null;auto_policy:number|null;discount:number;billing:string|null;deleted:number|null;integrations:string|null
 }
 export type User={id:string;email:string;email_ok:number;phone:string|null;phone_key:string|null;password:string;created:number;changed:number}

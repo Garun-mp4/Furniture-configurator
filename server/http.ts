@@ -8,6 +8,7 @@ import {DB,ensure,Failure,type Company,decode} from './db'
 import {identityRoutes,teamRoutes} from './accounts'
 import {intakeRoutes,leadRoutes} from './leads'
 import {reports} from './reports'
+import {billingRoutes} from './billing'
 import {controlRoutes} from './admin'
 import {siteRoutes,resolveLink} from './sites'
 import {ProductError} from '../src/platform/products'
@@ -168,6 +169,7 @@ export async function server(db:DB,root=resolve('dist')){
   leadRoutes(app,db)
   reports(app,db)
   controlRoutes(app,db)
+  billingRoutes(app,db)
   app.get('/api/store/:slug/site',async req=>{
     const c=storefront(db,req)
     return publicSite(db,c,release(db,c))

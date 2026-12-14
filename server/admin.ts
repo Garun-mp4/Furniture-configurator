@@ -23,7 +23,8 @@ export function companies(db:DB){
     const a=access(db,c)
     const p=db.terms(c.policy)
     const billing=c.billing?db.open<{inn:string;name:string}>(c.billing,'billing:'+c.id):null
-    return {id:c.id,name:c.name,slug:c.slug,owner:c.owner,converted:!!db.value("SELECT count(*) FROM payments WHERE company=? AND state='succeeded' AND order_id IS NULL",c.id),contacts:!!c.email_ok&&!!c.phone_key,
+    const currentPayment=db.value("SELECT p.amount FROM payments p WHERE p.company=? AND p.state='succeeded' AND p.order_id IS NULL AND p.revoked_at IS NULL AND p.period_start<=? AND p.period_end>? AND p.amount>(SELECT coalesce(sum(amount),0) FROM refunds WHERE payment=p.id AND state='succeeded') ORDER BY period_start DESC LIMIT 1",c.id,db.now,db.now)||0
+    return {currentPayment,id:c.id,name:c.name,slug:c.slug,owner:c.owner,converted:!!db.value("SELECT count(*) FROM payments WHERE company=? AND state='succeeded' AND order_id IS NULL",c.id),contacts:!!c.email_ok&&!!c.phone_key,
       created:c.created,updated:c.updated,policy:c.policy,accepted:c.accepted,mode:a.mode,remaining:a.remaining,
       capacity:a.capacity,paidUntil:c.paid_until,paidOnce:!!c.paid_once,graceUntil:c.grace_until,paused:!!c.paused,auto:!!c.auto,
       blocked:!!c.blocked,published:c.published,review:c.review,theme:c.theme,discount:c.discount,bytes:c.bytes,visits:c.visits,
@@ -38,10 +39,10 @@ function readNotes(db:DB,company?:string){
 }
 export function summary(db:DB){
   const list=companies(db)
-  const paid=list.filter(c=>c.mode==='paid'&&c.converted)
+  const paid=list.filter(c=>c.mode==='paid'&&c.currentPayment>0)
   const customers=list.filter(c=>c.converted)
   const cash=db.value("SELECT coalesce(sum(amount),0) FROM payments WHERE state='succeeded'")-db.value("SELECT coalesce(sum(amount),0) FROM refunds WHERE state='succeeded'")
-  return {list,cash,mrr:paid.reduce((sum,c)=>sum+(c.price||0),0),converted:customers.length,now:db.now,
+  return {list,cash,mrr:paid.reduce((sum,c)=>sum+c.currentPayment,0),converted:customers.length,now:db.now,
     open:db.value('SELECT count(*) FROM disputes WHERE resolved IS NULL'),
     pending:db.value("SELECT count(*) FROM jobs WHERE state='failed'"),
     due:readNotes(db),

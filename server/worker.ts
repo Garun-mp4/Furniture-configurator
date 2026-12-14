@@ -1,5 +1,5 @@
 import {config} from './config'
 import {DB} from './db'
-import {runJobs} from './jobs'
+import {cycle} from './cycle'
 const db=new DB(config())
-try{await runJobs(db,undefined,100)}finally{db.close()}
+try{await cycle(db)}finally{db.close()}

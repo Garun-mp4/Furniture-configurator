@@ -4,7 +4,7 @@ import {DB,ensure,json,decode,type Company,type Session} from './db'
 import {uid,day,minute,hour,token} from './config'
 import {session,member,loginSession,logout,verifyOperator,verifyPassword,hashPassword,passwordSchema,emailSchema,phoneSchema,codeSchema,idSchema,sendCode,checkCode,consume,operator,mask} from './identity'
 import {startingSite,slugSchema,type Draft} from '../src/platform/schema'
-import {access,checkIdentity} from './access'
+import {access,checkIdentity,stopRenewal} from './access'
 import {validateSite} from './sites'
 
 const credentials=z.object({email:emailSchema,password:passwordSchema})
@@ -211,6 +211,7 @@ export function teamRoutes(app:FastifyInstance,db:DB){
           ensure(u.phone_key&&u.email_ok,'Попросите сотрудника подтвердить контакты')
           db.run("UPDATE members SET role='editor' WHERE company=? AND user_id=?",c.id,user.id)
           db.run("UPDATE members SET role='owner' WHERE company=? AND user_id=?",c.id,id)
+          stopRenewal(db,c,user.id,'Передача компании',true)
           checkIdentity(db,c)
         }else if(action==='remove'){
           db.run('DELETE FROM members WHERE company=? AND user_id=?',c.id,id)
