@@ -26,6 +26,22 @@ const stored = async () => {
   return p.evaluate(() => JSON.parse(localStorage.getItem('mebel:v1:auto')))
 }
 const cues = () => p.evaluate(() => window.cues)
+// Sample the same patch of walnut against the light wall before and after placement.
+async function facadeBrightness() {
+  await p.waitForTimeout(500)
+  const b = await p.locator('.stage').boundingBox()
+  const clip = { x: b.x + b.width / 2 - 16, y: b.y + b.height * 0.35, width: 32, height: 32 }
+  const sample = await p.screenshot({ clip })
+  return p.evaluate(async (data) => {
+    const img = new Image()
+    img.src = 'data:image/png;base64,' + data
+    await img.decode()
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.drawImage(img, 0, 0, 1, 1)
+    const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data
+    return (r + g + b) / 3
+  }, sample.toString('base64'))
+}
 const card = (sku) => p.locator('[data-catalog="' + sku + '"]')
 const drag = async (sku, dx = 0, dy = 0) => {
   await card(sku).hover()
@@ -102,7 +118,10 @@ try {
   await width.press('Enter')
   await p.locator('.inspector > .seg button').nth(1).click()
   await click('Фасады · Орех')
+  const preview = await facadeBrightness()
   await click('Добавить в комнату')
+  const placedBrightness = await facadeBrightness()
+  assert(preview > placedBrightness + 15, `Preview ${preview}, placed ${placedBrightness}`)
   const item = (await stored()).items.at(-1)
   assert.equal(item.w, 1600)
   assert.equal(item.front, 'walnut')

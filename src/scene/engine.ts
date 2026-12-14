@@ -177,6 +177,8 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
         scene.add(model.root)
       }
       const active = o.id === s.id
+      const preview = o === s.preview
+      const reflect = active && lvl === 3 && !preview
       model.root.visible = !s.edit || active
       const pose = active ? s.pose : closed
       const changed = pose !== model.pose
@@ -184,9 +186,10 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
       if (
         model.item !== o ||
         model.simple !== (lvl === 0 || (!active && group)) ||
-        model.reflect !== (active && lvl === 3)
+        model.reflect !== reflect ||
+        model.preview !== preview
       )
-        model.update(o, lvl === 0 || (!active && group), active && lvl === 3)
+        model.update(o, lvl === 0 || (!active && group), reflect, preview)
       if (!active && group && (model.pull || model.swing)) {
         model.pull = 0
         model.swing = 0
@@ -242,7 +245,7 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
       if (arrival) {
         const f = T.MathUtils.clamp((t - arrival) / 185, 0, 1)
         active.root.position.y = active.item.y + 26 * (1 - f) ** 3
-        active.shade.material.opacity = 0.62 * (0.35 + 0.65 * f)
+        active.shade.material.opacity = active.contactOpacity * (0.35 + 0.65 * f)
         if (f === 1) arrival = 0
         else invalidate()
       }
@@ -295,7 +298,7 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
       const old = objects.get(prev.id)
       if (old) {
         old.root.position.y = old.item.y
-        old.shade.material.opacity = 0.62
+        old.shade.material.opacity = old.contactOpacity
       }
       reveal = s.preview || cmd === 'settle' || cmd === 'placed' ? s.id : ''
       arrival = reveal && !reduce.matches ? performance.now() : 0

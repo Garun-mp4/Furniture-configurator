@@ -6,6 +6,8 @@ import { generate, type Part } from '../core/parts'
 import { accents } from './accents'
 import { disposeTree, shadow } from './room'
 
+const previewOpacity = 0.62
+
 function geometry(p: Part, lite: boolean) {
   const { w, h, d } = p
   if (p.shape === 'round' || p.shape === 'oval' || p.shape === 'rod') {
@@ -27,6 +29,9 @@ function geometry(p: Part, lite: boolean) {
   return g
 }
 export class Library {
+  // Draw only the nearest solid surface in the preview, so shelves behind
+  // closed doors don't accumulate opacity or flicker as the camera turns.
+  previewDepth = new T.MeshBasicMaterial({ transparent: true, colorWrite: false })
   grain = new T.CanvasTexture(document.createElement('canvas'))
   mats = new Map<string, T.MeshStandardMaterial>()
   shapes = new Map<string, { g: T.BufferGeometry; users: number }>()
@@ -58,22 +63,22 @@ export class Library {
     img.src = '/floor.jpg'
   }
   onload = () => {}
-  material(p: Part) {
+  material(p: Part, preview: boolean) {
     const k = p.mat,
       grain = wood.includes(k),
       mirror = k === 'mirror',
       glass = k === 'glass',
       metal = k === 'steel' || p.role === 'handle'
-    const id = [k, metal, p.role === 'light', p.color].join()
+    const id = [k, metal, p.role === 'light', p.color, preview].join()
     if (!this.mats.has(id)) {
       const m = new T.MeshStandardMaterial({
         color: p.color || finishes[k][1],
         metalness: mirror ? 1 : metal ? 0.72 : 0,
         roughness: mirror ? 0.035 : k === 'gloss' || glass ? 0.13 : metal ? 0.3 : 0.72,
         envMapIntensity: mirror ? 2 : metal ? 1 : 0.34,
-        transparent: glass,
-        opacity: glass ? 0.36 : 1,
-        depthWrite: !glass,
+        transparent: glass || preview,
+        opacity: (glass ? 0.36 : 1) * (preview ? previewOpacity : 1),
+        depthWrite: !glass && !preview,
         map: grain ? this.grain : null,
         emissive: p.role === 'light' ? 0xffdf95 : 0,
       })
@@ -109,15 +114,24 @@ export class Library {
     }
     mesh.removeFromParent()
   }
-  mesh(p: Part, lite: boolean) {
+  mesh(p: Part, lite: boolean, preview: boolean) {
     const key = [p.w, p.h, p.d, p.shape, p.role === 'handle', lite].join()
     if (!this.shapes.has(key)) this.shapes.set(key, { g: geometry(p, lite), users: 0 })
     const rec = this.shapes.get(key)!
     rec.users++
-    const mesh = new T.Mesh(rec.g, this.material(p))
+    const mesh = new T.Mesh(rec.g, this.material(p, preview))
     mesh.userData.key = key
     mesh.receiveShadow = true
-    mesh.castShadow = p.mat !== 'glass'
+    mesh.castShadow = !preview && p.mat !== 'glass'
+    if (preview) {
+      mesh.renderOrder = p.mat === 'glass' ? 3 : 2
+      if (p.mat !== 'glass') {
+        const depth = new T.Mesh(rec.g, this.previewDepth)
+        depth.renderOrder = 1
+        depth.raycast = () => {}
+        mesh.add(depth)
+      }
+    }
     return mesh
   }
   prune(models: IterableIterator<Furniture>) {
@@ -131,6 +145,7 @@ export class Library {
       }
   }
   dispose() {
+    this.previewDepth.dispose()
     this.grain.dispose()
     this.mats.forEach((m) => m.dispose())
     this.shapes.forEach((v) => v.g.dispose())
@@ -150,6 +165,10 @@ export class Furniture {
   )
   simple = false
   reflect = false
+  preview = false
+  get contactOpacity() {
+    return this.preview ? 0.24 : 0.62
+  }
   item!: Item
   key = ''
   pose = closed
@@ -158,24 +177,34 @@ export class Furniture {
   constructor(public lib: Library) {
     this.root.add(this.shade, this.highlight)
   }
-  update(o: Item, lite: boolean, reflect: boolean) {
+  update(o: Item, lite: boolean, reflect: boolean, preview = false) {
     const { x, y, z, angle, ...config } = o
     this.simple = lite
     this.reflect = reflect
+    this.preview = preview
     this.item = o
     this.root.position.set(x, y, z)
     this.root.rotation.y = rad(angle)
-    const key = JSON.stringify([config, lite, reflect])
+    const key = JSON.stringify([config, lite, reflect, preview])
     if (this.key === key) return
     this.key = key
     if (this.decor) disposeTree(this.decor)
     if (o.decor && !lite) {
       this.decor = accents(o)
+      if (preview)
+        this.decor.traverse((m) => {
+          if (m instanceof T.Mesh) {
+            m.material.transparent = true
+            m.material.opacity = previewOpacity
+            m.castShadow = false
+            m.renderOrder = 2
+          }
+        })
       this.root.add(this.decor)
     }
     const old = this.pieces
     this.pieces = generate(o).map((part) => {
-      const mesh = this.lib.mesh(part, lite)
+      const mesh = this.lib.mesh(part, lite, preview)
       mesh.userData.id = o.id
       mesh.userData.section = part.section
       this.root.add(mesh)
@@ -206,6 +235,8 @@ export class Furniture {
       return { mesh, part, mirror }
     })
     this.clear(old)
+    this.highlight.renderOrder = preview ? 4 : 0
+    this.shade.material.opacity = this.contactOpacity
     this.shade.scale.set(o.w + 90, o.d + 140, 1)
     this.shade.position.y = 12
     this.shade.visible = !y
