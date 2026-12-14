@@ -13,6 +13,7 @@ import {
 import { chatLink, contacts } from '../contact'
 import { commit, note, set, useStore } from '../core/store'
 import { download, save } from '../core/storage'
+import { freshKey } from '../core/drafts'
 import { snapshotProject } from '../scene/snapshots'
 import './save.css'
 
@@ -37,7 +38,7 @@ export function Save() {
   function local() {
     if (disabled) return
     try {
-      save(project, 'p' + Date.now())
+      save(project, freshKey('p'))
       set({ restoreError: false, dialog: '' })
       commit(project)
       note('Проект сохранён в этом браузере')

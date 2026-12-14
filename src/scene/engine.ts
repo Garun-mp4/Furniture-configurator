@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { get, selected, begin, finish, change, choose, useStore, note, set } from '../core/store'
 import { captureViews, registerCamera } from './snapshots'
+import { persist } from '../core/store'
 import { extent } from '../core/outline'
 import { bounds } from '../core/placement'
 import type { Project } from '../core/model'
@@ -20,6 +21,8 @@ export function mount(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
   let pose: ReturnType<CameraRig['snapshot']> | undefined
   function lost(e: Event) {
     e.preventDefault()
+    finish()
+    persist()
     if (get().guide) set({ guide: undefined })
     pose = active?.rig.snapshot()
     active?.dispose()

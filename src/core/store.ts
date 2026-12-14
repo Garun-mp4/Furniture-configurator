@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { example } from './examples'
-import { load, save } from './storage'
+import { load } from './storage'
+import { draftWriter, freshKey, initialDraft } from './drafts'
 import { demo, make, normalize, catalog } from './catalog'
 import { placementIssue, suggestPlace, compareAt } from './catalogPlacement'
 import { playCue } from './sound'
@@ -64,15 +65,19 @@ type State = {
 }
 // A room launched from the landing page is a new editable example. Its first
 // change starts a separate draft, restored by this tab and listed in «Мои проекты».
-const sample = typeof window !== 'undefined' ? example(new URLSearchParams(location.search)) : undefined
+const sample =
+  initialDraft() ??
+  (typeof window !== 'undefined' ? example(new URLSearchParams(location.search)) : undefined)
 let draftKey =
-  sample && /^d\d+$/.test(window.history.state?.formaDraft)
+  typeof window !== 'undefined' && /^d\d+$/.test(window.history.state?.formaDraft)
     ? String(window.history.state.formaDraft)
     : undefined
+let writeDraft: ReturnType<typeof draftWriter> | undefined
 let initial: Project | undefined,
   error = false
 try {
   initial = sample && !draftKey ? undefined : load(draftKey)
+  if (!sample || draftKey) writeDraft = draftWriter(localStorage, draftKey)
 } catch {
   error = true
 }
@@ -423,11 +428,15 @@ export function persist() {
   if (before || restoreError) return
   try {
     if (sample && p === sample && !draftKey) return
-    if (sample && !draftKey) {
-      draftKey = 'd' + Date.now()
-      window.history.replaceState({ ...window.history.state, formaDraft: draftKey }, '')
+    if (p !== persisted) {
+      writeDraft ??= draftWriter(localStorage, sample ? freshKey('d') : draftKey)
+      const { key, forked } = writeDraft(p)
+      if (key !== 'auto') {
+        draftKey = key
+        window.history.replaceState({ ...window.history.state, formaDraft: draftKey }, '')
+      }
+      if (forked) note('Другая вкладка изменила проект. Ваши правки сохранены отдельной копией.')
     }
-    if (p !== persisted) save(p, draftKey)
     persisted = p
     set({ saved: 'Сохранено' })
   } catch {

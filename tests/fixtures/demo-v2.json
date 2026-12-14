@@ -1,0 +1,298 @@
+{
+  "version": 2,
+  "name": "Мой проект",
+  "room": {
+    "id": "b614c6ba-509e-4a1b-b2ed-554defb2f7d9",
+    "vertices": [
+      {
+        "id": "back",
+        "x": -2050,
+        "z": -2350
+      },
+      {
+        "id": "right",
+        "x": 2050,
+        "z": -2350
+      },
+      {
+        "id": "front",
+        "x": 2050,
+        "z": 2350
+      },
+      {
+        "id": "left",
+        "x": -2050,
+        "z": 2350
+      }
+    ],
+    "obstacles": [],
+    "w": 4100,
+    "d": 4700,
+    "h": 2750,
+    "wall": "ivory",
+    "floor": "ash",
+    "openings": [
+      {
+        "id": "21ed0eba-82f6-4903-8937-1c78ff5e722a",
+        "wall": "left",
+        "type": "window",
+        "offset": 2140,
+        "w": 2000,
+        "h": 1700,
+        "sill": 700
+      },
+      {
+        "id": "dace73eb-936c-47a1-9d8f-69c52202a273",
+        "wall": "right",
+        "type": "door",
+        "offset": 1080,
+        "w": 900,
+        "h": 2200,
+        "sill": 0
+      }
+    ],
+    "rug": true
+  },
+  "items": [
+    {
+      "decor": false,
+      "id": "8a988517-1110-41e4-bcd6-c77aa02fc314",
+      "sku": "swing",
+      "x": -120,
+      "z": -2034,
+      "y": 0,
+      "angle": 0,
+      "w": 1660,
+      "h": 2400,
+      "d": 600,
+      "t": 18,
+      "body": "sand",
+      "front": "sand",
+      "hardware": "black",
+      "base": "plinth",
+      "handle": "bar",
+      "mode": "swing",
+      "loft": false,
+      "light": false,
+      "sections": [
+        {
+          "width": 529.3333333333333,
+          "shelves": [
+            839.5,
+            1327,
+            1814.5
+          ],
+          "drawers": 2,
+          "rod": false,
+          "kind": "board",
+          "open": false
+        },
+        {
+          "width": 529.3333333333333,
+          "shelves": [],
+          "drawers": 0,
+          "rod": true,
+          "kind": "board",
+          "open": false
+        },
+        {
+          "width": 529.3333333333333,
+          "shelves": [
+            575.5,
+            1151,
+            1726.5
+          ],
+          "drawers": 0,
+          "rod": false,
+          "kind": "board",
+          "open": false
+        }
+      ],
+      "doors": [
+        {
+          "mat": "sand",
+          "mirror": false
+        },
+        {
+          "mat": "sand",
+          "mirror": false
+        },
+        {
+          "mat": "sand",
+          "mirror": false
+        }
+      ],
+      "top": "rect",
+      "legs": "square",
+      "back": true,
+      "pedestal": false,
+      "heights": [],
+      "frame": false
+    },
+    {
+      "decor": true,
+      "id": "bf54003f-f98a-4ef3-9fd4-2a704e0a6e0d",
+      "sku": "desk",
+      "x": -1720,
+      "z": -1030,
+      "y": 0,
+      "angle": 90,
+      "w": 1400,
+      "h": 750,
+      "d": 600,
+      "t": 36,
+      "body": "ash",
+      "front": "sand",
+      "hardware": "ash",
+      "base": "plinth",
+      "handle": "bar",
+      "mode": "none",
+      "loft": false,
+      "light": false,
+      "sections": [
+        {
+          "width": 1328,
+          "shelves": [
+            154,
+            308,
+            462
+          ],
+          "drawers": 0,
+          "rod": false,
+          "kind": "board",
+          "open": false
+        }
+      ],
+      "doors": [
+        {
+          "mat": "sand",
+          "mirror": false
+        },
+        {
+          "mat": "sand",
+          "mirror": false
+        }
+      ],
+      "top": "rect",
+      "legs": "slab",
+      "back": true,
+      "pedestal": false,
+      "heights": [
+        209.33333333333331,
+        209.33333333333331,
+        209.33333333333331
+      ],
+      "frame": false
+    },
+    {
+      "decor": true,
+      "id": "89846bb9-75f4-4736-8430-16363e7cf3a5",
+      "sku": "dresser",
+      "x": 1380,
+      "z": -2109,
+      "y": 0,
+      "angle": 0,
+      "w": 1100,
+      "h": 875,
+      "d": 450,
+      "t": 18,
+      "body": "ash",
+      "front": "ash",
+      "hardware": "black",
+      "base": "plinth",
+      "handle": "none",
+      "mode": "none",
+      "loft": false,
+      "light": false,
+      "sections": [
+        {
+          "width": 1064,
+          "shelves": [
+            194.25,
+            388.5,
+            582.75
+          ],
+          "drawers": 0,
+          "rod": false,
+          "kind": "board",
+          "open": false
+        }
+      ],
+      "doors": [
+        {
+          "mat": "ash",
+          "mirror": false
+        },
+        {
+          "mat": "ash",
+          "mirror": false
+        }
+      ],
+      "top": "rect",
+      "legs": "square",
+      "back": true,
+      "pedestal": false,
+      "heights": [
+        259,
+        259,
+        259
+      ],
+      "frame": false
+    },
+    {
+      "decor": true,
+      "id": "70ba327f-3ff4-4b6e-9219-ef619247dec0",
+      "sku": "hanging",
+      "x": 1370,
+      "z": -2204,
+      "y": 1730,
+      "angle": 0,
+      "w": 1100,
+      "h": 180,
+      "d": 260,
+      "t": 18,
+      "body": "oak",
+      "front": "sand",
+      "hardware": "black",
+      "base": "flat",
+      "handle": "bar",
+      "mode": "none",
+      "loft": false,
+      "light": false,
+      "sections": [
+        {
+          "width": 523,
+          "shelves": [],
+          "drawers": 0,
+          "rod": false,
+          "kind": "board",
+          "open": false
+        },
+        {
+          "width": 523,
+          "shelves": [],
+          "drawers": 0,
+          "rod": false,
+          "kind": "board",
+          "open": false
+        }
+      ],
+      "doors": [
+        {
+          "mat": "sand",
+          "mirror": false
+        },
+        {
+          "mat": "sand",
+          "mirror": false
+        }
+      ],
+      "top": "rect",
+      "legs": "square",
+      "back": false,
+      "pedestal": false,
+      "heights": [],
+      "frame": false
+    }
+  ]
+}

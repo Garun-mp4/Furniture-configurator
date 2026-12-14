@@ -1,6 +1,7 @@
 import { projectSchema, rectangle, uid, type Project } from './model'
 import { catalog, make, normalize } from './catalog'
 import { invalidRoom, problem } from './placement'
+import { draftPrefix, projectCheck } from './drafts'
 export function parse(text: string) {
   if (text.length > 2000000) throw Error('Слишком большой файл')
   const data = JSON.parse(text)
@@ -10,6 +11,8 @@ export function parse(text: string) {
     data.room = { ...r, id: uid(), vertices: rectangle(r.w, r.d), obstacles: [] }
   }
   const p = projectSchema.parse(data)
+  const check = projectCheck()
+  if (check) return check(p)
   const ids = [...p.items, ...p.room.openings, ...p.room.obstacles].map((o) => o.id)
   if (new Set(ids).size !== ids.length || invalidRoom(p.room)) throw Error('Некорректная комната')
   p.items = p.items.map((o) => {
@@ -23,15 +26,15 @@ export function parse(text: string) {
   if (p.items.some((o) => problem(o, p))) throw Error('Проверьте расположение мебели')
   return p
 }
-const prefix = 'mebel:v1:'
 export function save(p: Project, key = 'auto') {
-  localStorage.setItem(prefix + key, JSON.stringify(p))
+  localStorage.setItem(draftPrefix() + key, JSON.stringify(p))
 }
 export function load(key = 'auto') {
-  const s = localStorage.getItem(prefix + key)
+  const s = localStorage.getItem(draftPrefix() + key)
   return s ? parse(s) : undefined
 }
 export function list() {
+  const prefix = draftPrefix()
   return Object.keys(localStorage)
     .filter((k) => k.startsWith(prefix))
     .map((k) => k.slice(prefix.length))
@@ -39,7 +42,7 @@ export function list() {
     .sort((a, b) => Number(b.slice(1)) - Number(a.slice(1)))
 }
 export function remove(key: string) {
-  localStorage.removeItem(prefix + key)
+  localStorage.removeItem(draftPrefix() + key)
 }
 export function download(name: string, data: string | Blob, type = 'text/plain') {
   const link = document.createElement('a')
