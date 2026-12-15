@@ -1,6 +1,70 @@
-import { useEffect, useRef, type ReactNode, type FormEvent, type InputHTMLAttributes } from 'react'
-import { X, ArrowUpRight, CheckCircle2, AlertCircle } from 'lucide-react'
+import {
+  useLayoutEffect,
+  useEffect,
+  useState,
+  useId,
+  useRef,
+  type ReactNode,
+  type FormEvent,
+  type InputHTMLAttributes,
+} from 'react'
+import { X, Eye, EyeOff, Search, Menu, ArrowUpRight, CheckCircle2, AlertCircle } from 'lucide-react'
 import { message, money, type Policy } from './api'
+export function SectionNav({
+  active,
+  label,
+  children,
+}: {
+  active: string
+  label: string
+  children: ReactNode
+}) {
+  const ref = useRef<HTMLElement>(null)
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    const item = ref.current!.querySelector<HTMLElement>('[aria-current=page]')
+    if (!item) return
+    document.title = item.textContent + ' — Forma'
+    const nav = ref.current!
+    function reveal() {
+      const bounds = nav.getBoundingClientRect()
+      const target = item!.getBoundingClientRect()
+      if (target.top < bounds.top || target.bottom > bounds.bottom)
+        nav.scrollTop += target.top - bounds.top
+    }
+    const observer = new ResizeObserver(reveal)
+    observer.observe(nav)
+    return () => observer.disconnect()
+  }, [active])
+  return (
+    <div className="pf-sections">
+      <button
+        className="pf-all"
+        aria-label="Все разделы"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        <Menu />
+        <span>Разделы</span>
+      </button>
+      <nav ref={ref} aria-label={label}>
+        {children}
+      </nav>
+      {open && (
+        <Modal title={label} close={() => setOpen(false)}>
+          <div
+            className="pf-menu"
+            onClick={(e) => {
+              if ((e.target as Element).closest('button')) setOpen(false)
+            }}
+          >
+            {children}
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+}
 export function Brand() {
   return (
     <a className="pf-logo" href="/business">
@@ -50,12 +114,36 @@ export function Field({
   InputHTMLAttributes<HTMLInputElement>,
   'onChange' | 'value'
 >) {
+  const id = useId()
+  const [visible, setVisible] = useState(false)
+  const password = props.type === 'password'
   return (
-    <label className="pf-field">
-      <span>{label}</span>
-      <input aria-label={label} value={value} onChange={(e) => on(e.target.value)} {...props} />
-      {help && <small>{help}</small>}
-    </label>
+    <div className="pf-field">
+      <label htmlFor={props.id || id}>{label}</label>
+      <div className="pf-input">
+        {props.type === 'search' && <Search aria-hidden />}
+        <input
+          id={id}
+          aria-label={label}
+          aria-describedby={help ? id + '-hint' : undefined}
+          value={value}
+          onChange={(e) => on(e.target.value)}
+          {...props}
+          type={password && visible ? 'text' : props.type}
+        />
+        {password && (
+          <button
+            type="button"
+            className="pf-reveal"
+            aria-label={visible ? 'Скрыть пароль' : 'Показать пароль'}
+            onClick={() => setVisible(!visible)}
+          >
+            {visible ? <EyeOff /> : <Eye />}
+          </button>
+        )}
+      </div>
+      {help && <small id={id + '-hint'}>{help}</small>}
+    </div>
   )
 }
 export function Text({
@@ -156,7 +244,8 @@ export function Modal({
   wide?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  // Close while the dialog is still attached so the browser restores focus.
+  useLayoutEffect(() => {
     const d = ref.current!
     d.showModal()
     return () => d.close()
@@ -173,7 +262,7 @@ export function Modal({
     >
       <div className="pf-row between">
         <h2>{title}</h2>
-        <button aria-label="Закрыть" onClick={close}>
+        <button type="button" aria-label="Закрыть" onClick={close}>
           <X />
         </button>
       </div>
@@ -181,22 +270,36 @@ export function Modal({
     </dialog>
   )
 }
-export function Plan({ policy: p, short = false }: { policy: Policy; short?: boolean }) {
+const plural = new Intl.PluralRules('ru')
+export function applications(n: number) {
+  const form = plural.select(n)
+  return form === 'one' ? 'заявка' : form === 'few' ? 'заявки' : 'заявок'
+}
+export function Plan({
+  policy: p,
+  short = false,
+  expanded = false,
+}: {
+  policy: Policy
+  short?: boolean
+  expanded?: boolean
+}) {
   return (
     <div className="pf-plan">
       <b>
-        {p.quota} {p.quota === 3 ? 'заявки' : 'заявок'} бесплатно, без карты и срока
+        {p.quota} {applications(p.quota)} бесплатно, без карты и срока
       </b>
       <p>
-        Первые обращения с проектом от разных подтверждённых телефонов входят в тест. Повтор с того же
-        номера место не занимает. После последнего места приём остановится. Автоматического списания нет.
+        Для каждого подтверждённого номера засчитываем только первую заявку с проектом. Повторные заявки
+        не расходуют лимит. Когда он закончится, приём новых заявок остановится. Автоматических списаний
+        нет.
       </p>
       <strong>
         {money(p.price)}
         {p.price ? ' в месяц' : ''}
       </strong>
       {!short && (
-        <details>
+        <details open={expanded}>
           <summary>Что входит и как работает тест</summary>
           <p>{p.features}</p>
           <p>

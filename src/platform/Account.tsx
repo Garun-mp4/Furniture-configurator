@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { ArrowRight, Box, Mail, ShieldCheck, Smartphone } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ArrowRight, Mail, ShieldCheck, Smartphone } from 'lucide-react'
 import {
   api,
   appUrl,
@@ -14,60 +14,24 @@ import {
   type Workplace,
   type Session,
 } from './api'
-import { Brand, Check, External, Feedback, Field, Modal, Plan, Select, submit } from './common'
+import {
+  applications,
+  Brand,
+  Check,
+  External,
+  Feedback,
+  Field,
+  Modal,
+  Plan,
+  Select,
+  submit,
+} from './common'
 import { zoneSchema, zones, type Zone } from './schema'
 import { uid } from '../core/model'
 import { Personal } from './Privacy'
 
-export function Marketing({ info }: { info: Info }) {
-  return (
-    <div className="pf-marketing">
-      <div className="pf-row between">
-        <Brand />
-        <a href="/app" className="pf-btn">
-          Войти в кабинет <ArrowRight />
-        </a>
-      </div>
-      <div className="pf-cover">
-        <div>
-          <span className="pf-kicker">Для мебельных компаний</span>
-          <h1>Покажите мебель в комнате покупателя</h1>
-          <p>
-            Откройте свою витрину или добавьте 3D-конфигуратор на ваш сайт. Получайте проекты с
-            размерами, отделками и предварительной сметой.
-          </p>
-          <div className="pf-row">
-            <a className="pf-btn pf-primary" href="/app?register=1">
-              Создать витрину <ArrowRight />
-            </a>
-            <External href="/">
-              <Box />
-              Попробовать демо
-            </External>
-          </div>
-        </div>
-      </div>
-      <div className="pf-split">
-        <div className="pf-stack">
-          <h2>От каталога до готового проекта</h2>
-          <p>
-            Задайте цены и допустимые размеры. Покупатель расставит мебель без регистрации, подтвердит
-            телефон и отправит вам проект. Менеджер сможет открыть его в 3D, уточнить детали и сохранить
-            новую версию.
-          </p>
-          <img src="/interiors/preview-room.webp" alt="Редактор Forma с мебелью в комнате" />
-        </div>
-        <div>
-          <Plan policy={info.policy} />
-          {info.local && <p>Локальная проверка. Цена и оплата тестовые.</p>}
-        </div>
-      </div>
-      <div>
-        <a href="/data">Запрос по данным покупателя</a>
-      </div>
-    </div>
-  )
-}
+import './welcome.css'
+
 export function SignIn({
   info,
   admin = false,
@@ -80,7 +44,7 @@ export function SignIn({
   confirm?: boolean
 }) {
   const [mode, setMode] = useState<'login' | 'register' | 'reset'>(
-    !admin && location.search.includes('register=1') ? 'register' : 'login',
+    !admin && new URLSearchParams(location.search).get('register') === '1' ? 'register' : 'login',
   )
   const [personal, allow] = useState(false)
   const [email, mail] = useState(''),
@@ -92,7 +56,25 @@ export function SignIn({
     timer = useCountdown()
   const register = mode === 'register',
     reset = mode === 'reset'
+  const [documentKind, openDocument] = useState<'privacy' | 'consent' | 'terms' | null>(null)
+  const heading = confirm
+    ? 'Подтвердите личность'
+    : register
+      ? 'Создайте аккаунт'
+      : reset
+        ? 'Восстановление доступа'
+        : admin
+          ? 'Вход в CRM'
+          : 'С возвращением'
+  useEffect(() => {
+    if (!confirm) document.title = heading + ' — Forma'
+  }, [heading, confirm])
   function change(m: typeof mode) {
+    if (m === mode) return
+    const url = new URL(location.href)
+    if (m === 'register') url.searchParams.set('register', '1')
+    else url.searchParams.delete('register')
+    history.replaceState(history.state, '', url)
     setMode(m)
     pass('')
     setCode('')
@@ -124,134 +106,195 @@ export function SignIn({
     done()
   }
   return (
-    <div className={confirm ? 'pf-stack' : 'pf-auth'}>
+    <div className={confirm ? 'pf-stack' : 'pf-login'}>
       {!confirm && (
-        <aside>
-          <Brand />
-          <div>
-            <h1>{admin ? 'Управление Forma' : 'Ваш бизнес в Forma'}</h1>
-            <p>
-              {admin
-                ? 'Закрытый доступ владельца платформы'
-                : 'Управляйте сайтом, ассортиментом и заявками одной командой.'}
-            </p>
-          </div>
-          {!admin && <External href="/">Открыть демо</External>}
-        </aside>
+        <header className="pf-global">
+          <nav aria-label="Основное меню">
+            <Brand />
+            {admin ? (
+              <span>Управление платформой</span>
+            ) : (
+              <External href="/" className="pf-demo">
+                Открыть демо
+              </External>
+            )}
+          </nav>
+        </header>
       )}
-      <form
-        className="pf-stack"
-        onSubmit={submit(() => task.run(action, reset && id ? 'Пароль обновлён. Войдите заново.' : ''))}
-      >
-        {!admin && !reset && (
-          <div className="pf-segments">
-            <button type="button" aria-pressed={!register} onClick={() => change('login')}>
-              Вход
-            </button>
-            <button type="button" aria-pressed={register} onClick={() => change('register')}>
-              Регистрация
-            </button>
+      <div className={confirm ? 'pf-stack' : 'pf-auth'}>
+        {!confirm && (
+          <div className="pf-auth-photo">
+            <img alt="" src={admin ? '/interiors/detail.webp' : '/interiors/desk.webp'} />
           </div>
         )}
-        <h2>
-          {confirm
-            ? 'Подтвердите личность'
-            : register
-              ? 'Создайте аккаунт'
-              : reset
-                ? 'Восстановление доступа'
-                : admin
-                  ? 'Вход в CRM'
-                  : 'С возвращением'}
-        </h2>
-        {register && <Plan policy={info.policy} />}
-        <Field
-          label="Электронная почта"
-          type="email"
-          autoComplete="email"
-          required
-          value={email}
-          on={(v) => {
-            mail(v)
-            ticket('')
-          }}
-        />
-        {(!reset || id) && (
+        <form
+          className="pf-stack pf-access"
+          onSubmit={submit(() =>
+            task.run(action, reset && id ? 'Пароль обновлён. Войдите заново.' : ''),
+          )}
+        >
+          {!admin && !reset && (
+            <div className="pf-segments pf-switch" role="group" aria-label="Доступ в кабинет">
+              <button
+                type="button"
+                aria-pressed={!register}
+                disabled={task.busy}
+                onClick={() => change('login')}
+              >
+                Вход
+              </button>
+              <button
+                type="button"
+                aria-pressed={register}
+                disabled={task.busy}
+                onClick={() => change('register')}
+              >
+                Регистрация
+              </button>
+            </div>
+          )}
+          <div className="pf-access-title" key={mode}>
+            {confirm ? <h2>{heading}</h2> : <h1>{heading}</h1>}
+            {register ? (
+              <button className="pf-terms" type="button" onClick={() => openDocument('terms')}>
+                <span>
+                  {info.policy.quota} {applications(info.policy.quota)} бесплатно, без карты и срока
+                </span>
+                <span>
+                  {money(info.policy.price)}
+                  {info.policy.price ? ' в месяц' : ''} · Условия тарифа
+                </span>
+              </button>
+            ) : (
+              !confirm && (
+                <p>
+                  {admin
+                    ? 'Доступ для владельца платформы'
+                    : reset
+                      ? 'Укажите почту, с которой вы зарегистрировались.'
+                      : 'Войдите, чтобы управлять витриной и заявками.'}
+                </p>
+              )
+            )}
+          </div>
           <Field
-            label={reset ? 'Новый пароль' : 'Пароль'}
-            type="password"
-            autoComplete={register || reset ? 'new-password' : 'current-password'}
-            minLength={12}
-            maxLength={128}
+            label="Электронная почта"
+            type="email"
+            autoComplete="email"
+            placeholder="name@example.com"
             required
-            value={password}
-            on={pass}
-            help={register || reset ? 'Не меньше 12 символов' : ''}
+            value={email}
+            on={(v) => {
+              mail(v)
+              ticket('')
+            }}
           />
-        )}
-        {(admin || (reset && id)) && (
-          <Field
-            label={admin ? 'Код из приложения' : 'Код из письма'}
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            pattern="[0-9]{6}"
-            maxLength={6}
-            required
-            value={code}
-            on={setCode}
-            help={
-              admin ? 'Используйте новый шестизначный код.' : 'Если адрес найден, на него отправлен код.'
-            }
-          />
-        )}
-        {register && (
-          <>
-            <Check required checked={accept} on={agree}>
-              Принимаю условия сервиса версии {info.policy.id} и правила теста
-            </Check>
-            <details>
-              <summary>Политика обработки данных</summary>
-              <div className="pf-prose">{info.policy.privacy}</div>
-            </details>
-            <details>
-              <summary>Согласие на обработку данных</summary>
-              <div className="pf-prose">{info.policy.consent}</div>
-            </details>
-            <Check required checked={personal} on={allow}>
-              Согласен на обработку данных для регистрации и работы в Forma
-            </Check>
-          </>
-        )}
-        <Feedback {...task} />
-        <button className="pf-primary" disabled={task.busy || (register && !info.policy.price)}>
-          {confirm
-            ? 'Подтвердить'
-            : register
-              ? 'Зарегистрироваться'
-              : reset
-                ? id
-                  ? 'Задать пароль'
-                  : 'Получить код'
-                : 'Войти'}{' '}
-          <ArrowRight />
-        </button>
-        {reset && id && (
-          <button type="button" disabled={!!timer.seconds} onClick={() => task.run(send)}>
-            Отправить ещё раз {timer.seconds || ''}
+          {(!reset || id) && (
+            <Field
+              key={mode}
+              label={reset ? 'Новый пароль' : 'Пароль'}
+              type="password"
+              autoComplete={register || reset ? 'new-password' : 'current-password'}
+              minLength={12}
+              maxLength={128}
+              required
+              value={password}
+              on={pass}
+              help={register || reset ? 'Не меньше 12 символов' : ''}
+            />
+          )}
+          {(admin || (reset && id)) && (
+            <Field
+              label={admin ? 'Код из приложения' : 'Код из письма'}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{6}"
+              placeholder="000000"
+              maxLength={6}
+              required
+              value={code}
+              on={setCode}
+              help={
+                admin
+                  ? 'Используйте новый шестизначный код.'
+                  : 'Если адрес найден, на него отправлен код.'
+              }
+            />
+          )}
+          {register && (
+            <div className="pf-agreements">
+              <Check required checked={accept} on={agree}>
+                Принимаю условия сервиса версии {info.policy.id} и правила теста
+              </Check>
+              <Check required checked={personal} on={allow}>
+                Согласен на обработку данных для регистрации и работы в&nbsp;Forma
+              </Check>
+              <div className="pf-legal">
+                <button type="button" onClick={() => openDocument('privacy')}>
+                  Политика обработки данных
+                </button>
+                <button type="button" onClick={() => openDocument('consent')}>
+                  Текст согласия
+                </button>
+              </div>
+            </div>
+          )}
+          <Feedback {...task} />
+          <button className="pf-primary" disabled={task.busy || (register && !info.policy.price)}>
+            {confirm
+              ? 'Подтвердить'
+              : register
+                ? 'Зарегистрироваться'
+                : reset
+                  ? id
+                    ? 'Задать пароль'
+                    : 'Получить код'
+                  : 'Войти'}{' '}
+            <ArrowRight />
           </button>
-        )}
-        {!admin && !register && (
-          <button type="button" className="pf-link" onClick={() => change(reset ? 'login' : 'reset')}>
-            {reset ? 'Вернуться ко входу' : 'Не помню пароль'}
-          </button>
-        )}
-        {info.local && !admin && (
-          <small>
-            Тестовая среда. Письма и SMS доступны в локальной консоли через{' '}
-            <code>npm run forma -- inbox</code>.
-          </small>
-        )}
-      </form>
+          {reset && id && (
+            <button type="button" disabled={task.busy || !!timer.seconds} onClick={() => task.run(send)}>
+              Отправить ещё раз {timer.seconds || ''}
+            </button>
+          )}
+          {!admin && !register && (
+            <button
+              type="button"
+              className="pf-link"
+              disabled={task.busy}
+              onClick={() => change(reset ? 'login' : 'reset')}
+            >
+              {reset ? 'Вернуться ко входу' : 'Не помню пароль'}
+            </button>
+          )}
+          {info.local && !admin && (
+            <details className="pf-local">
+              <summary>Тестовая среда</summary>
+              <small>
+                Письма и SMS доступны в локальной консоли через <code>npm run forma -- inbox</code>.
+              </small>
+            </details>
+          )}
+        </form>
+      </div>
+      {documentKind && (
+        <Modal
+          title={
+            documentKind === 'terms'
+              ? 'Условия тарифа'
+              : documentKind === 'privacy'
+                ? 'Политика обработки данных'
+                : 'Согласие на обработку данных'
+          }
+          close={() => openDocument(null)}
+        >
+          {documentKind === 'terms' ? (
+            <Plan policy={info.policy} expanded />
+          ) : (
+            <div className="pf-prose">{info.policy[documentKind]}</div>
+          )}
+        </Modal>
+      )}
     </div>
   )
 }

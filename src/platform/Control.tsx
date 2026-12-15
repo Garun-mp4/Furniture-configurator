@@ -15,6 +15,7 @@ import {
 import type { summary } from '../../server/admin'
 import type { Zone } from './schema'
 import {
+  SectionNav,
   Brand,
   Check,
   Feedback,
@@ -181,7 +182,7 @@ export function Control({ info }: { info: Info }) {
       <aside className="pf-side">
         <Brand />
         <span className="pf-badge">Управление</span>
-        <nav aria-label="Управление платформой">
+        <SectionNav active={active} label="Управление платформой">
           {Object.entries(sections).map(([k, [name, Icon]]) => (
             <button
               key={k}
@@ -192,8 +193,9 @@ export function Control({ info }: { info: Info }) {
               {name}
             </button>
           ))}
-        </nav>
+        </SectionNav>
         <button
+          aria-label="Выйти"
           className="pf-bottom"
           onClick={() =>
             task.run(async () => {
@@ -216,7 +218,7 @@ export function Control({ info }: { info: Info }) {
             <RefreshCw />
           </button>
         </div>
-        <div className="pf-stack">
+        <div key={active} className="pf-stack pf-content">
           <div className="pf-sticky">
             <Feedback {...task} />
           </div>
@@ -230,34 +232,54 @@ function Overview(p: Props) {
   const { data: d, card, go } = p
   const rules = options(d)
   const n = d.list.length
+  function metric(id: string) {
+    const [label, match] = rules[id]
+    const hint =
+      id === 'converted' && n
+        ? Math.round((d.converted / n) * 1000) / 10 + ' % компаний'
+        : id === 'churn'
+          ? 'Оплачивали, срок истёк'
+          : undefined
+    return (
+      <Metric
+        key={id}
+        name={label}
+        value={d.list.filter(match).length}
+        click={() => go('companies', id)}
+        hint={hint}
+      />
+    )
+  }
   return (
     <>
-      <div className="pf-metrics">
-        {Object.entries(rules).map(([id, [label, match]]) => (
-          <Metric
-            key={id}
-            name={label}
-            value={d.list.filter(match).length}
-            click={() => go('companies', id)}
-            hint={
-              id === 'converted' && n
-                ? Math.round((d.converted / n) * 1000) / 10 + ' % компаний'
-                : id === 'churn'
-                  ? 'Оплачивали, срок истёк'
-                  : undefined
-            }
-          />
-        ))}
-        <Metric
-          name="Поступления за вычетом возвратов"
-          value={money(d.cash)}
-          click={() => go('finance', 'succeeded')}
-        />
+      <div className="pf-metrics pf-headlines">
+        {['all', 'active', 'trials'].map(metric)}
         <Metric
           name="В месяц по подпискам"
           value={money(d.mrr)}
           click={() => go('companies', 'active')}
         />
+      </div>
+      <div className="pf-grid pf-reports">
+        <section className="pf-card">
+          <h2>Компании</h2>
+          {['registrations', 'drafts', 'published', 'first', 'blocked'].map(metric)}
+        </section>
+        <section className="pf-card">
+          <h2>Тестовый период</h2>
+          {['left3', 'left2', 'left1', 'limit', 'review'].map(metric)}
+        </section>
+        <section className="pf-card">
+          <h2>Подписки</h2>
+          <Metric
+            name="Поступления за вычетом возвратов"
+            value={money(d.cash)}
+            click={() => go('finance', 'succeeded')}
+          />
+          {['converted', 'churn', 'soon', 'grace'].map(metric)}
+        </section>
+      </div>
+      <div className="pf-split pf-attention">
         <Metric name="Споры без решения" value={d.open} click={() => go('disputes', 'open')} />
         <Metric name="Ошибки задач" value={d.pending} click={() => go('ops', 'failed')} />
       </div>

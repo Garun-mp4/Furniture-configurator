@@ -150,7 +150,7 @@ function Swatches({
   choose: (f: Finish) => void
 }) {
   return (
-    <div className="pf-row">
+    <div className="pf-row pf-swatches">
       {values.map((f) => (
         <button
           key={f}
@@ -159,7 +159,7 @@ function Swatches({
           aria-pressed={current === f}
           className="pf-swatch"
           onClick={() => choose(f)}
-          style={{ background: finishes[f][1] }}
+          style={{ '--finish': finishes[f][1] } as CSSProperties}
         />
       ))}
       <span>{current ? finishes[current][0] : 'Исходный материал'}</span>
@@ -202,7 +202,7 @@ function Try({ s, p, b }: { s: Store; p: PublicProduct; b: Block }) {
         {b.kind === 'hero' ? <h1>{b.title || p.name}</h1> : <h2>{b.title || p.name}</h2>}
         <p>{b.subtitle || p.description}</p>
         <b>
-          {p.name} · {[item.w, item.h, item.d].join(' × ')} мм
+          {p.name} · <span>{[item.w, item.h, item.d].join(' × ')}&nbsp;мм</span>
         </b>
         {!!p.variants.length && (
           <Select
@@ -477,6 +477,29 @@ function Part({ b, s }: { b: Block; s: Store }) {
 export function Shop({ store: s }: { store: Store }) {
   const site = s.site
   const [menu, toggle] = useState(false)
+  const menuButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!menu) return
+    document.querySelector<HTMLElement>('#shop-menu a')?.focus()
+    function dismiss(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        toggle(false)
+        menuButton.current?.focus()
+      }
+    }
+    function outside(e: Event) {
+      if (e.target instanceof Node && !menuButton.current?.closest('header')?.contains(e.target))
+        toggle(false)
+    }
+    document.addEventListener('keydown', dismiss)
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('focusin', outside)
+    return () => {
+      document.removeEventListener('keydown', dismiss)
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('focusin', outside)
+    }
+  }, [menu])
   const previewPage = s.key ? new URLSearchParams(location.search).get('page') : null
   const policy = location.pathname.endsWith('/privacy') || previewPage === 'privacy'
   const page = site.pages.find(
@@ -498,7 +521,7 @@ export function Shop({ store: s }: { store: Store }) {
             {site.logo && <img alt="" src={s.media(site.logo)} />}
             {site.name}
           </a>
-          <nav data-open={menu}>
+          <nav id="shop-menu" data-open={menu}>
             {site.blocks
               .filter((b) => b.menu)
               .map((b) => (
@@ -521,6 +544,8 @@ export function Shop({ store: s }: { store: Store }) {
             {site.cta}
           </a>
           <button
+            ref={menuButton}
+            aria-controls="shop-menu"
             className="pf-shop-menu"
             aria-label={labels(s).menu}
             aria-expanded={menu}

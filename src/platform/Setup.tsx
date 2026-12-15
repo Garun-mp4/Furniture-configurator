@@ -12,7 +12,7 @@ export function Home({ w }: { w: Workplace }) {
   const used = usage.bytes / 1048576
   return (
     <div className="pf-stack">
-      <div className="pf-metrics">
+      <div className="pf-metrics pf-home">
         <Metric
           name="Витрина"
           value={c.published ? 'Опубликована' : 'Черновик'}

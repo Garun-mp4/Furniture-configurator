@@ -3,10 +3,7 @@
   overflow-wrap: anywhere;
 }
 .pf .pf-invoice {
-  font:
-    500 14px/1.6 Inter Variable,
-    Arial,
-    sans-serif;
+  font: 400 14px/1.6 var(--text);
   background: var(--wash);
   padding: 24px;
   border-radius: 12px;

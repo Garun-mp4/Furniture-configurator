@@ -297,7 +297,7 @@ function Simple({
   }
   return (
     <div className="pf">
-      <main className="pf-main pf-stack">
+      <main className="pf-main pf-stack pf-simple">
         <div className="pf-row between">
           <h1>{site.name}</h1>
           {!stored && !site.preview && <a href={s.base || '/'}>К каталогу</a>}

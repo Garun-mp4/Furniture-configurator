@@ -19,7 +19,7 @@
 }
 .pf .pf-block-tab[data-active='true'] {
   border-color: #b1cef0;
-  background: #f0f7ff;
+  background: var(--hover);
 }
 .pf .pf-block-tab .pf-link {
   padding: 0;
@@ -37,7 +37,8 @@
   gap: 4px;
 }
 .pf .pf-block-tab .pf-row button {
-  min-height: 34px;
+  min-height: 44px;
+  min-width: 36px;
   padding: 7px;
   flex: 1;
 }
@@ -71,16 +72,19 @@
   position: absolute;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  min-height: 36px;
-  width: 36px;
+  min-height: 44px;
+  width: 44px;
 }
-@media (min-width: 901px) {
+.pf .pf-marker-map button:active {
+  transform: translate(-50%, -50%) scale(0.95);
+}
+@media (min-width: 1021px) {
   .pf .pf-page-builder > section:first-child {
     position: sticky;
     top: 10px;
   }
 }
-@media (max-width: 900px) {
+@media (max-width: 1020px) {
   .pf .pf-page-builder {
     grid-template-columns: 1fr;
   }

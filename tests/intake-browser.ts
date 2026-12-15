@@ -156,6 +156,7 @@ try {
   assert.equal(await search.inputValue(), lead.slice(0, 8))
   assert.equal(await page.locator('tbody tr').count(), 1)
   await b.call('team/join', await a.call(a.path + '/invite', { email: b.email, role: 'manager' }))
+  await button('Все разделы').click()
   await button('Команда').click()
   await button('Обновить список').click()
   await button('Передать владение').click()

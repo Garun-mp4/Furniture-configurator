@@ -5,6 +5,7 @@ import { api, message, type Info } from './api'
 import { Loading } from './common'
 
 const path = location.pathname
+if (path === '/business') document.title = 'Forma для мебельных компаний'
 const root = document.getElementById('root')!
 async function bootstrap() {
   const shop = document.documentElement.dataset.shop
@@ -47,7 +48,7 @@ async function bootstrap() {
     return
   }
   if (path === '/business') {
-    const { Marketing } = await import('./Account')
+    const { Marketing } = await import('./Marketing')
     app.render(
       <div className="pf">
         <Marketing info={info} />

@@ -210,7 +210,7 @@ export function SubjectRequest({ shop }: { shop?: string }) {
 }
 export function DataPage() {
   return (
-    <div className="pf-main pf-stack">
+    <div className="pf-main pf-stack pf-narrow">
       <Brand />
       <h1>Мои данные в Forma</h1>
       <p>

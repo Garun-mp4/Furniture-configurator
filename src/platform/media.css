@@ -1,16 +1,16 @@
 .pf .pf-library {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 255px), 1fr));
-  gap: 16px;
+  gap: 20px;
 }
 .pf .pf-library article {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   justify-content: start;
-  padding: 14px;
+  padding: 16px;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: 18px;
   overflow-wrap: anywhere;
   gap: 12px;
 }
@@ -29,7 +29,7 @@
 .pf .pf-proof {
   width: 100%;
   height: 174px;
-  background: #f5f6f7;
+  background: var(--wash);
   border-radius: 10px;
   display: grid;
   place-items: center;
@@ -76,7 +76,7 @@
   height: clamp(240px, 36svh, 410px);
   overflow: hidden;
   border-radius: 16px;
-  background: #f4f7f9;
+  background: var(--wash);
 }
 .pf .pf-glb-scene.phone {
   max-width: 360px;
@@ -103,7 +103,7 @@
   text-align: center;
   justify-items: center;
   gap: 14px;
-  background: #f3f6f9;
+  background: var(--wash);
   padding: 16px;
 }
 .pf .pf-measure {
@@ -115,7 +115,7 @@
   display: grid;
   gap: 3px;
   padding: 8px 10px;
-  background: #f4f7fa;
+  background: var(--wash);
   border-radius: 12px;
 }
 .pf .pf-measure b {
@@ -124,7 +124,7 @@
 .pf progress {
   width: 100%;
   max-width: 100%;
-  accent-color: #0960bc;
+  accent-color: var(--brand);
 }
 @media (max-width: 850px) {
   .pf .pf-bench-layout {

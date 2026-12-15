@@ -32,11 +32,14 @@
   border-bottom: 1px solid var(--line);
   margin: 0;
 }
-.pf .pf-order-lines summary span:before {
+.pf .pf-order-lines summary::after {
+  display: none;
+}
+.pf .pf-order-lines summary span::before {
   content: '＋ ';
   color: var(--brand);
 }
-.pf .pf-order-lines details[open] summary span:before {
+.pf .pf-order-lines details[open] summary span::before {
   content: '− ';
 }
 .pf .pf-order-lines > div:last-child {

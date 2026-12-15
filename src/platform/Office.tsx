@@ -42,7 +42,7 @@ import {
   type Profile,
   type Workplace,
 } from './api'
-import { Brand, Feedback, Loading, Select } from './common'
+import { SectionNav, Brand, Feedback, Loading, Select } from './common'
 import type { Draft } from './schema'
 import { download } from '../core/storage'
 
@@ -90,7 +90,7 @@ export function Office({ info }: { info: Info }) {
   const company = requested ? me.data.companies.find((c) => c.id === requested) : me.data.companies[0]
   if (requested && !company)
     return (
-      <main className="pf-main pf-stack">
+      <main className="pf-main pf-stack pf-narrow">
         <Brand />
         <h1>Нет доступа к этой компании</h1>
         <p>Проверьте аккаунт и действующие приглашения.</p>
@@ -101,7 +101,7 @@ export function Office({ info }: { info: Info }) {
     )
   if (!company || params.has('create'))
     return (
-      <div className="pf-main pf-stack">
+      <div className="pf-main pf-stack pf-narrow">
         <div className="pf-row between">
           <Brand />
           <div className="pf-row">
@@ -309,7 +309,7 @@ function Workspace({
             new: '+ Создать компанию',
           }}
         />
-        <nav aria-label="Разделы кабинета">
+        <SectionNav active={active} label="Разделы кабинета">
           {allowed
             .filter(([k]) => !!actions[k])
             .map(([k, [name, Icon]]) => (
@@ -318,7 +318,7 @@ function Workspace({
                 {name}
               </button>
             ))}
-        </nav>
+        </SectionNav>
         <button
           className="pf-bottom"
           onClick={() =>
@@ -351,7 +351,7 @@ function Workspace({
             )}
           </div>
         </div>
-        <div className="pf-stack">
+        <div key={active} className="pf-stack pf-content">
           {saveError && (
             <div className="pf-card pf-stack">
               <Feedback error={saveError} />

@@ -103,6 +103,7 @@ try {
   await decision('Отправить на согласование', 'Проверьте главную страницу и коллекцию')
   await f.client().call('preview', { key }, 410)
   await client.setViewportSize({ width: 360, height: 740 })
+  await click(client, 'Все разделы')
   await click(client, 'Услуги')
   await client.getByRole('link', { name: /Посмотреть версию/ }).waitFor()
   await shot(client, 'approval-360')

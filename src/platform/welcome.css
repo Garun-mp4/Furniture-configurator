@@ -1,0 +1,515 @@
+html:has(.pf-marketing) {
+  scroll-behavior: smooth;
+}
+.pf-marketing,
+.pf-login {
+  background: white;
+  --gutter: clamp(20px, 6vw, 104px);
+}
+.pf .pf-global {
+  background: black;
+  color: white;
+}
+.pf-global nav,
+.pf-marketing footer,
+.pf-cover-inner {
+  width: min(calc(100% - 2 * var(--gutter)), 1440px);
+  margin: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pf-global nav {
+  min-height: 44px;
+  font-size: 12px;
+  letter-spacing: 0;
+}
+.pf-global nav div {
+  display: flex;
+  gap: 32px;
+}
+.pf .pf-global a,
+.pf .pf-demo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  text-decoration: none;
+  color: white;
+  transition: opacity 0.2s;
+}
+.pf .pf-global a:hover,
+.pf .pf-demo:hover {
+  opacity: 0.78;
+}
+.pf .pf-global .pf-logo,
+.pf .pf-marketing footer .pf-logo {
+  font-size: 18px;
+  gap: 6px;
+}
+.pf-global .pf-logo img,
+.pf-marketing footer .pf-logo img {
+  width: 22px;
+  height: 22px;
+}
+.pf-global img {
+  filter: brightness(0) invert(1);
+}
+.pf .pf-global svg {
+  width: 14px;
+  height: 14px;
+}
+.pf .pf-cover {
+  position: relative;
+  isolation: isolate;
+  background: #20150e;
+  color: white;
+}
+.pf .pf-scenes {
+  position: relative;
+  overflow: hidden;
+}
+.pf-cover .pf-scenes {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.pf-scenes img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.48s ease;
+}
+.pf-scenes img.current {
+  opacity: 1;
+}
+.pf-cover-inner {
+  position: relative;
+  min-height: clamp(550px, 44vw, 790px);
+  padding: 72px 0;
+}
+.pf-intro {
+  width: 40%;
+  max-width: 530px;
+  animation: pf-enter 0.45s ease-out;
+}
+.pf-intro strong {
+  font-size: 17px;
+}
+.pf .pf-intro h1 {
+  font-size: min(3.96vw, 56px);
+  letter-spacing: -0.016em;
+  line-height: 1.07;
+  margin: 18px 0 22px;
+  text-wrap: pretty;
+}
+.pf .pf-intro p {
+  font-size: 21px;
+  line-height: 1.3;
+  color: #fafafc;
+  max-width: 425px;
+  text-wrap: pretty;
+}
+.pf .pf-intro .pf-row {
+  gap: 12px 24px;
+  margin-top: 32px;
+}
+.pf .pf-marketing .pf-primary,
+.pf .pf-access .pf-primary {
+  font-size: 17px;
+  padding: 11px 22px;
+  border-radius: 99px;
+}
+.pf .pf-finishes {
+  position: absolute;
+  bottom: 32px;
+  right: 0;
+  display: flex;
+  align-items: center;
+  background: rgb(0 0 0 / 60%);
+  backdrop-filter: saturate(180%) blur(20px);
+  padding: 4px 8px 4px 18px;
+  border-radius: 40px;
+}
+.pf-finishes > span {
+  font-size: 14px;
+  width: 62px;
+  text-align: center;
+  margin-right: 8px;
+}
+.pf .pf-finishes button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+}
+.pf-finishes button span {
+  width: 28px;
+  height: 28px;
+  border: 1px solid #ffffff50;
+  border-radius: 50%;
+  outline: 2px solid transparent;
+  outline-offset: 3px;
+  transition:
+    transform 0.2s,
+    outline-color 0.2s;
+}
+.pf-finishes button:hover span {
+  transform: scale(1.08);
+}
+.pf-finishes button[aria-pressed='true'] span {
+  outline-color: white;
+}
+.pf .pf-tour,
+.pf .pf-price {
+  padding: 80px var(--gutter);
+  text-align: center;
+}
+.pf .pf-marketing h2 {
+  font-size: 40px;
+  line-height: 1.1;
+  margin-bottom: 28px;
+}
+.pf .pf-tour .pf-segments {
+  margin: auto;
+  width: max-content;
+  max-width: 100%;
+}
+.pf .pf-captions {
+  display: grid;
+  max-width: 630px;
+  margin: 20px auto 36px;
+}
+.pf .pf-captions p {
+  grid-area: 1/1;
+  transition: opacity 0.25s;
+  color: #333;
+}
+.pf-captions [aria-hidden='true'] {
+  opacity: 0;
+}
+.pf-tour .pf-scenes {
+  max-width: 980px;
+  margin: auto;
+  aspect-ratio: 16/9;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--wash);
+}
+.pf .pf-price {
+  background: var(--wash);
+}
+.pf-price > div {
+  max-width: 680px;
+  margin: auto;
+}
+.pf-price .pf-plan {
+  padding: 0 0 16px;
+}
+.pf-price .pf-plan details[open] {
+  text-align: left;
+}
+.pf-price .pf-plan summary {
+  color: var(--brand);
+  justify-content: center;
+}
+.pf-price .pf-primary {
+  margin-top: 20px;
+}
+.pf-marketing footer {
+  padding: 24px 0;
+  gap: 16px;
+  font-size: 14px;
+}
+.pf-marketing footer a:last-child {
+  color: var(--muted);
+}
+.pf .pf-auth {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: calc(100svh - 44px);
+}
+.pf-auth-photo {
+  position: relative;
+  background: var(--wash);
+}
+.pf-auth-photo img {
+  position: absolute;
+  inset: 0;
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
+  object-position: 57% center;
+}
+.pf .pf-auth form {
+  width: min(calc(100% - 72px), 440px);
+  margin: auto;
+  padding: 40px 0;
+}
+.pf .pf-auth form:has(.pf-switch) {
+  margin-block: max(0px, calc((100svh - 750px) / 2)) auto;
+}
+.pf .pf-agreements {
+  animation: pf-enter 0.25s ease-out;
+}
+.pf .pf-access {
+  gap: 16px;
+  animation: pf-enter 0.3s ease-out;
+}
+.pf-access-title {
+  animation: pf-enter 0.25s ease-out;
+}
+.pf .pf-access h1 {
+  font-size: 34px;
+  line-height: 1.15;
+  margin: 6px 0 10px;
+}
+.pf .pf-access-title p {
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+.pf .pf-access input:not([type='checkbox']) {
+  min-height: 48px;
+}
+.pf .pf-access input[autocomplete='one-time-code'] {
+  letter-spacing: 0.3em;
+  font-variant-numeric: tabular-nums;
+}
+.pf .pf-switch {
+  isolation: isolate;
+  position: relative;
+  flex-wrap: nowrap;
+}
+.pf .pf-switch::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  bottom: 4px;
+  width: calc(50% - 5px);
+  border: 1px solid var(--line);
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: white;
+  z-index: -1;
+  transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.pf .pf-switch:has(button:last-child[aria-pressed='true'])::before {
+  transform: translateX(calc(100% + 2px));
+}
+.pf .pf-access .pf-switch button {
+  background: none;
+  border-color: transparent;
+  min-width: 0;
+}
+.pf .pf-access button.pf-terms {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+  text-align: left;
+  background: none;
+  border: 0;
+  color: var(--brand);
+}
+.pf-terms span:first-child {
+  color: var(--ink);
+  font-weight: 600;
+}
+.pf .pf-agreements {
+  font-size: 14px;
+}
+.pf .pf-agreements .pf-check {
+  min-height: 44px;
+  padding: 8px 0;
+}
+.pf .pf-legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+.pf .pf-agreements .pf-check span {
+  text-wrap: pretty;
+}
+.pf .pf-legal button {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--brand);
+  font-size: 14px;
+}
+.pf-legal button:hover,
+.pf-terms:hover span:last-child,
+.pf .pf-link:hover,
+.pf-demo:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pf .pf-access .pf-local summary {
+  justify-content: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+.pf .pf-local {
+  text-align: center;
+  margin-top: -8px;
+}
+@media (max-width: 1250px) {
+  .pf .pf-intro p {
+    font-size: 19px;
+  }
+  .pf .pf-intro .pf-row {
+    gap: 8px 16px;
+    font-size: 15px;
+  }
+  .pf .pf-intro .pf-primary {
+    font-size: 15px;
+  }
+}
+@media (max-width: 1068px) {
+  .pf .pf-intro h1 {
+    font-size: 40px;
+  }
+  .pf .pf-intro p,
+  .pf .pf-intro strong {
+    font-size: 17px;
+  }
+  .pf .pf-intro {
+    width: 44%;
+  }
+  .pf .pf-cover img {
+    object-position: 10% center;
+  }
+  .pf .pf-auth {
+    grid-template-columns: 42% 1fr;
+  }
+  .pf .pf-marketing h2,
+  .pf .pf-access h1 {
+    font-size: 32px;
+  }
+}
+@media (max-width: 833px) {
+  .pf .pf-auth {
+    display: flex;
+  }
+  .pf-auth-photo {
+    display: none;
+  }
+  .pf .pf-auth form {
+    width: min(calc(100% - 40px), 440px);
+    padding: 28px 0;
+  }
+
+  .pf .pf-tour,
+  .pf .pf-price {
+    padding-block: 56px;
+  }
+  .pf .pf-cover {
+    display: flex;
+    flex-direction: column-reverse;
+    background: #1d1d1f;
+  }
+  .pf .pf-cover-inner {
+    position: static;
+    min-height: 0;
+    padding: 48px 0 32px;
+  }
+  .pf .pf-intro {
+    width: 100%;
+    margin: auto;
+    text-align: center;
+  }
+  .pf .pf-intro strong {
+    font-size: 14px;
+  }
+  .pf .pf-intro h1 {
+    font-size: 40px;
+    margin: 12px auto 16px;
+    text-wrap: balance;
+  }
+  .pf .pf-intro p {
+    font-size: 17px;
+    margin: auto;
+    line-height: 1.47;
+  }
+  .pf .pf-intro .pf-row {
+    margin-top: 20px;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    gap: 4px 16px;
+  }
+  .pf .pf-intro .pf-primary {
+    padding: 11px 16px;
+  }
+  .pf .pf-cover .pf-scenes {
+    position: relative;
+    aspect-ratio: 1.85;
+  }
+  .pf .pf-cover img {
+    object-position: right center;
+  }
+  .pf .pf-finishes {
+    right: 50%;
+    transform: translateX(50%);
+    bottom: 16px;
+  }
+}
+@media (max-width: 640px) {
+  .pf-global nav div {
+    display: none;
+  }
+  .pf .pf-intro h1 {
+    font-size: 34px;
+  }
+  .pf .pf-cover .pf-scenes {
+    aspect-ratio: 1.35;
+  }
+  .pf .pf-tour,
+  .pf .pf-price {
+    padding-block: 48px;
+  }
+  .pf .pf-tour .pf-segments button {
+    padding: 8px 6px;
+  }
+  .pf .pf-marketing h2,
+  .pf .pf-access h1 {
+    font-size: 28px;
+  }
+  .pf .pf-marketing h2 {
+    margin-bottom: 20px;
+  }
+  .pf-tour .pf-scenes {
+    border-radius: 11px;
+  }
+  .pf-marketing footer {
+    flex-direction: column;
+  }
+  .pf .pf-legal {
+    gap: 0 12px;
+  }
+  .pf .pf-legal button {
+    font-size: 13px;
+  }
+}
+@media (max-width: 419px) {
+  .pf .pf-intro h1 {
+    font-size: 28px;
+  }
+  .pf .pf-intro .pf-row {
+    font-size: 14px;
+    gap: 4px 12px;
+  }
+  .pf .pf-intro .pf-primary {
+    font-size: 14px;
+  }
+  .pf .pf-tour .pf-segments button {
+    font-size: 13px;
+  }
+}
