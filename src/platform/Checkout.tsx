@@ -11,7 +11,7 @@ import './order.css'
 
 type Priced = { quote: Quote; signature: string }
 type Change = Priced & { consent: string; privacy: string; zones: Zone[] }
-type Result = { number: string; quote: Quote }
+type Result = { number: string; quote: Quote; chatUrl?: string }
 export function Breakdown({ q }: { q: Quote }) {
   return (
     <div className="pf-order-lines">
@@ -344,17 +344,8 @@ export function Checkout({
               </a>
             </div>
             <Breakdown q={result.quote} />
-            {s.site.chat && (
-              <a
-                href={
-                  s.site.chat +
-                  '?text=' +
-                  encodeURIComponent('Здравствуйте! Обращаюсь по заявке № ' + result.number.slice(0, 8))
-                }
-                target="_blank"
-                rel="noopener noreferrer"
-                className="pf-btn"
-              >
+            {result.chatUrl && (
+              <a href={result.chatUrl} target="_blank" rel="noopener noreferrer" className="pf-btn">
                 Открыть чат
               </a>
             )}

@@ -65,7 +65,25 @@ const tabs: Record<string, [string, typeof House, string]> = {
 export function Office({ info }: { info: Info }) {
   const me = useQuery<Profile>('team')
   if (me.error instanceof RequestError && me.error.status === 401)
-    return <SignIn info={info} done={() => location.replace('/app')} />
+    return (
+      <SignIn
+        info={info}
+        done={() => {
+          const params = new URLSearchParams(location.search)
+          const company = params.get('company') || ''
+          const ref = /^#ref-[a-f0-9]{8}$/.test(location.hash) ? location.hash : ''
+          const target = params.get('tab') || ''
+          history.replaceState(
+            null,
+            '',
+            /^[a-f0-9]{32}$/.test(company) && Object.hasOwn(tabs, target)
+              ? appUrl(company, target) + ref
+              : '/app',
+          )
+          location.reload()
+        }}
+      />
+    )
   if (!me.data) return <Loading error={me.error} retry={me.refresh} />
   const params = new URLSearchParams(location.search)
   const requested = params.get('company')

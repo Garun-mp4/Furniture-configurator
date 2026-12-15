@@ -52,13 +52,11 @@ try {
   const file = readFileSync(await (await download).path()!)
   assert.equal(JSON.parse(file.toString()).items[0].w, 1937)
   await page.locator('summary').filter({ hasText: 'Мои проекты и импорт' }).click()
-  await page
-    .locator('[type=file]')
-    .setInputFiles({
-      name: 'other.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(await b.project())),
-    })
+  await page.locator('[type=file]').setInputFiles({
+    name: 'other.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(await b.project())),
+  })
   await page.getByText('Этот файл можно открыть только', { exact: false }).waitFor()
   await page
     .locator('[type=file]')
@@ -105,6 +103,7 @@ try {
   await button('Подтвердить номер').click()
   await button('Отправить проект в ' + a.draft.name).waitFor()
   a.draft.products[0].price = 15700
+  a.draft.chat = 'https://t.me/forma_test_fixture'
   await publishDraft(a, 2)
   await button('Отправить проект в ' + a.draft.name).click()
   await button('Принимаю изменения').waitFor()
@@ -139,6 +138,40 @@ try {
   console.log(
     'PASS failed transport, number change, expired code, repricing, lost receipt and exact retry',
   )
+  // Inspect the prepared text only. Never navigate to an external chat in a test.
+  const href = await page.getByRole('link', { name: 'Открыть чат' }).getAttribute('href')
+  const text = new URL(href!).searchParams.get('text')!
+  const lead = await input('Полный номер заявки').inputValue()
+  assert(!text.includes(lead) && !text.includes('79101234') && !text.includes('1937'))
+  const staffLink = text.split('\n')[1]
+  assert.equal(staffLink, origin + '/app?company=' + a.id + '&tab=leads#ref-' + lead.slice(0, 8))
+  await page.goto(staffLink)
+  await button('Войти').waitFor()
+  assert(!(await page.locator('body').innerText()).includes('79101234'))
+  await input('Электронная почта').fill(a.email)
+  await input('Пароль').fill(secret)
+  await button('Войти').click()
+  const search = input('Поиск по номеру, имени или городу')
+  await search.waitFor()
+  assert.equal(await search.inputValue(), lead.slice(0, 8))
+  assert.equal(await page.locator('tbody tr').count(), 1)
+  await b.call('team/join', await a.call(a.path + '/invite', { email: b.email, role: 'manager' }))
+  await button('Команда').click()
+  await button('Обновить список').click()
+  await button('Передать владение').click()
+  const pw = input('Текущий пароль')
+  assert.equal(await pw.getAttribute('type'), 'password')
+  await pw.fill(secret)
+  await pw.press('Escape')
+  await button('Передать владение').click()
+  assert.equal(await pw.inputValue(), '')
+  await pw.fill(secret)
+  await button('Подтвердить передачу').click()
+  await button('Передать владение').waitFor({ state: 'detached' })
+  await page.getByText('Сотрудники', { exact: true }).waitFor()
+  assert.equal((await b.call(a.path)).role, 'owner')
+  await a.call(a.path + '/leads', undefined, 403)
+  console.log('PASS restricted chat reference, sign-in and confirmed change of owner')
   await page
     .context()
     .addCookies([

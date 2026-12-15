@@ -99,7 +99,7 @@ function clientSummary(row: Entry) {
 }
 export function Leads({ w }: { w: Workplace }) {
   const [id, show] = useState(''),
-    [search, set] = useState(''),
+    [search, set] = useState(() => /^#ref-([a-f0-9]{8})$/.exec(location.hash)?.[1] || ''),
     [manager, assign] = useState(''),
     [stage, filter] = useState(''),
     [source, via] = useState('')

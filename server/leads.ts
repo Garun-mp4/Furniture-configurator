@@ -175,7 +175,7 @@ function validate(db: DB, c: Company, data: z.infer<typeof common>) {
     409,
     { signature, quote, consent: s.site.consent, privacy: s.site.privacy, zones: s.site.zones },
   )
-  return { a, zone, key, project, quote }
+  return { a, zone, key, project, quote, chat: s.site.chat }
 }
 function saveProject(db: DB, c: Company, lead: string, project: Project, quote: Quote, actor: string) {
   const id = uid()
@@ -223,7 +223,7 @@ function submit(db: DB, company: string, data: Submission) {
       return JSON.parse(saved.result)
     }
     const c = db.company(company)
-    const { a, zone, key, project, quote } = validate(db, c, data)
+    const { a, zone, key, project, quote, chat } = validate(db, c, data)
     const proof = proofOf(db, data.proof, company, 'lead')
     ensure(
       db.hash('contact:' + company, proof.address_key) === key && proof.subject === 'buyer',
@@ -317,7 +317,15 @@ function submit(db: DB, company: string, data: Submission) {
     }
     event(db, company, track, existing ? 'duplicate' : 'accepted', '', '', projectId)
     consume(db, proof.id)
-    const result = { number: lead, project: projectId, quote, accepted: true }
+    // The short reference only filters a signed-in employee's own inbox. No public project grant.
+    const reference = lead.slice(0, 8)
+    const inbox = db.cfg.url.origin + '/app?company=' + c.id + '&tab=leads#ref-' + reference
+    const chatUrl = chat
+      ? chat +
+        '?text=' +
+        encodeURIComponent('Здравствуйте! Обращаюсь по заявке № ' + reference + '\n' + inbox)
+      : undefined
+    const result = { number: lead, project: projectId, quote, accepted: true, chatUrl }
     db.run(
       'INSERT INTO submissions VALUES(?,?,?,?,?)',
       company,

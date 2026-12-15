@@ -14,7 +14,7 @@ import {
   type Workplace,
   type Session,
 } from './api'
-import { Brand, Check, External, Feedback, Field, Plan, Select, submit } from './common'
+import { Brand, Check, External, Feedback, Field, Modal, Plan, Select, submit } from './common'
 import { zoneSchema, zones, type Zone } from './schema'
 import { uid } from '../core/model'
 import { Personal } from './Privacy'
@@ -515,26 +515,69 @@ export function Team({ w }: { w: Workplace }) {
     [role, roleSet] = useState('manager'),
     [appeal, write] = useState('')
   const manage = w.data.role === 'owner'
+  const [recipient, choose] = useState('')
+  const [password, pass] = useState('')
+  const transfer = useAction()
+  const next = w.data.members.find((m) => m.id === recipient && m.role !== 'owner')
+  function close() {
+    if (transfer.busy) return
+    pass('')
+    choose('')
+    transfer.clear()
+  }
   function change(id: string, action: string) {
-    if (
-      ['remove', 'transfer', 'revoke'].includes(action) &&
-      !confirm(
-        action === 'transfer'
-          ? 'Передать владение? Вы станете редактором и потеряете доступ к оплате.'
-          : 'Отозвать доступ?',
-      )
-    )
-      return
-    const password = action === 'transfer' ? prompt('Введите текущий пароль') || '' : undefined
+    if (['remove', 'revoke'].includes(action) && !confirm('Отозвать доступ?')) return
     w.run(async () => {
-      await api(w.path + '/members', { id, action, password })
+      await api(w.path + '/members', { id, action })
       w.refresh()
     })
   }
   return (
     <div className="pf-stack">
+      {manage && next && (
+        <Modal title="Передать владение" close={close}>
+          <form
+            className="pf-stack"
+            onSubmit={submit(() =>
+              transfer.run(async () => {
+                await w.flush()
+                await api(w.path + '/members', { id: next.id, action: 'transfer', password })
+                pass('')
+                location.replace(appUrl(w.data.company.id, 'team'))
+              }),
+            )}
+          >
+            <p>
+              Владельцем компании «{w.data.company.name}» станет <strong>{next.email}</strong>. Вы
+              станете редактором и потеряете доступ к оплате и заявкам. Автопродление отключится,
+              привязка карты будет удалена.
+            </p>
+            <Field
+              label="Текущий пароль"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              on={pass}
+              required
+              maxLength={128}
+            />
+            <Feedback {...transfer} />
+            <div className="pf-row">
+              <button type="button" onClick={close} disabled={transfer.busy}>
+                Отмена
+              </button>
+              <button className="pf-danger" disabled={transfer.busy}>
+                Подтвердить передачу
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
       <section className="pf-card pf-stack">
-        <h2>Сотрудники</h2>
+        <div className="pf-row between">
+          <h2>Сотрудники</h2>
+          <button onClick={w.refresh}>Обновить список</button>
+        </div>
         {w.data.members.map((m) => (
           <div className="pf-item" key={m.id}>
             <div>
@@ -548,7 +591,7 @@ export function Team({ w }: { w: Workplace }) {
                 <button onClick={() => change(m.id, m.role === 'manager' ? 'editor' : 'manager')}>
                   Сделать {m.role === 'manager' ? 'редактором' : 'менеджером'}
                 </button>
-                <button onClick={() => change(m.id, 'transfer')}>Передать владение</button>
+                <button onClick={() => choose(m.id)}>Передать владение</button>
                 <button className="pf-danger" onClick={() => change(m.id, 'remove')}>
                   Удалить
                 </button>
