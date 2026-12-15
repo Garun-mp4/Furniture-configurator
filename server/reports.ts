@@ -7,6 +7,7 @@ import { token, day } from './config'
 import type { Draft, Quote } from '../src/platform/schema'
 import type { Project } from '../src/core/model'
 import { finishes } from '../src/core/model'
+import { projectFinishes } from '../src/platform/products'
 
 const base = '/api/team/:company'
 export function reports(app: FastifyInstance, db: DB) {
@@ -146,11 +147,7 @@ export function reports(app: FastifyInstance, db: DB) {
         const current = goods.get(product) || { id: product, name: q.items[i].name, count: 0 }
         current.count++
         goods.set(product, current)
-        for (const mat of new Set(
-          item.asset
-            ? Object.values(item.slots || {})
-            : [item.body, item.front, ...item.doors.map((d) => d.mat)],
-        )) {
+        for (const mat of projectFinishes(item)) {
           const name = finishes[mat][0]
           materials[name] = (materials[name] || 0) + 1
         }

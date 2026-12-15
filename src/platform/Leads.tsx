@@ -5,7 +5,8 @@ import { ArrowLeft, Download, FileText, Search } from 'lucide-react'
 import { download } from '../core/storage'
 import { finishes, type Project } from '../core/model'
 import { type Workplace, useQuery, api, date } from './api'
-import { External, Field, Loading, Select, Text } from './common'
+import { Check, External, Field, Loading, Select, Text } from './common'
+import { projectFinishes } from './products'
 import { Breakdown } from './Checkout'
 import { labelAmount, type Quote } from './schema'
 import { csv, sources, stages, disputes, localTime, utcTime } from './reportUtils'
@@ -16,6 +17,7 @@ type Lead = {
   customer: { name: string; phone: string; comment: string }
   manager: string | null
   next_at: number | null
+  late: boolean
   city: string
   source: keyof typeof sources
   created: number
@@ -41,7 +43,7 @@ type Activity = {
     category?: keyof typeof disputes
   }
 }
-type Detail = Lead & {
+type Detail = Omit<Lead, 'late'> & {
   related: Pick<Lead, 'created' | 'stage' | 'id'>[]
   marketing: boolean
   updated: number
@@ -69,12 +71,7 @@ function materials(item: Project['items'][number]) {
     )
     return choices.length ? choices.join(', ') : 'Исходный материал 3D-модели'
   }
-  const surfaces = new Set([
-    item.body,
-    item.front,
-    ...(item.mode === 'none' ? [] : item.doors.map((d) => d.mat)),
-  ])
-  return [...surfaces].map((f) => finishes[f][0]).join(' / ')
+  return [...projectFinishes(item)].map((f) => finishes[f][0]).join(' / ')
 }
 function clientSummary(row: Entry) {
   const { quote: q, project: p } = row
@@ -116,14 +113,23 @@ export function Leads({ w, hash, open }: { w: Workplace; hash: string; open: (id
         }}
       />
     )
-  return <LeadList w={w} open={open} refId={/^#ref-([a-f0-9]{8})$/.exec(hash)?.[1] || ''} />
+  return <LeadList w={w} open={open} hash={hash} />
 }
-function LeadList({ w, open, refId }: { w: Workplace; open: (id: string) => void; refId: string }) {
+function LeadList({ w, open, hash }: { w: Workplace; open: (id: string) => void; hash: string }) {
   const q = useQuery<Lead[]>(w.path + '/leads')
   const { initial, remember } = useListHistory(
     w.profile.sessions,
     w.path + '/leads',
-    { search: refId, manager: '', stage: '', source: '', from: '', to: '', board: false },
+    {
+      search: /^#ref-([a-f0-9]{8})$/.exec(hash)?.[1] || '',
+      manager: '',
+      stage: hash === '#new' ? 'new' : '',
+      late: hash === '#late',
+      source: '',
+      from: '',
+      to: '',
+      board: false,
+    },
     !!q.data,
   )
   const [search, set] = useState(initial.search),
@@ -132,10 +138,11 @@ function LeadList({ w, open, refId }: { w: Workplace; open: (id: string) => void
     [source, via] = useState(initial.source),
     [from, start] = useState(initial.from),
     [to, end] = useState(initial.to),
+    [late, overdue] = useState(initial.late),
     [board, toggle] = useState(initial.board)
   const range = usePeriod(w.data.company.timezone, from, to)
   function show(id: string) {
-    remember({ search, manager, stage, source, from, to, board }, id)
+    remember({ search, manager, stage, source, from, to, board, late }, id)
     open(id)
   }
   if (!q.data) return <Loading error={q.error} retry={q.refresh} />
@@ -144,6 +151,7 @@ function LeadList({ w, open, refId }: { w: Workplace; open: (id: string) => void
     owner = w.data.role === 'owner'
   const rows = q.data.filter(
     (l) =>
+      (!late || l.late) &&
       (!stage || l.stage === stage) &&
       (!manager || l.manager === manager) &&
       (!source || source === l.source) &&
@@ -195,6 +203,9 @@ function LeadList({ w, open, refId }: { w: Workplace; open: (id: string) => void
           <Select label="Менеджер" options={{ '': 'Все', ...staff }} value={manager} on={assign} />
         </div>
         {range.message}
+        <Check checked={late} on={overdue}>
+          Только просроченные действия
+        </Check>
         <div className="pf-row between">
           <div className="pf-segments">
             <button aria-pressed={!board} onClick={() => toggle(false)}>
@@ -273,9 +284,7 @@ function LeadList({ w, open, refId }: { w: Workplace; open: (id: string) => void
                     <small>Версий · {l.versions}</small>
                   </td>
                   <td>{staff[l.manager || ''] || 'Не назначен'}</td>
-                  <td className={l.next_at && l.next_at < Date.now() ? 'pf-red' : ''}>
-                    {date(l.next_at, zone)}
-                  </td>
+                  <td className={l.late ? 'pf-red' : ''}>{date(l.next_at, zone)}</td>
                 </tr>
               ))}
             </tbody>

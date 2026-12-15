@@ -39,9 +39,9 @@ export function Home({ w }: { w: Workplace }) {
               name="Новые заявки"
               value={counts.fresh}
               hint={'Всего ' + counts.total}
-              click={() => w.go('leads')}
+              click={() => w.go('leads#new')}
             />
-            <Metric name="Просроченные действия" value={counts.late} click={() => w.go('leads')} />
+            <Metric name="Просроченные действия" value={counts.late} click={() => w.go('leads#late')} />
           </>
         )}
         {!sales && (

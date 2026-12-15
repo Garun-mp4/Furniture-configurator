@@ -93,6 +93,36 @@ try {
   await m.setViewportSize({ width: 1280, height: 800 })
   await m.getByLabel('Текущая компания').selectOption(shop.id)
   await m.waitForURL('**company=' + shop.id + '&tab=home')
+  const other = await f.client().call(shop.shop + '/submit', await saleReady(f, shop, '+79114441117'))
+  const card = await shop.call(shop.path + '/leads/' + other.number)
+  await shop.call(shop.path + '/leads/' + other.number, {
+    updated: card.updated,
+    manager: manager.id,
+    stage: 'contact',
+    next: f.db.now - 60000,
+    note: 'Назначен замер',
+  })
+  await m.reload()
+  for (const [title, expected] of [
+    ['Новые заявки', ref],
+    ['Просроченные действия', other.number.slice(0, 8)],
+  ]) {
+    const metric = m.getByRole('button', { name: new RegExp(title) })
+    await metric.click()
+    await row.waitFor()
+    console.log(title, await m.locator('tbody tr').count())
+    assert.equal(await m.locator('tbody tr').count(), 1)
+    assert((await row.innerText()).includes(expected))
+    await m.goBack()
+  }
+  await m
+    .getByText('Откройте заявку № ' + ref, { exact: false })
+    .locator('..')
+    .getByRole('button')
+    .click()
+  await row.waitFor()
+  assert.equal(await query.inputValue(), ref)
+  assert.equal(await m.locator('tbody tr').count(), 1)
   await m.close()
   f.tick()
   const login = op.login()

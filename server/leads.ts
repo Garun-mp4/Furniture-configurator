@@ -338,8 +338,8 @@ function submit(db: DB, company: string, data: Submission) {
       db,
       company,
       existing ? 'Новая версия проекта' : 'Новый проект',
-      'Откройте заявку № ' + lead.slice(0, 8) + ' в кабинете.',
-      'leads',
+      'Откройте заявку № ' + reference + ' в кабинете.',
+      'leads#ref-' + reference,
       false,
       true,
     )
@@ -493,6 +493,7 @@ export function leadRoutes(app: FastifyInstance, db: DB) {
         stage: l.stage,
         manager: l.manager,
         next_at: l.next_at,
+        late: l.next_at !== null && l.next_at < db.now && l.stage !== 'paid' && l.stage !== 'declined',
         versions: l.versions,
         customer,
       }

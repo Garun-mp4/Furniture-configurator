@@ -5,6 +5,7 @@ import {
   checkProject,
   productItem,
   selectedVariant,
+  projectFinishes,
   type Models,
 } from '../src/platform/products'
 import type { Draft, Product, Quote, QuoteLine, Showroom } from '../src/platform/schema'
@@ -40,10 +41,7 @@ export function priceLine(item: Item, p: Product, s: Snapshot): QuoteLine {
     row.lines.push({ name: 'Изделие', value: p.price })
   }
   if (v?.extra) row.lines.push({ name: 'Вариант · ' + v.name, value: v.extra })
-  const surfaces = item.asset
-    ? Object.values(item.slots || {})
-    : [item.body, item.front, ...(item.mode === 'none' ? [] : item.doors.map((d) => d.mat))]
-  for (const mat of new Set(surfaces)) {
+  for (const mat of projectFinishes(item)) {
     const extra = p.extras[mat]
     if (extra) row.lines.push({ name: 'Доплата за отделку · ' + finishes[mat][0], value: extra })
   }

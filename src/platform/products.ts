@@ -21,6 +21,14 @@ import { problem, invalidRoom, nearestWall } from '../core/placement'
 import { suggestPlace } from '../core/catalogPlacement'
 import type { Product, PublicProduct, ModelMeta, Showroom } from './schema'
 
+export function projectFinishes(item: Item) {
+  return new Set(
+    item.asset
+      ? Object.values(item.slots || {})
+      : [item.body, item.front, ...(item.mode === 'none' ? [] : item.doors.map((d) => d.mat))],
+  )
+}
+
 export class ProductError extends Error {}
 function check(test: unknown, message: string): asserts test {
   if (!test) throw new ProductError(message)

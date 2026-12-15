@@ -62,6 +62,9 @@ const tabs: Record<string, [string, typeof House, string]> = {
   privacy: ['Мои данные', ReceiptText, 'o'],
   account: ['Мой аккаунт', CircleUserRound, 'oem'],
 }
+function leadHash(hash: string) {
+  return /^#(?:ref-[a-f0-9]{8}|lead-[a-f0-9]{32}|new|late)$/.test(hash) ? hash : ''
+}
 export function Office({ info }: { info: Info }) {
   const me = useQuery<Profile>('team')
   if (me.error instanceof RequestError && me.error.status === 401)
@@ -71,7 +74,7 @@ export function Office({ info }: { info: Info }) {
         done={() => {
           const params = new URLSearchParams(location.search)
           const company = params.get('company') || ''
-          const ref = /^#(?:ref-[a-f0-9]{8}|lead-[a-f0-9]{32})$/.test(location.hash) ? location.hash : ''
+          const ref = leadHash(location.hash)
           const target = params.get('tab') || ''
           history.replaceState(
             null,
@@ -242,13 +245,14 @@ function Workspace({
     clearTimeout(state.timer)
     state.timer = window.setTimeout(() => flush().catch(() => {}), 700)
   }
-  function go(next: string, lead = '') {
+  function go(target: string, lead = '') {
+    const [next, fragment] = target.split('#')
     if (!Object.hasOwn(tabs, next)) return
     const depth = lead && tab === 'leads' ? (history.state?.leadDepth ?? 0) + 1 : 0
     history.pushState(
       depth ? { leadDepth: depth } : null,
       '',
-      appUrl(id, next) + (lead ? '#lead-' + lead : ''),
+      appUrl(id, next) + (next === 'leads' ? leadHash(lead ? '#lead-' + lead : '#' + fragment) : ''),
     )
     move(new URL(location.href))
     window.scrollTo(0, 0)

@@ -11,7 +11,12 @@ const root = 'artifacts/saas'
 mkdirSync(root, { recursive: true })
 const origin = 'http://127.0.0.1:3186'
 const db = new DB({
-  ...config({ FORMA_ENV: 'test', FORMA_URL: origin, FORMA_KEY: token() }),
+  ...config({
+    FORMA_ENV: 'test',
+    FORMA_URL: origin,
+    FORMA_KEY: token(),
+    FORMA_DATA: 'artifacts/saas/test-data',
+  }),
   file: ':memory:',
 })
 const app = await server(db)
@@ -126,6 +131,7 @@ try {
     await page.setViewportSize({ width, height })
     await shot('shop-' + width)
   }
+  const receipts: string[] = []
   async function send(p: Page, phone: string, before: number) {
     await click('Получить точный расчёт', p)
     await p.getByLabel('Где установить или доставить мебель').selectOption({ index: 1 })
@@ -141,6 +147,13 @@ try {
     await click('Отправить проект в Мастерская дерева', p)
     await p.getByText('Проект отправлен').waitFor()
     assert.equal(db.value('SELECT count(*) FROM leads'), before + 1)
+    const number = await p.getByLabel('Полный номер заявки').inputValue()
+    assert(!receipts.includes(number))
+    receipts.push(number)
+    assert.equal(
+      db.value("SELECT json_extract(quote,'$.total') FROM projects WHERE lead=?", number),
+      48000,
+    )
   }
   await page.locator('[data-kind=hero]').getByRole('button', { name: 'Орех' }).click()
   await page.locator('[data-kind=hero]').getByRole('slider').press('ArrowRight')
@@ -176,7 +189,16 @@ try {
   await page.locator('tbody button').first().waitFor()
   await shot('inbox')
   await click('Воронка')
-  await page.locator('.pf-board button').first().click()
+  await page
+    .locator('.pf-board button')
+    .filter({ hasText: receipts[1].slice(0, 8) })
+    .click()
+  assert.equal(await page.getByLabel('Номер для запроса по данным').inputValue(), receipts[1])
+  await page
+    .locator('.pf-order')
+    .getByText(/48\s000\s₽/)
+    .first()
+    .waitFor()
   await page.getByText('Тест · место учтено').waitFor()
   await shot('manager')
   await page.getByLabel('Этап сделки').selectOption('measure')
@@ -206,6 +228,7 @@ try {
   await page.getByText('Заявки и квота').waitFor()
   const card = await page.locator('body').innerText()
   assert(!card.includes('+79259990002') && card.includes('•••'))
+  assert(card.includes('№ ' + receipts[1].slice(0, 8) + ' · Замер'))
   await shot('company')
   console.log(
     'PASS manager, lead history, analytics, share and revoke, TOTP login and masked company card',
@@ -239,6 +262,24 @@ try {
   await page.goto(origin + '/control?tab=finance')
   await page.getByText('Сверить с магазином').waitFor()
   await shot('finance')
+  await page.goto(origin + '/app?company=' + id + '&tab=leads')
+  await page.locator('tbody tr').nth(3).waitFor()
+  assert.equal(await page.locator('tbody tr').count(), 4)
+  for (const number of receipts)
+    assert.equal(
+      await page
+        .locator('tbody tr')
+        .filter({ hasText: number.slice(0, 8) })
+        .count(),
+      1,
+    )
+  await page.goto(origin + '/control?tab=companies&id=' + id)
+  await page.getByText('Заявки и квота').waitFor()
+  for (const [index, number] of receipts.entries()) {
+    const item = page.locator('.pf-item').filter({ hasText: '№ ' + number.slice(0, 8) })
+    assert((await item.innerText()).includes(index === 3 ? 'Подписка' : 'Тест'))
+  }
+  assert(!(await page.locator('body').innerText()).includes('+7925999'))
   console.log(
     'PASS exactly three free leads, false browser return, successful local payment, fourth lead, owner finance',
   )
