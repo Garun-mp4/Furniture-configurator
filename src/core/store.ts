@@ -2,8 +2,8 @@ import { create } from 'zustand'
 import { example } from './examples'
 import { load } from './storage'
 import { draftWriter, freshKey, initialDraft } from './drafts'
-import {commerce,createItem,productKey,realProject} from './commerce'
-import {fixedItem} from './catalog'
+import { commerce, createItem, productKey, realProject } from './commerce'
+import { fixedItem } from './catalog'
 import { demo, make, normalize, catalog } from './catalog'
 import { placementIssue, suggestPlace, compareAt } from './catalogPlacement'
 import { playCue } from './sound'
@@ -206,7 +206,10 @@ export function finish() {
   persist()
 }
 export function commit(p: Project) {
-  if(commerce?.readonly||commerce?.store.site.limited){note('Доступен просмотр проекта.');return}
+  if (commerce?.readonly || commerce?.store.site.limited) {
+    note('Доступен просмотр проекта.')
+    return
+  }
   const s = get()
   set({
     p,
@@ -246,20 +249,39 @@ export function change(update: Partial<Item>, magnet = false) {
     o = selected(s)
   if (!o) return
   const { x, z, angle, y, body, front, hardware, decor } = { ...o, ...update }
-  if(commerce?.readonly||commerce?.store.site.limited&&!s.preview)return
+  if (commerce?.readonly || (commerce?.store.site.limited && !s.preview)) return
   let next = normalize(
-    fixedItem(o) ? { ...o, x, z, angle, y, body, front, hardware, decor, ...(o.asset?{slots:update.slots??o.slots}:{}) } : { ...o, ...update },
+    fixedItem(o)
+      ? {
+          ...o,
+          x,
+          z,
+          angle,
+          y,
+          body,
+          front,
+          hardware,
+          decor,
+          ...(o.asset ? { slots: update.slots ?? o.slots } : {}),
+        }
+      : { ...o, ...update },
   )
-  if(commerce){
+  if (commerce) {
     try {
-      if(update.variant&&update.variant!==o.variant){
-        const fresh=createItem(productKey(o),update.variant)
-        next={...fresh,id:o.id,x:o.x,z:o.z,angle:o.angle}
+      if (update.variant && update.variant !== o.variant) {
+        const fresh = createItem(productKey(o), update.variant)
+        next = { ...fresh, id: o.id, x: o.x, z: o.z, angle: o.angle }
       }
-      next=commerce.validate(next)
-      const issue=commerce.capacity([...s.p.items.filter(i=>i.id!==o.id),next])
-      if(issue){note(issue);return}
-    }catch(e){note((e as Error).message);return}
+      next = commerce.validate(next)
+      const issue = commerce.capacity([...s.p.items.filter((i) => i.id !== o.id), next])
+      if (issue) {
+        note(issue)
+        return
+      }
+    } catch (e) {
+      note((e as Error).message)
+      return
+    }
   }
   if (magnet && s.magnet) next = snap(next, s.p)
   if (s.preview) {
@@ -303,12 +325,15 @@ export function room(update: Partial<Room>, base = get().before ?? get().p) {
   return true
 }
 let addedTimer: ReturnType<typeof setTimeout>
-export function previewModel(sku: string, initial?:Item) {
+export function previewModel(sku: string, initial?: Item) {
   const { p, preview: previous } = get()
-  if (previous&&productKey(previous) === sku) return
-  const o = initial||createItem(sku)
-  const issue=commerce?.capacity([...p.items,o])
-  if(issue){note(issue);return}
+  if (previous && productKey(previous) === sku) return
+  const o = initial || createItem(sku)
+  const issue = commerce?.capacity([...p.items, o])
+  if (issue) {
+    note(issue)
+    return
+  }
   const center = extent(p.room.vertices)
   const item = suggestPlace(o, p, previous) ?? { ...o, x: center.x, z: center.z }
   const moved =
@@ -349,19 +374,24 @@ export function cancelPreview() {
   })
 }
 export function placeItem(item: Item, via: 'quick' | 'drag' | 'preview' | 'copy') {
-  if(commerce?.readonly||commerce?.store.site.limited){note('Доступна примерка. Сохраните проект на устройстве.');return}
+  if (commerce?.readonly || commerce?.store.site.limited) {
+    note('Доступна примерка. Сохраните проект на устройстве.')
+    return
+  }
   const { p, past, mobile, sound, catalogTip } = get()
   if (p.items.length >= 150) {
     note('В проекте уже 150 предметов. Удалите один, чтобы добавить новый.')
     return
   }
-  const error = commerce?.capacity([...p.items,item])||(via === 'copy' ? problem(item, p) : placementIssue(item, p))
+  const error =
+    commerce?.capacity([...p.items, item]) ||
+    (via === 'copy' ? problem(item, p) : placementIssue(item, p))
   if (error) {
     note(error)
     return
   }
   const next = { ...p, items: [...p.items, item] }
-  commerce?.track('add',item.product)
+  commerce?.track('add', item.product)
   set({
     p: next,
     past: history(past, p),
@@ -397,7 +427,7 @@ export function confirmPreview() {
 export function add(sku: string, source?: Item) {
   const { p, preview } = get()
   if (preview && source) return
-  if (preview&&productKey(preview) === sku) return confirmPreview()
+  if (preview && productKey(preview) === sku) return confirmPreview()
   const item = source ? findPlace({ ...source, id: uid() }, p) : suggestPlace(createItem(sku), p)
   if (!item) {
     if (!source) previewModel(sku)
@@ -409,7 +439,7 @@ export function add(sku: string, source?: Item) {
 export function resetItem() {
   const o = selected()
   if (!o) return
-  change({ ...createItem(productKey(o),o.variant), id: o.id, x: o.x, z: o.z, y: o.y, angle: o.angle })
+  change({ ...createItem(productKey(o), o.variant), id: o.id, x: o.x, z: o.z, y: o.y, angle: o.angle })
   set({ pose: closed })
 }
 export function drop() {
@@ -443,7 +473,7 @@ export function replace(p: Project, isDemo = false) {
 // Closing an unchanged catalog preview must not overwrite edits saved by a newer tab.
 let persisted: Project | undefined = initial
 export function persist() {
-  if(commerce?.readonly)return
+  if (commerce?.readonly) return
   const { before, p, restoreError } = get()
   if (before || restoreError) return
   try {

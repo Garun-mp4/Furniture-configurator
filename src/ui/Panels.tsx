@@ -26,7 +26,7 @@ import { startGuide } from './Guide'
 import { Inspector } from './Inspector'
 import { Ruler, Grid2X2, Layers, Folder, Grid3X3 } from 'lucide-react'
 import { catalog, groups, make, family } from '../core/catalog'
-import {commerce,productKey,itemName} from '../core/commerce'
+import { commerce, productKey, itemName } from '../core/commerce'
 import { span, edges, sqm, perimeter, axisRect } from '../core/outline'
 import { finishes, fmt, rub } from '../core/model'
 import { createOpening, showRoom, complete } from '../core/layout'
@@ -52,7 +52,7 @@ import { Field, Palette, Seg, Select, Switch, Thumb } from './controls'
 
 const cardPrices = new Map<string, string>()
 function basePrice(sku: string) {
-  if(commerce)return commerce.list[sku].price
+  if (commerce) return commerce.list[sku].price
   if (!cardPrices.has(sku)) cardPrices.set(sku, rub(cost(make(sku)).total))
   return cardPrices.get(sku)
 }
@@ -62,19 +62,24 @@ function Catalog() {
     [group, filter] = useState('Все'),
     [type, kind] = useState(''),
     [filters, toggle] = useState(false)
-  const active = useStore((s) => selected(s)&&productKey(selected(s)!))
+  const active = useStore((s) => selected(s) && productKey(selected(s)!))
   const added = useStore((s) => s.added)
   const tip = useStore((s) => s.catalogTip && !s.guide)
   const order = ['swing', 'dresser', 'desk', 'rack', 'bedside']
   const rank = (k: string) => (order.includes(k) ? order.indexOf(k) : 100)
-  const list = Object.entries(commerce?.list??catalog as typeof catalog) as [string,(typeof catalog)[string]][]
+  const list = Object.entries(commerce?.list ?? (catalog as typeof catalog)) as [
+    string,
+    (typeof catalog)[string],
+  ][]
   const filtered = list
     .sort(([a], [b]) => rank(a) - rank(b))
     .filter(
       ([key, e]) =>
-        (group === 'Все' || (commerce?.list[key]?.category??groups[e.family]) === group) &&
+        (group === 'Все' || (commerce?.list[key]?.category ?? groups[e.family]) === group) &&
         (!type || (type === 'fixed') === !!e.fixed) &&
-        (e.name + ' ' + (commerce?.list[key]?.category??groups[e.family])).toLowerCase().includes(query.trim().toLowerCase()),
+        (e.name + ' ' + (commerce?.list[key]?.category ?? groups[e.family]))
+          .toLowerCase()
+          .includes(query.trim().toLowerCase()),
     )
   const rail = useRef<HTMLDivElement>(null)
   return (
@@ -100,7 +105,12 @@ function Catalog() {
       )}
       <div className="categories">
         <div ref={rail}>
-          {['Все', ...(commerce?[...new Set(Object.values(commerce.list).map(e=>e.category))]:Object.values(groups))].map((v) => (
+          {[
+            'Все',
+            ...(commerce
+              ? [...new Set(Object.values(commerce.list).map((e) => e.category))]
+              : Object.values(groups)),
+          ].map((v) => (
             <button
               key={v}
               aria-pressed={group === v}
@@ -166,7 +176,7 @@ function Catalog() {
               title="Добавить в комнату"
               onClick={() => add(sku)}
             >
-              {added&&productKey(added) === sku ? <Check /> : <Plus />}
+              {added && productKey(added) === sku ? <Check /> : <Plus />}
             </button>
           </div>
         ))}
@@ -451,11 +461,18 @@ function Project() {
           Очистить комнату
         </button>
       )}
-      {!commerce&&<button className="wide" onClick={() => set({ dialog: 'Демонстрация' })}>
-        <Armchair />
-        Демокомната
-      </button>}
-      {commerce&&<p>Проект использует каталог «{commerce.store.site.name}». Откройте прежний JSON или ZIP без привязки к компании в демо Forma.</p>}
+      {!commerce && (
+        <button className="wide" onClick={() => set({ dialog: 'Демонстрация' })}>
+          <Armchair />
+          Демокомната
+        </button>
+      )}
+      {commerce && (
+        <p>
+          Проект использует каталог «{commerce.store.site.name}». Откройте прежний JSON или ZIP без
+          привязки к компании в демо Forma.
+        </p>
+      )}
       <section>
         <button className="wide" onClick={() => action('png')}>
           <Image />
@@ -481,7 +498,11 @@ function Project() {
                 const { readProject } = await import('../core/archive')
                 replace(await readProject(file))
               } catch (e) {
-                note(commerce&&e instanceof Error&&e.message.length<160?e.message:'Не удалось открыть проект. Выберите ZIP из конфигуратора или файл JSON.')
+                note(
+                  commerce && e instanceof Error && e.message.length < 160
+                    ? e.message
+                    : 'Не удалось открыть проект. Выберите ZIP из конфигуратора или файл JSON.',
+                )
               }
           }}
         />
@@ -588,12 +609,14 @@ function Contents() {
             <Thumb sku={productKey(o)} />
             <div>
               <strong>
-                {commerce?itemName(o):(
-                  { wardrobe: 'Шкаф', desk: 'Стол', chest: 'Комод', wall: 'Полка' } as Record<
-                    string,
-                    string
-                  >
-                )[family(o)] || catalog[o.sku].name}
+                {commerce
+                  ? itemName(o)
+                  : (
+                      { wardrobe: 'Шкаф', desk: 'Стол', chest: 'Комод', wall: 'Полка' } as Record<
+                        string,
+                        string
+                      >
+                    )[family(o)] || catalog[o.sku].name}
               </strong>
               <small>{[o.w, o.d, o.h].map(fmt).join(' × ')} мм</small>
             </div>

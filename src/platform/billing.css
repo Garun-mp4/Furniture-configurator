@@ -1,2 +1,15 @@
-.pf .pf-payment{width:min(580px,100%);overflow-wrap:anywhere}
-.pf .pf-invoice{font:500 14px/1.6 Inter Variable,Arial,sans-serif;background:var(--wash);padding:24px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.pf .pf-payment {
+  width: min(580px, 100%);
+  overflow-wrap: anywhere;
+}
+.pf .pf-invoice {
+  font:
+    500 14px/1.6 Inter Variable,
+    Arial,
+    sans-serif;
+  background: var(--wash);
+  padding: 24px;
+  border-radius: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

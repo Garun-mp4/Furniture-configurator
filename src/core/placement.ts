@@ -178,15 +178,20 @@ export function fitOptions(o: Item, r: Room, clearance: number) {
     })
     .sort((a, b) => a.distance - b.distance)
 }
-function mounted(o:Body,r:Room){
-  if(!('sku' in o)||o.sku!=='wall-glb')return true
-  const facing=direction(-o.angle)
-  return edges(r).some(e=>dot(e.u,facing)>.999999&&Math.abs(depth(e,o)-o.d/2)<1&&
-    along(e,o)>=o.w/2-1&&along(e,o)<=e.length-o.w/2+1)
+function mounted(o: Body, r: Room) {
+  if (!('sku' in o) || o.sku !== 'wall-glb') return true
+  const facing = direction(-o.angle)
+  return edges(r).some(
+    (e) =>
+      dot(e.u, facing) > 0.999999 &&
+      Math.abs(depth(e, o) - o.d / 2) < 1 &&
+      along(e, o) >= o.w / 2 - 1 &&
+      along(e, o) <= e.length - o.w / 2 + 1,
+  )
 }
 export function problem(o: Item, p: Project) {
   if (!within(o, p.room)) return 'За границей комнаты. Сдвиньте предмет или измените размеры.'
-  if(!mounted(o,p.room))return 'Выровняйте заднюю сторону модели вдоль стены.'
+  if (!mounted(o, p.room)) return 'Выровняйте заднюю сторону модели вдоль стены.'
   if (p.room.obstacles.some((b) => overlaps(o, b))) return 'Здесь препятствие. Сместите предмет.'
   if (p.items.some((b) => b.id !== o.id && overlaps(o, b)))
     return 'Предметы пересекаются. Сдвиньте один из них.'
@@ -233,7 +238,7 @@ export function findPlace<T extends Body>(o: T, p: Project) {
     z = clamp(o.z, box.back + b.z, box.front - b.z)
   const first = x === o.x && z === o.z ? o : { ...o, x, z }
   const occupied = [...p.items, ...r.obstacles].filter((v) => v.id !== o.id)
-  const free = (v: T) => within(v, r) && mounted(v,r) && !occupied.some((a) => overlaps(v, a))
+  const free = (v: T) => within(v, r) && mounted(v, r) && !occupied.some((a) => overlaps(v, a))
   if (free(first)) return first
   // When a room is reshaped, first try keeping the back of each piece along a parallel wall.
   const facing = direction(-o.angle)
@@ -307,7 +312,9 @@ export function invalidRoom(r: Room) {
 }
 export function resizeRoom(p: Project, r: Room) {
   if (invalidRoom(r)) return
-  const fixed = p.items.filter((o) => within(o, r) && mounted(o,r) && !r.obstacles.some((a) => overlaps(o, a)))
+  const fixed = p.items.filter(
+    (o) => within(o, r) && mounted(o, r) && !r.obstacles.some((a) => overlaps(o, a)),
+  )
   const next = { ...p, room: r, items: [...fixed] }
   for (const item of p.items) {
     if (fixed.includes(item)) continue

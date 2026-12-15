@@ -1,153 +1,613 @@
-import {useState} from 'react'
-import {ArrowRight, Box, Mail, ShieldCheck, Smartphone} from 'lucide-react'
-import {api,appUrl,date,roles,useAction,money,useCountdown,type Info,type Profile,type Run,type Workplace,type Session} from './api'
-import {Brand,Check,External,Feedback,Field,Plan,Select,submit} from './common'
-import {zoneSchema,zones, type Zone} from './schema'
-import {uid} from '../core/model'
-import {Personal} from './Privacy'
+import { useState } from 'react'
+import { ArrowRight, Box, Mail, ShieldCheck, Smartphone } from 'lucide-react'
+import {
+  api,
+  appUrl,
+  date,
+  roles,
+  useAction,
+  money,
+  useCountdown,
+  type Info,
+  type Profile,
+  type Run,
+  type Workplace,
+  type Session,
+} from './api'
+import { Brand, Check, External, Feedback, Field, Plan, Select, submit } from './common'
+import { zoneSchema, zones, type Zone } from './schema'
+import { uid } from '../core/model'
+import { Personal } from './Privacy'
 
-export function Marketing({info}:{info:Info}){
-  return <div className="pf-marketing">
-    <div className="pf-row between"><Brand/><a href="/app" className="pf-btn">Войти в кабинет <ArrowRight/></a></div>
-    <div className="pf-cover"><div><span className="pf-kicker">Для мебельных компаний</span>
-      <h1>Покажите мебель в комнате покупателя</h1>
-      <p>Откройте свою витрину или добавьте 3D-конфигуратор на ваш сайт. Получайте проекты с размерами, отделками и предварительной сметой.</p>
-      <div className="pf-row"><a className="pf-btn pf-primary" href="/app?register=1">Создать витрину <ArrowRight/></a><External href="/"><Box/>Попробовать демо</External></div>
-    </div></div>
-    <div className="pf-split"><div className="pf-stack"><h2>От каталога до готового проекта</h2>
-      <p>Задайте цены и допустимые размеры. Покупатель расставит мебель без регистрации, подтвердит телефон и отправит вам проект. Менеджер сможет открыть его в 3D, уточнить детали и сохранить новую версию.</p>
-      <img src="/interiors/preview-room.webp" alt="Редактор Forma с мебелью в комнате"/></div>
-      <div><Plan policy={info.policy}/>{info.local&&<p>Локальная проверка. Цена и оплата тестовые.</p>}</div></div>
-    <div><a href="/data">Запрос по данным покупателя</a></div>
-  </div>
+export function Marketing({ info }: { info: Info }) {
+  return (
+    <div className="pf-marketing">
+      <div className="pf-row between">
+        <Brand />
+        <a href="/app" className="pf-btn">
+          Войти в кабинет <ArrowRight />
+        </a>
+      </div>
+      <div className="pf-cover">
+        <div>
+          <span className="pf-kicker">Для мебельных компаний</span>
+          <h1>Покажите мебель в комнате покупателя</h1>
+          <p>
+            Откройте свою витрину или добавьте 3D-конфигуратор на ваш сайт. Получайте проекты с
+            размерами, отделками и предварительной сметой.
+          </p>
+          <div className="pf-row">
+            <a className="pf-btn pf-primary" href="/app?register=1">
+              Создать витрину <ArrowRight />
+            </a>
+            <External href="/">
+              <Box />
+              Попробовать демо
+            </External>
+          </div>
+        </div>
+      </div>
+      <div className="pf-split">
+        <div className="pf-stack">
+          <h2>От каталога до готового проекта</h2>
+          <p>
+            Задайте цены и допустимые размеры. Покупатель расставит мебель без регистрации, подтвердит
+            телефон и отправит вам проект. Менеджер сможет открыть его в 3D, уточнить детали и сохранить
+            новую версию.
+          </p>
+          <img src="/interiors/preview-room.webp" alt="Редактор Forma с мебелью в комнате" />
+        </div>
+        <div>
+          <Plan policy={info.policy} />
+          {info.local && <p>Локальная проверка. Цена и оплата тестовые.</p>}
+        </div>
+      </div>
+      <div>
+        <a href="/data">Запрос по данным покупателя</a>
+      </div>
+    </div>
+  )
 }
-export function SignIn({info,admin=false,done,confirm=false}:{info:Info;admin?:boolean;done:()=>void;confirm?:boolean}){
-  const [mode,setMode]=useState<'login'|'register'|'reset'>(!admin&&location.search.includes('register=1')?'register':'login')
-  const [personal,allow]=useState(false)
-  const [email,mail]=useState(''),[password,pass]=useState(''),[code,setCode]=useState(''),[id,ticket]=useState(''),[accept,agree]=useState(false)
-  const task=useAction(),timer=useCountdown()
-  const register=mode==='register',reset=mode==='reset'
-  function change(m:typeof mode){setMode(m);pass('');setCode('');ticket('');task.clear();allow(false);agree(false)}
-  async function send(){
-    const reply=await api<{id:string;wait:number}>('reset/request',{email})
-    ticket(reply.id);timer.start(reply.wait)
+export function SignIn({
+  info,
+  admin = false,
+  done,
+  confirm = false,
+}: {
+  info: Info
+  admin?: boolean
+  done: () => void
+  confirm?: boolean
+}) {
+  const [mode, setMode] = useState<'login' | 'register' | 'reset'>(
+    !admin && location.search.includes('register=1') ? 'register' : 'login',
+  )
+  const [personal, allow] = useState(false)
+  const [email, mail] = useState(''),
+    [password, pass] = useState(''),
+    [code, setCode] = useState(''),
+    [id, ticket] = useState(''),
+    [accept, agree] = useState(false)
+  const task = useAction(),
+    timer = useCountdown()
+  const register = mode === 'register',
+    reset = mode === 'reset'
+  function change(m: typeof mode) {
+    setMode(m)
+    pass('')
+    setCode('')
+    ticket('')
+    task.clear()
+    allow(false)
+    agree(false)
   }
-  async function action(){
-    if(reset){
-      if(!id)return send()
-      await api('reset/finish',{email,password,code,id})
+  async function send() {
+    const reply = await api<{ id: string; wait: number }>('reset/request', { email })
+    ticket(reply.id)
+    timer.start(reply.wait)
+  }
+  async function action() {
+    if (reset) {
+      if (!id) return send()
+      await api('reset/finish', { email, password, code, id })
       change('login')
       return
     }
-    await api(admin?'control/'+(confirm?'confirm':'login'):mode,{email,password,code,policy:info.policy.id,accept,personal})
+    await api(admin ? 'control/' + (confirm ? 'confirm' : 'login') : mode, {
+      email,
+      password,
+      code,
+      policy: info.policy.id,
+      accept,
+      personal,
+    })
     done()
   }
-  return <div className={confirm?'pf-stack':'pf-auth'}>
-    {!confirm&&<aside><Brand/><div><h1>{admin?'Управление Forma':'Ваш бизнес в Forma'}</h1>
-      <p>{admin?'Закрытый доступ владельца платформы':'Управляйте сайтом, ассортиментом и заявками одной командой.'}</p></div>
-      {!admin&&<External href="/">Открыть демо</External>}</aside>}
-    <form className="pf-stack" onSubmit={submit(()=>task.run(action,reset&&id?'Пароль обновлён. Войдите заново.':''))}>
-      {!admin&&!reset&&<div className="pf-segments"><button type="button" aria-pressed={!register} onClick={()=>change('login')}>Вход</button><button type="button" aria-pressed={register} onClick={()=>change('register')}>Регистрация</button></div>}
-      <h2>{confirm?'Подтвердите личность':register?'Создайте аккаунт':reset?'Восстановление доступа':admin?'Вход в CRM':'С возвращением'}</h2>
-      {register&&<Plan policy={info.policy}/>}
-      <Field label="Электронная почта" type="email" autoComplete="email" required value={email} on={v=>{mail(v);ticket('')}}/>
-      {(!reset||id)&&<Field label={reset?'Новый пароль':'Пароль'} type="password" autoComplete={register||reset?'new-password':'current-password'} minLength={12} maxLength={128} required value={password} on={pass} help={register||reset?'Не меньше 12 символов':''}/>}
-      {(admin||reset&&id)&&<Field label={admin?'Код из приложения':'Код из письма'} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} on={setCode} help={admin?'Используйте новый шестизначный код.':'Если адрес найден, на него отправлен код.'}/>}
-      {register&&<>
-        <Check required checked={accept} on={agree}>Принимаю условия сервиса версии {info.policy.id} и правила теста</Check>
-        <details><summary>Политика обработки данных</summary><div className="pf-prose">{info.policy.privacy}</div></details>
-        <details><summary>Согласие на обработку данных</summary><div className="pf-prose">{info.policy.consent}</div></details>
-        <Check required checked={personal} on={allow}>Согласен на обработку данных для регистрации и работы в Forma</Check>
-      </>}
-      <Feedback {...task}/>
-      <button className="pf-primary" disabled={task.busy||register&&!info.policy.price}>{confirm?'Подтвердить':register?'Зарегистрироваться':reset?id?'Задать пароль':'Получить код':'Войти'} <ArrowRight/></button>
-      {reset&&id&&<button type="button" disabled={!!timer.seconds} onClick={()=>task.run(send)}>Отправить ещё раз {timer.seconds||''}</button>}
-      {!admin&&!register&&<button type="button" className="pf-link" onClick={()=>change(reset?'login':'reset')}>{reset?'Вернуться ко входу':'Не помню пароль'}</button>}
-      {info.local&&!admin&&<small>Тестовая среда. Письма и SMS доступны в локальной консоли через <code>npm run forma -- inbox</code>.</small>}
+  return (
+    <div className={confirm ? 'pf-stack' : 'pf-auth'}>
+      {!confirm && (
+        <aside>
+          <Brand />
+          <div>
+            <h1>{admin ? 'Управление Forma' : 'Ваш бизнес в Forma'}</h1>
+            <p>
+              {admin
+                ? 'Закрытый доступ владельца платформы'
+                : 'Управляйте сайтом, ассортиментом и заявками одной командой.'}
+            </p>
+          </div>
+          {!admin && <External href="/">Открыть демо</External>}
+        </aside>
+      )}
+      <form
+        className="pf-stack"
+        onSubmit={submit(() => task.run(action, reset && id ? 'Пароль обновлён. Войдите заново.' : ''))}
+      >
+        {!admin && !reset && (
+          <div className="pf-segments">
+            <button type="button" aria-pressed={!register} onClick={() => change('login')}>
+              Вход
+            </button>
+            <button type="button" aria-pressed={register} onClick={() => change('register')}>
+              Регистрация
+            </button>
+          </div>
+        )}
+        <h2>
+          {confirm
+            ? 'Подтвердите личность'
+            : register
+              ? 'Создайте аккаунт'
+              : reset
+                ? 'Восстановление доступа'
+                : admin
+                  ? 'Вход в CRM'
+                  : 'С возвращением'}
+        </h2>
+        {register && <Plan policy={info.policy} />}
+        <Field
+          label="Электронная почта"
+          type="email"
+          autoComplete="email"
+          required
+          value={email}
+          on={(v) => {
+            mail(v)
+            ticket('')
+          }}
+        />
+        {(!reset || id) && (
+          <Field
+            label={reset ? 'Новый пароль' : 'Пароль'}
+            type="password"
+            autoComplete={register || reset ? 'new-password' : 'current-password'}
+            minLength={12}
+            maxLength={128}
+            required
+            value={password}
+            on={pass}
+            help={register || reset ? 'Не меньше 12 символов' : ''}
+          />
+        )}
+        {(admin || (reset && id)) && (
+          <Field
+            label={admin ? 'Код из приложения' : 'Код из письма'}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            pattern="[0-9]{6}"
+            maxLength={6}
+            required
+            value={code}
+            on={setCode}
+            help={
+              admin ? 'Используйте новый шестизначный код.' : 'Если адрес найден, на него отправлен код.'
+            }
+          />
+        )}
+        {register && (
+          <>
+            <Check required checked={accept} on={agree}>
+              Принимаю условия сервиса версии {info.policy.id} и правила теста
+            </Check>
+            <details>
+              <summary>Политика обработки данных</summary>
+              <div className="pf-prose">{info.policy.privacy}</div>
+            </details>
+            <details>
+              <summary>Согласие на обработку данных</summary>
+              <div className="pf-prose">{info.policy.consent}</div>
+            </details>
+            <Check required checked={personal} on={allow}>
+              Согласен на обработку данных для регистрации и работы в Forma
+            </Check>
+          </>
+        )}
+        <Feedback {...task} />
+        <button className="pf-primary" disabled={task.busy || (register && !info.policy.price)}>
+          {confirm
+            ? 'Подтвердить'
+            : register
+              ? 'Зарегистрироваться'
+              : reset
+                ? id
+                  ? 'Задать пароль'
+                  : 'Получить код'
+                : 'Войти'}{' '}
+          <ArrowRight />
+        </button>
+        {reset && id && (
+          <button type="button" disabled={!!timer.seconds} onClick={() => task.run(send)}>
+            Отправить ещё раз {timer.seconds || ''}
+          </button>
+        )}
+        {!admin && !register && (
+          <button type="button" className="pf-link" onClick={() => change(reset ? 'login' : 'reset')}>
+            {reset ? 'Вернуться ко входу' : 'Не помню пароль'}
+          </button>
+        )}
+        {info.local && !admin && (
+          <small>
+            Тестовая среда. Письма и SMS доступны в локальной консоли через{' '}
+            <code>npm run forma -- inbox</code>.
+          </small>
+        )}
+      </form>
+    </div>
+  )
+}
+function Contact({
+  profile,
+  purpose,
+  reload,
+}: {
+  profile: Profile
+  purpose: 'email' | 'phone'
+  reload: () => void
+}) {
+  const user = profile.user,
+    email = purpose === 'email'
+  const verified = email ? user.email_ok : !!user.phone
+  const [address, change] = useState(user[purpose]),
+    [edit, editing] = useState(!verified)
+  const [password, pass] = useState(''),
+    [code, setCode] = useState(''),
+    [id, ticket] = useState('')
+  const task = useAction(),
+    timer = useCountdown()
+  async function send() {
+    const result = await api<{ id: string; wait: number }>('team/code', { purpose, address, password })
+    ticket(result.id)
+    timer.start(result.wait)
+    setCode('')
+  }
+  async function confirm() {
+    if (!id) return send()
+    await api('team/confirm', { purpose, address, code, id })
+    pass('')
+    ticket('')
+    editing(false)
+    reload()
+  }
+  return (
+    <form className="pf-card pf-stack" onSubmit={submit(() => task.run(confirm))}>
+      <h3>
+        {email ? <Mail /> : <Smartphone />}
+        {email ? 'Почта' : 'Телефон'} {verified && <ShieldCheck className="pf-green" />}
+      </h3>
+      {edit ? (
+        <>
+          <Field
+            label={email ? 'Email' : 'Телефон +7'}
+            autoComplete={email ? 'email' : 'tel'}
+            type={email ? 'email' : 'tel'}
+            required
+            value={address}
+            on={(v) => {
+              change(v)
+              ticket('')
+            }}
+          />
+          {verified && (
+            <Field
+              label="Текущий пароль"
+              type="password"
+              value={password}
+              on={pass}
+              autoComplete="current-password"
+              required
+            />
+          )}
+          {id && (
+            <Field
+              label={email ? 'Код из письма' : 'Код из SMS'}
+              autoComplete="one-time-code"
+              inputMode="numeric"
+              required
+              pattern="[0-9]{6}"
+              maxLength={6}
+              value={code}
+              on={setCode}
+            />
+          )}
+          <Feedback {...task} />
+          <div className="pf-row">
+            <button className="pf-primary" disabled={task.busy}>
+              {id ? 'Подтвердить' : email ? 'Отправить письмо' : 'Получить SMS'}
+            </button>
+            {id && (
+              <button type="button" disabled={!!timer.seconds} onClick={() => task.run(send)}>
+                Повторить {timer.seconds || ''}
+              </button>
+            )}
+            {verified && (
+              <button
+                type="button"
+                onClick={() => {
+                  editing(false)
+                  change(user[purpose])
+                  ticket('')
+                  pass('')
+                }}
+              >
+                Отмена
+              </button>
+            )}
+          </div>
+        </>
+      ) : (
+        <div className="pf-row between">
+          <span>{user[purpose]}</span>
+          <button type="button" onClick={() => editing(true)}>
+            Изменить
+          </button>
+        </div>
+      )}
     </form>
-  </div>
+  )
 }
-function Contact({profile,purpose,reload}:{profile:Profile;purpose:'email'|'phone';reload:()=>void}){
-  const user=profile.user,email=purpose==='email'
-  const verified=email?user.email_ok:!!user.phone
-  const [address,change]=useState(user[purpose]),[edit,editing]=useState(!verified)
-  const [password,pass]=useState(''),[code,setCode]=useState(''),[id,ticket]=useState('')
-  const task=useAction(),timer=useCountdown()
-  async function send(){
-    const result=await api<{id:string;wait:number}>('team/code',{purpose,address,password})
-    ticket(result.id);timer.start(result.wait);setCode('')
+export function SessionList({
+  sessions,
+  run,
+  reload,
+  admin = false,
+}: {
+  sessions: Session[]
+  run: Run
+  reload: () => void
+  admin?: boolean
+}) {
+  const root = admin ? 'control' : 'team'
+  return (
+    <section className="pf-card pf-stack">
+      <h2>Устройства</h2>
+      {sessions.map((s) => (
+        <div className="pf-item" key={s.id}>
+          <div>
+            <strong>{s.current ? 'Это устройство' : 'Другой сеанс'}</strong> · {date(s.last_seen)}
+            <small>{s.agent}</small>
+          </div>
+          <button
+            onClick={() =>
+              run(async () => {
+                await api(root + '/revoke-session', { id: s.id })
+                reload()
+              })
+            }
+          >
+            Завершить
+          </button>
+        </div>
+      ))}
+      <button
+        className="pf-danger"
+        onClick={() =>
+          run(async () => {
+            await api(root + '/logout', { all: true })
+            location.reload()
+          })
+        }
+      >
+        Выйти на всех устройствах
+      </button>
+    </section>
+  )
+}
+export function Account({
+  profile,
+  reload,
+  info,
+}: {
+  profile: Profile
+  reload: () => void
+  info: Info
+}) {
+  const task = useAction()
+  return (
+    <div className="pf-stack">
+      <p>
+        Для публикации и вступления в команду подтвердите оба контакта. При смене данных завершатся
+        остальные сеансы.
+      </p>
+      {info.local && (
+        <p className="pf-alert">
+          Коды приходят в тестовый ящик. Откройте его командой npm run forma -- inbox.
+        </p>
+      )}
+      <div className="pf-split">
+        <Contact purpose="email" profile={profile} reload={reload} />
+        <Contact purpose="phone" profile={profile} reload={reload} />
+      </div>
+      <Feedback {...task} />
+      {profile.invites.map((i) => (
+        <div className="pf-card pf-item" key={i.id}>
+          <div>
+            <strong>
+              {i.name} · {roles[i.role]}
+            </strong>
+            <small>Приглашение до {date(i.expires)}</small>
+          </div>
+          <button
+            onClick={() =>
+              task.run(async () => {
+                const r = await api<{ id: string }>('team/join', { id: i.id })
+                location.assign(appUrl(r.id))
+              })
+            }
+          >
+            Принять приглашение
+          </button>
+        </div>
+      ))}
+      <SessionList sessions={profile.sessions} run={task.run} reload={reload} />
+      <Personal profile={profile} />
+    </div>
+  )
+}
+export function NewCompany({ info }: { info: Info }) {
+  const [name, set] = useState(''),
+    [slug, address] = useState(''),
+    [accept, agree] = useState(false)
+  const task = useAction()
+  return (
+    <form
+      className="pf-card pf-stack"
+      onSubmit={submit(() =>
+        task.run(async () => {
+          const r = await api<{ id: string }>('team/create', {
+            name,
+            slug,
+            accept,
+            policy: info.policy.id,
+          })
+          location.assign(appUrl(r.id, 'setup'))
+        }),
+      )}
+    >
+      <h2>Новая компания</h2>
+      <Field label="Название компании" required value={name} on={set} maxLength={90} />
+      <Field
+        label="Адрес витрины"
+        required
+        value={slug}
+        on={(v) => address(v.toLowerCase())}
+        placeholder="mebel"
+        minLength={3}
+        maxLength={40}
+        help={
+          info.local
+            ? info.origin + '/s/' + (slug || 'mebel')
+            : 'https://' + (slug || 'mebel') + '.' + location.host
+        }
+      />
+      <Plan policy={info.policy} />
+      <Check required checked={accept} on={agree}>
+        Согласен с условиями для компании. Этот бизнес получает тест однократно.
+      </Check>
+      <Feedback {...task} />
+      <button className="pf-primary" disabled={task.busy || !info.policy.price}>
+        Сохранить и продолжить
+      </button>
+    </form>
+  )
+}
+export function Team({ w }: { w: Workplace }) {
+  const [email, mail] = useState(''),
+    [role, roleSet] = useState('manager'),
+    [appeal, write] = useState('')
+  const manage = w.data.role === 'owner'
+  function change(id: string, action: string) {
+    if (
+      ['remove', 'transfer', 'revoke'].includes(action) &&
+      !confirm(
+        action === 'transfer'
+          ? 'Передать владение? Вы станете редактором и потеряете доступ к оплате.'
+          : 'Отозвать доступ?',
+      )
+    )
+      return
+    const password = action === 'transfer' ? prompt('Введите текущий пароль') || '' : undefined
+    w.run(async () => {
+      await api(w.path + '/members', { id, action, password })
+      w.refresh()
+    })
   }
-  async function confirm(){
-    if(!id)return send()
-    await api('team/confirm',{purpose,address,code,id})
-    pass('');ticket('');editing(false);reload()
-  }
-  return <form className="pf-card pf-stack" onSubmit={submit(()=>task.run(confirm))}>
-    <h3>{email?<Mail/>:<Smartphone/>}{email?'Почта':'Телефон'} {verified&&<ShieldCheck className="pf-green"/>}</h3>
-    {edit?<><Field label={email?'Email':'Телефон +7'} autoComplete={email?'email':'tel'} type={email?'email':'tel'} required value={address} on={v=>{change(v);ticket('')}}/>
-      {verified&&<Field label="Текущий пароль" type="password" value={password} on={pass} autoComplete="current-password" required/>}
-      {id&&<Field label={email?'Код из письма':'Код из SMS'} autoComplete="one-time-code" inputMode="numeric" required pattern="[0-9]{6}" maxLength={6} value={code} on={setCode}/>}
-      <Feedback {...task}/>
-      <div className="pf-row"><button className="pf-primary" disabled={task.busy}>{id?'Подтвердить':email?'Отправить письмо':'Получить SMS'}</button>
-      {id&&<button type="button" disabled={!!timer.seconds} onClick={()=>task.run(send)}>Повторить {timer.seconds||''}</button>}
-      {verified&&<button type="button" onClick={()=>{editing(false);change(user[purpose]);ticket('');pass('')}}>Отмена</button>}</div>
-    </>:<div className="pf-row between"><span>{user[purpose]}</span><button type="button" onClick={()=>editing(true)}>Изменить</button></div>}
-  </form>
-}
-export function SessionList({sessions,run,reload,admin=false}:{sessions:Session[];run:Run;reload:()=>void;admin?:boolean}){
-  const root=admin?'control':'team'
-  return <section className="pf-card pf-stack"><h2>Устройства</h2>
-    {sessions.map(s=><div className="pf-item" key={s.id}><div><strong>{s.current?'Это устройство':'Другой сеанс'}</strong> · {date(s.last_seen)}<small>{s.agent}</small></div>
-      <button onClick={()=>run(async()=>{await api(root+'/revoke-session',{id:s.id});reload()})}>Завершить</button></div>)}
-    <button className="pf-danger" onClick={()=>run(async()=>{await api(root+'/logout',{all:true});location.reload()})}>Выйти на всех устройствах</button>
-  </section>
-}
-export function Account({profile,reload,info}:{profile:Profile;reload:()=>void;info:Info}){
-  const task=useAction()
-  return <div className="pf-stack"><p>Для публикации и вступления в команду подтвердите оба контакта. При смене данных завершатся остальные сеансы.</p>
-    {info.local&&<p className="pf-alert">Коды приходят в тестовый ящик. Откройте его командой npm run forma -- inbox.</p>}
-    <div className="pf-split"><Contact purpose="email" profile={profile} reload={reload}/><Contact purpose="phone" profile={profile} reload={reload}/></div>
-    <Feedback {...task}/>
-    {profile.invites.map(i=><div className="pf-card pf-item" key={i.id}><div><strong>{i.name} · {roles[i.role]}</strong><small>Приглашение до {date(i.expires)}</small></div>
-      <button onClick={()=>task.run(async()=>{const r=await api<{id:string}>('team/join',{id:i.id});location.assign(appUrl(r.id))})}>Принять приглашение</button></div>)}
-    <SessionList sessions={profile.sessions} run={task.run} reload={reload}/>
-    <Personal profile={profile}/>
-  </div>
-}
-export function NewCompany({info}:{info:Info}){
-  const [name,set]=useState(''),[slug,address]=useState(''),[accept,agree]=useState(false)
-  const task=useAction()
-  return <form className="pf-card pf-stack" onSubmit={submit(()=>task.run(async()=>{
-    const r=await api<{id:string}>('team/create',{name,slug,accept,policy:info.policy.id})
-    location.assign(appUrl(r.id,'setup'))
-  }))}>
-    <h2>Новая компания</h2>
-    <Field label="Название компании" required value={name} on={set} maxLength={90}/>
-    <Field label="Адрес витрины" required value={slug} on={v=>address(v.toLowerCase())} placeholder="mebel" minLength={3} maxLength={40} help={info.local?info.origin+'/s/'+(slug||'mebel'):'https://'+(slug||'mebel')+'.'+location.host}/>
-    <Plan policy={info.policy}/>
-    <Check required checked={accept} on={agree}>Согласен с условиями для компании. Этот бизнес получает тест однократно.</Check>
-    <Feedback {...task}/><button className="pf-primary" disabled={task.busy||!info.policy.price}>Сохранить и продолжить</button>
-  </form>
-}
-export function Team({w}:{w:Workplace}){
-  const [email,mail]=useState(''),[role,roleSet]=useState('manager'),[appeal,write]=useState('')
-  const manage=w.data.role==='owner'
-  function change(id:string,action:string){
-    if(['remove','transfer','revoke'].includes(action)&&!confirm(action==='transfer'?'Передать владение? Вы станете редактором и потеряете доступ к оплате.':'Отозвать доступ?'))return
-    const password=action==='transfer'?prompt('Введите текущий пароль')||'':undefined
-    w.run(async()=>{await api(w.path+'/members',{id,action,password});w.refresh()})
-  }
-  return <div className="pf-stack"><section className="pf-card pf-stack"><h2>Сотрудники</h2>
-    {w.data.members.map(m=><div className="pf-item" key={m.id}><div><b>{m.email}</b><small>{roles[m.role]} · с {date(m.joined,w.draft.timezone)}</small></div>
-      {manage&&m.role!=='owner'&&<div className="pf-row">
-        <button onClick={()=>change(m.id,m.role==='manager'?'editor':'manager')}>Сделать {m.role==='manager'?'редактором':'менеджером'}</button>
-        <button onClick={()=>change(m.id,'transfer')}>Передать владение</button><button className="pf-danger" onClick={()=>change(m.id,'remove')}>Удалить</button></div>}</div>)}
-    {manage&&<form className="pf-stack" onSubmit={submit(()=>w.run(async()=>{await api(w.path+'/invite',{email,role});mail('');w.refresh()},'Приглашение создано на семь дней'))}>
-      <div className="pf-split"><Field label="Почта сотрудника" type="email" value={email} on={mail} required/><Select label="Права" value={role} on={roleSet} options={{manager:'Менеджер · заявки',editor:'Редактор · каталог и сайт'}}/></div><button>Пригласить в команду</button></form>}
-    {w.data.invites.map(i=><div className="pf-item" key={i.id}><span>{i.email} · до {date(i.expires,w.draft.timezone)}</span><button onClick={()=>change(i.id,'revoke')}>Отозвать</button></div>)}
-  </section>
-  {manage&&['denied','pending'].includes(w.data.company.review)&&<div className="pf-card pf-stack"><h2>Проверка права на тест</h2>
-    <p>Обнаружено совпадение подтверждённых данных. Если это независимая фабрика, поясните связь между компаниями.</p>
-    <Field label="Пояснение" value={appeal} on={write}/><button onClick={()=>w.run(async()=>{await api(w.path+'/appeal',{appeal});write('')},'Пояснение отправлено')}>Запросить проверку</button>
-  </div>}</div>
+  return (
+    <div className="pf-stack">
+      <section className="pf-card pf-stack">
+        <h2>Сотрудники</h2>
+        {w.data.members.map((m) => (
+          <div className="pf-item" key={m.id}>
+            <div>
+              <b>{m.email}</b>
+              <small>
+                {roles[m.role]} · с {date(m.joined, w.draft.timezone)}
+              </small>
+            </div>
+            {manage && m.role !== 'owner' && (
+              <div className="pf-row">
+                <button onClick={() => change(m.id, m.role === 'manager' ? 'editor' : 'manager')}>
+                  Сделать {m.role === 'manager' ? 'редактором' : 'менеджером'}
+                </button>
+                <button onClick={() => change(m.id, 'transfer')}>Передать владение</button>
+                <button className="pf-danger" onClick={() => change(m.id, 'remove')}>
+                  Удалить
+                </button>
+              </div>
+            )}
+          </div>
+        ))}
+        {manage && (
+          <form
+            className="pf-stack"
+            onSubmit={submit(() =>
+              w.run(async () => {
+                await api(w.path + '/invite', { email, role })
+                mail('')
+                w.refresh()
+              }, 'Приглашение создано на семь дней'),
+            )}
+          >
+            <div className="pf-split">
+              <Field label="Почта сотрудника" type="email" value={email} on={mail} required />
+              <Select
+                label="Права"
+                value={role}
+                on={roleSet}
+                options={{ manager: 'Менеджер · заявки', editor: 'Редактор · каталог и сайт' }}
+              />
+            </div>
+            <button>Пригласить в команду</button>
+          </form>
+        )}
+        {w.data.invites.map((i) => (
+          <div className="pf-item" key={i.id}>
+            <span>
+              {i.email} · до {date(i.expires, w.draft.timezone)}
+            </span>
+            <button onClick={() => change(i.id, 'revoke')}>Отозвать</button>
+          </div>
+        ))}
+      </section>
+      {manage && ['denied', 'pending'].includes(w.data.company.review) && (
+        <div className="pf-card pf-stack">
+          <h2>Проверка права на тест</h2>
+          <p>
+            Обнаружено совпадение подтверждённых данных. Если это независимая фабрика, поясните связь
+            между компаниями.
+          </p>
+          <Field label="Пояснение" value={appeal} on={write} />
+          <button
+            onClick={() =>
+              w.run(async () => {
+                await api(w.path + '/appeal', { appeal })
+                write('')
+              }, 'Пояснение отправлено')
+            }
+          >
+            Запросить проверку
+          </button>
+        </div>
+      )}
+    </div>
+  )
 }

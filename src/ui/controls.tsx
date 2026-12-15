@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Minus, Plus, Check } from 'lucide-react'
 import { clamp, finishes, finishKeys, type Finish, fmt } from '../core/model'
 import { begin, note } from '../core/store'
-import {commerce} from '../core/commerce'
+import { commerce } from '../core/commerce'
 
 type Field = {
   label: string
@@ -131,7 +131,7 @@ export function Select<T extends string>({
   )
 }
 export function Palette({
-  choices=finishKeys,
+  choices = finishKeys,
   label,
   v,
   on,
@@ -170,5 +170,5 @@ export function Palette({
   )
 }
 export function Thumb({ sku }: { sku: string }) {
-  return <img className="thumb" src={commerce?.list[sku]?.photo||'/models/' + sku + '.webp'} alt="" />
+  return <img className="thumb" src={commerce?.list[sku]?.photo || '/models/' + sku + '.webp'} alt="" />
 }

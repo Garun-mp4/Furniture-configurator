@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {Models,type ModelView} from './webModel'
-import type {Store} from '../platform/shopContext'
+import { Models, type ModelView } from './webModel'
+import type { Store } from '../platform/shopContext'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { finishes, wood, rad, type Item } from '../core/model'
@@ -37,9 +37,9 @@ export class Library {
   grain = new T.CanvasTexture(document.createElement('canvas'))
   mats = new Map<string, T.MeshStandardMaterial>()
   shapes = new Map<string, { g: T.BufferGeometry; users: number }>()
-  models:Models
-  constructor(store?:Store) {
-    this.models=new Models(store)
+  models: Models
+  constructor(store?: Store) {
+    this.models = new Models(store)
     this.grain.image.width = 256
     this.grain.image.height = 1024
     this.grain.wrapS = this.grain.wrapT = T.MirroredRepeatWrapping
@@ -160,7 +160,7 @@ export type Pose = { doors: boolean; drawers: boolean; inside: boolean; section:
 export const closed: Pose = { doors: false, drawers: false, inside: false, section: -1 }
 export class Furniture {
   root = new T.Group()
-  model?:ModelView
+  model?: ModelView
   pieces: { mesh: T.Mesh; part: Part; mirror?: Reflector }[] = []
   decor?: T.Group
   shade = shadow(1, 1, 0.62)
@@ -195,7 +195,9 @@ export class Furniture {
     this.key = key
     if (this.decor) disposeTree(this.decor)
     this.model?.dispose()
-    this.model=o.asset?this.lib.models.show(o,this.root,preview,()=>this.lib.onload()):undefined
+    this.model = o.asset
+      ? this.lib.models.show(o, this.root, preview, () => this.lib.onload())
+      : undefined
     if (o.decor && !o.asset && !lite) {
       this.decor = accents(o)
       if (preview)

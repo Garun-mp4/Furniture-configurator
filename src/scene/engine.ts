@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { get, selected, begin, finish, change, choose, useStore, note, set } from '../core/store'
-import {commerce} from '../core/commerce'
+import { commerce } from '../core/commerce'
 import { captureViews, registerCamera } from './snapshots'
 import { persist } from '../core/store'
 import { extent } from '../core/outline'
@@ -40,7 +40,9 @@ export function mount(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
   canvas.addEventListener('webglcontextlost', lost)
   canvas.addEventListener('webglcontextrestored', restored)
   return {
-    retryAssets(){active?.retryAssets()},
+    retryAssets() {
+      active?.retryAssets()
+    },
     previewCamera(surface: HTMLElement) {
       // Only orbit controls listen on the practice surface. Picking and
       // dragging furniture stay on the inert editor canvas.
@@ -97,7 +99,10 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
   const { gl, rig, scene, sun } = app
   const focus = mobileFocus(rig, canvas, invalidate)
   const lib = new Library(commerce?.store)
-  lib.onload = ()=>{gl.shadowMap.needsUpdate=true;invalidate()}
+  lib.onload = () => {
+    gl.shadowMap.needsUpdate = true
+    invalidate()
+  }
   const batch = new Batch(scene)
   const objects = new Map<string, Furniture>()
   const small = navigator.hardwareConcurrency <= 4 || matchMedia('(pointer:coarse)').matches
@@ -207,13 +212,14 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
     gl.shadowMap.needsUpdate = true
     dirty = false
   }
-  function modelStatus(){
-    let next=''
-    for(const obj of objects.values())if(obj.model){
-      if(obj.model.state==='error')return 'error'
-      if(obj.model.state==='loading')next='loading'
-      else if(!next)next='ready'
-    }
+  function modelStatus() {
+    let next = ''
+    for (const obj of objects.values())
+      if (obj.model) {
+        if (obj.model.state === 'error') return 'error'
+        if (obj.model.state === 'loading') next = 'loading'
+        else if (!next) next = 'ready'
+      }
     return next
   }
   function draw(t: number) {
@@ -265,9 +271,9 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
       }
     }
     const ghost = drag.current()
-    if(commerce){
-      const next=modelStatus()
-      if(canvas.dataset.assets!==next)canvas.dataset.assets=next
+    if (commerce) {
+      const next = modelStatus()
+      if (canvas.dataset.assets !== next) canvas.dataset.assets = next
     }
     const door = previewDoor(s)
     app.render(door?.id ?? '')
@@ -289,7 +295,8 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
   }
   function exportView() {
     draw(performance.now())
-    if(['loading','error'].includes(modelStatus()))return note('Для снимка дождитесь загрузки всех моделей.')
+    if (['loading', 'error'].includes(modelStatus()))
+      return note('Для снимка дождитесь загрузки всех моделей.')
     const output = document.createElement('canvas')
     output.width = canvas.width
     output.height = canvas.height
@@ -431,8 +438,10 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
     meshes: () =>
       [...objects.values()]
         .filter((m) => m.root.visible && (!get().preview || m.item.id === get().id))
-        .flatMap((m) =>
-          m.model?.meshes??m.pieces.filter((p) => p.mesh.visible || p.mesh.userData.batched).map((p) => p.mesh),
+        .flatMap(
+          (m) =>
+            m.model?.meshes ??
+            m.pieces.filter((p) => p.mesh.visible || p.mesh.userData.batched).map((p) => p.mesh),
         ),
     item: (id) => objects.get(id)?.item,
     select: choose,
@@ -466,11 +475,12 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
   invalidate()
   return {
     rig,
-    retryAssets(){
-      for(const m of objects.values())if(m.model?.state==='error'){
-        m.key=''
-        m.update(m.item,m.simple,m.reflect,m.preview)
-      }
+    retryAssets() {
+      for (const m of objects.values())
+        if (m.model?.state === 'error') {
+          m.key = ''
+          m.update(m.item, m.simple, m.reflect, m.preview)
+        }
       invalidate()
     },
     dispose() {

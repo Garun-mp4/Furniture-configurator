@@ -37,7 +37,10 @@ export const itemSchema = z.object({
   sku: z.string().max(80),
   product: z.string().max(64).optional(),
   variant: z.string().max(64).optional(),
-  asset: z.string().regex(/^[a-f0-9]{32}$/).optional(),
+  asset: z
+    .string()
+    .regex(/^[a-f0-9]{32}$/)
+    .optional(),
   slots: z.record(z.string().regex(/^\d{1,2}$/), material).optional(),
   x: coord,
   z: coord,
@@ -169,6 +172,7 @@ export const emptyRoom = (w = 4100, d = 4700): Room => ({
 })
 export const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
 export const fmt = (n: number) => Math.round(n).toLocaleString('ru-RU')
-export const rub = (n: number) => Number.isNaN(n) ? 'По запросу' : !Number.isFinite(n) ? 'Расчёт…' : fmt(n) + ' ₽'
+export const rub = (n: number) =>
+  Number.isNaN(n) ? 'По запросу' : !Number.isFinite(n) ? 'Расчёт…' : fmt(n) + ' ₽'
 
 export const rad = (a: number) => (a * Math.PI) / 180

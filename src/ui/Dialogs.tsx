@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { X, Trash2, Download } from 'lucide-react'
 import { cost, summary, total } from '../core/price'
-import {commerce} from '../core/commerce'
+import { commerce } from '../core/commerce'
 import { catalog, demo } from '../core/catalog'
 import { emptyRoom, fmt, rub } from '../core/model'
 import { startGuide } from './Guide'
@@ -11,10 +11,21 @@ import { get, replace, set, useStore } from '../core/store'
 const close = () => set({ dialog: '' })
 function Estimate() {
   const p = useStore((s) => s.p)
-  if(commerce)return <>{commerce.checkout(p)}
-    {!commerce.readonly&&<button className="wide" onClick={()=>set({dialog:'Сохранить'})}>Сохранить проект</button>}
-    <button className="wide" onClick={()=>download(p.name+' — смета.txt',summary(p))}><Download/>Скачать сводку</button>
-  </>
+  if (commerce)
+    return (
+      <>
+        {commerce.checkout(p)}
+        {!commerce.readonly && (
+          <button className="wide" onClick={() => set({ dialog: 'Сохранить' })}>
+            Сохранить проект
+          </button>
+        )}
+        <button className="wide" onClick={() => download(p.name + ' — смета.txt', summary(p))}>
+          <Download />
+          Скачать сводку
+        </button>
+      </>
+    )
   return (
     <>
       {p.items.map((o) => (

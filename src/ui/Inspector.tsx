@@ -55,13 +55,13 @@ import {
 import { cost } from '../core/price'
 import { Field, Count, Seg, Switch, Select, Palette, Thumb } from './controls'
 import { closed } from '../scene/furniture'
-import {offer,productKey,commerce,itemName} from '../core/commerce'
-import {dimension} from '../platform/products'
+import { offer, productKey, commerce, itemName } from '../core/commerce'
+import { dimension } from '../platform/products'
 
 function Dimensions({ o }: { o: Item }) {
-  const p=offer(o)
-  const ranges=p?(['w','h','d'] as const).map(a=>dimension(p,a,o.variant)):null
-  const [a, b, c, d, e, f] = ranges?ranges.flatMap(r=>[r.min,r.max]):limits[family(o)]
+  const p = offer(o)
+  const ranges = p ? (['w', 'h', 'd'] as const).map((a) => dimension(p, a, o.variant)) : null
+  const [a, b, c, d, e, f] = ranges ? ranges.flatMap((r) => [r.min, r.max]) : limits[family(o)]
   function size(k: 'w' | 'h' | 'd', n: number) {
     const next = { ...o, [k]: n }
     if (k === 'h')
@@ -74,7 +74,14 @@ function Dimensions({ o }: { o: Item }) {
   return (
     <section>
       <h3 className="size-title">Габариты</h3>
-      <Field label={isTable(o) ? 'Длина' : 'Ширина'} v={o.w} min={a} max={b} step={ranges?.[0].step} on={(v) => size('w', v)} />
+      <Field
+        label={isTable(o) ? 'Длина' : 'Ширина'}
+        v={o.w}
+        min={a}
+        max={b}
+        step={ranges?.[0].step}
+        on={(v) => size('w', v)}
+      />
       <Field label="Высота" v={o.h} min={c} max={d} step={ranges?.[1].step} on={(v) => size('h', v)} />
       <Field
         label={isTable(o) ? 'Ширина' : 'Глубина'}
@@ -122,7 +129,7 @@ function Sections({ o }: { o: Item }) {
         label="Полки"
         v={s.shelves.length}
         min={0}
-        max={Math.min(space.max,offer(o)?.shelves??12)}
+        max={Math.min(space.max, offer(o)?.shelves ?? 12)}
         on={(n) => edit({ shelves: Array(n).fill(0) })}
       />
       {s.shelves.length > 0 && (
@@ -157,10 +164,16 @@ function Sections({ o }: { o: Item }) {
             label="Ящики"
             v={s.drawers}
             min={0}
-            max={Math.min(offer(o)?.drawers??6,6, Math.floor((inner(o) - (s.rod ? 400 : 0) - 100) / 176))}
+            max={Math.min(
+              offer(o)?.drawers ?? 6,
+              6,
+              Math.floor((inner(o) - (s.rod ? 400 : 0) - 100) / 176),
+            )}
             on={(drawers) => edit({ drawers })}
           />
-          {offer(o)?.rod!==false&&<Switch label="Штанга для одежды" v={s.rod} on={(rod) => edit({ rod })} />}
+          {offer(o)?.rod !== false && (
+            <Switch label="Штанга для одежды" v={s.rod} on={(rod) => edit({ rod })} />
+          )}
           {o.mode === 'swing' && (
             <Switch label="Открытая секция" v={s.open} on={(open) => edit({ open })} />
           )}
@@ -170,15 +183,21 @@ function Sections({ o }: { o: Item }) {
   )
 }
 function Wardrobe({ o }: { o: Item }) {
-  const product=offer(o)
+  const product = offer(o)
   const { pose } = useStore(),
     ward = family(o) === 'wardrobe'
   const n = o.sections.length,
-    cap = Math.min(capacity(o),product?.maxSections??8)
+    cap = Math.min(capacity(o), product?.maxSections ?? 8)
   const [min, max] = doorRange(o)
   function count(v: number) {
     const next = resizeSections(o, v)
-    if(product)next.sections=next.sections.map(s=>({...s,drawers:Math.min(s.drawers,product.drawers),rod:s.rod&&product.rod,shelves:s.shelves.slice(0,product.shelves)}))
+    if (product)
+      next.sections = next.sections.map((s) => ({
+        ...s,
+        drawers: Math.min(s.drawers, product.drawers),
+        rod: s.rod && product.rod,
+        shelves: s.shelves.slice(0, product.shelves),
+      }))
     if (ward && o.doors.length === n) next.doors = doorsFor(o, v)
     change(next)
     set({ pose: { ...pose, section: Math.min(v - 1, pose.section) } })
@@ -197,7 +216,7 @@ function Wardrobe({ o }: { o: Item }) {
           <summary>Дополнительные настройки</summary>
           {ward && (
             <>
-              {o.mode !== 'none' && product?.mirror!==false && (
+              {o.mode !== 'none' && product?.mirror !== false && (
                 <Switch
                   label="Зеркальная секция"
                   v={o.doors.some((d) => d.mirror)}
@@ -211,7 +230,9 @@ function Wardrobe({ o }: { o: Item }) {
                   }
                 />
               )}
-              {product?.light!==false&&<Switch label="Внутренняя подсветка" v={o.light} on={(light) => change({ light })} />}
+              {product?.light !== false && (
+                <Switch label="Внутренняя подсветка" v={o.light} on={(light) => change({ light })} />
+              )}
             </>
           )}
           <button
@@ -235,11 +256,20 @@ function Wardrobe({ o }: { o: Item }) {
         <Count label="Перегородки" min={0} max={cap - 1} v={n - 1} on={(v) => count(v + 1)} />
         {ward ? (
           <>
-            {product?.loft!==false&&<Switch label="Антресоль" v={o.loft} on={(loft) => change({ loft })} />}
+            {product?.loft !== false && (
+              <Switch label="Антресоль" v={o.loft} on={(loft) => change({ loft })} />
+            )}
             <Select
               label="Двери"
               v={o.mode}
-              options={Object.fromEntries((product?.modes??['swing','slide','none'] as const).map(k=>[k,{swing:'Распашные',slide:'Раздвижные',none:'Без дверей'}[k]])) as Record<Item['mode'],string>}
+              options={
+                Object.fromEntries(
+                  (product?.modes ?? (['swing', 'slide', 'none'] as const)).map((k) => [
+                    k,
+                    { swing: 'Распашные', slide: 'Раздвижные', none: 'Без дверей' }[k],
+                  ]),
+                ) as Record<Item['mode'], string>
+              }
               on={(mode) => change({ mode })}
             />
             {o.mode !== 'none' && !o.sections.some((s) => s.open) && (
@@ -288,7 +318,7 @@ function Other({ o }: { o: Item }) {
             label="Ящики"
             v={o.heights.length}
             min={1}
-            max={Math.min(offer(o)?.drawers??7,isTable(o) ? 3 : drawerLimit(o))}
+            max={Math.min(offer(o)?.drawers ?? 7, isTable(o) ? 3 : drawerLimit(o))}
             on={(n) => change({ heights: Array(n).fill(0) })}
           />
           {isChest(o) && (
@@ -317,22 +347,51 @@ function Other({ o }: { o: Item }) {
   )
 }
 function FinishPanel({ o }: { o: Item }) {
-  const product=offer(o)
-  const fixed=product?.variants.find(v=>v.id===o.variant)?.finish
-  const choices=fixed?[fixed]:product?.finishes
+  const product = offer(o)
+  const fixed = product?.variants.find((v) => v.id === o.variant)?.finish
+  const choices = fixed ? [fixed] : product?.finishes
   const frontFirst = useStore((s) => s.mobile) && !isTable(o)
   const body = (
-    <Palette choices={choices} label={isTable(o) ? 'Столешница' : 'Корпус'} v={o.body} on={(body) => change({ body })} />
+    <Palette
+      choices={choices}
+      label={isTable(o) ? 'Столешница' : 'Корпус'}
+      v={o.body}
+      on={(body) => change({ body })}
+    />
   )
   const [door, select] = useState(0),
     j = Math.min(door, o.doors.length - 1),
     d = o.doors[j]
   const update = (patch: Partial<typeof d>) =>
     change({ doors: o.doors.map((v, i) => (i === j ? { ...v, ...patch } : v)) })
-  if(o.asset&&product?.variants.find(v=>v.id===o.variant)?.finish)return <p>Отделка задана выбранным исполнением.</p>
-  if(o.asset&&product)return <>{!product.slots.length&&<p>У изделия фиксированные материалы.</p>}
-    {product.slots.map(slot=><section key={slot.index}><Palette label={slot.name} choices={slot.finishes} v={o.slots?.[slot.index]||slot.finishes[0]} on={m=>change({slots:{...o.slots,[slot.index]:m}})}/>
-      <button className="wide" onClick={()=>{const slots={...o.slots};delete slots[slot.index];change({slots})}}>Вернуть исходный материал</button></section>)}</>
+  if (o.asset && product?.variants.find((v) => v.id === o.variant)?.finish)
+    return <p>Отделка задана выбранным исполнением.</p>
+  if (o.asset && product)
+    return (
+      <>
+        {!product.slots.length && <p>У изделия фиксированные материалы.</p>}
+        {product.slots.map((slot) => (
+          <section key={slot.index}>
+            <Palette
+              label={slot.name}
+              choices={slot.finishes}
+              v={o.slots?.[slot.index] || slot.finishes[0]}
+              on={(m) => change({ slots: { ...o.slots, [slot.index]: m } })}
+            />
+            <button
+              className="wide"
+              onClick={() => {
+                const slots = { ...o.slots }
+                delete slots[slot.index]
+                change({ slots })
+              }}
+            >
+              Вернуть исходный материал
+            </button>
+          </section>
+        ))}
+      </>
+    )
   return (
     <>
       {!frontFirst && body}
@@ -350,11 +409,13 @@ function FinishPanel({ o }: { o: Item }) {
       {family(o) === 'wardrobe' && !catalog[o.sku].fixed && (
         <section>
           <h3>Двери</h3>
-          {!product&&<Seg
-            labels={['Распашные', 'Купе', 'Без дверей']}
-            index={o.mode === 'none' ? 2 : o.mode === 'slide' ? 1 : 0}
-            on={(i) => change({ mode: i === 0 ? 'swing' : i === 1 ? 'slide' : 'none' })}
-          />}
+          {!product && (
+            <Seg
+              labels={['Распашные', 'Купе', 'Без дверей']}
+              index={o.mode === 'none' ? 2 : o.mode === 'slide' ? 1 : 0}
+              on={(i) => change({ mode: i === 0 ? 'swing' : i === 1 ? 'slide' : 'none' })}
+            />
+          )}
           {o.mode !== 'none' && (
             <>
               <h3 style={{ marginTop: 16 }}>Отдельные двери</h3>
@@ -371,15 +432,19 @@ function FinishPanel({ o }: { o: Item }) {
                 v={d.mat}
                 on={(mat) => update({ mat, color: undefined })}
               />
-              {!product&&<label className="row">
-                Цвет двери
-                <input
-                  type="color"
-                  value={d.color || finishes[d.mat][1]}
-                  onChange={(e) => update({ color: e.target.value })}
-                />
-              </label>}
-              {product?.mirror!==false&&<Switch label="Зеркало на двери" v={d.mirror} on={(mirror) => update({ mirror })} />}
+              {!product && (
+                <label className="row">
+                  Цвет двери
+                  <input
+                    type="color"
+                    value={d.color || finishes[d.mat][1]}
+                    onChange={(e) => update({ color: e.target.value })}
+                  />
+                </label>
+              )}
+              {product?.mirror !== false && (
+                <Switch label="Зеркало на двери" v={d.mirror} on={(mirror) => update({ mirror })} />
+              )}
             </>
           )}
         </section>
@@ -515,8 +580,8 @@ function Position({ o }: { o: Item }) {
           />
         </>
       )}
-      {o.asset&&family(o)==='wall'&&<small>Монтаж на высоте {o.y} мм</small>}
-      {!o.asset&&family(o) === 'wall' && (
+      {o.asset && family(o) === 'wall' && <small>Монтаж на высоте {o.y} мм</small>}
+      {!o.asset && family(o) === 'wall' && (
         <Field label="От пола" v={o.y} min={0} max={p.room.h - o.h} on={(y) => change({ y })} />
       )}
       <Switch label="Привязка" v={magnet} on={(magnet) => set({ magnet })} />
@@ -581,8 +646,8 @@ export function Inspector() {
     if (s.pose.inside) scroll.current?.querySelector('#sections')?.scrollIntoView({ block: 'nearest' })
   }, [s.pose.inside, s.pose.section])
   if (!o) return null
-  const product=offer(o)
-  const entry = commerce?.list[productKey(o)]??catalog[o.sku],
+  const product = offer(o)
+  const entry = commerce?.list[productKey(o)] ?? catalog[o.sku],
     fixed = entry.fixed,
     ward = family(o) === 'wardrobe',
     table = isTable(o)
@@ -656,7 +721,14 @@ export function Inspector() {
         )}
         {s.tab === 0 ? (
           <>
-            {product&&!!product.variants.length&&<Select label="Исполнение" v={o.variant!} options={Object.fromEntries(product.variants.map(v=>[v.id,v.name]))} on={variant=>change({variant})}/>}
+            {product && !!product.variants.length && (
+              <Select
+                label="Исполнение"
+                v={o.variant!}
+                options={Object.fromEntries(product.variants.map((v) => [v.id, v.name]))}
+                on={(variant) => change({ variant })}
+              />
+            )}
             {fixed ? (
               <section>
                 <h3>Фиксированные размеры</h3>
@@ -742,7 +814,7 @@ export function Inspector() {
           <button className="price" onClick={() => set({ dialog: 'Смета' })}>
             <small>Стоимость изделия</small>
             <b>{rub(cost(o).total)}</b>
-            {Number.isFinite(delta)&&delta !== 0 && (
+            {Number.isFinite(delta) && delta !== 0 && (
               <em>
                 {delta > 0 ? '+' : ''}
                 {rub(delta)}

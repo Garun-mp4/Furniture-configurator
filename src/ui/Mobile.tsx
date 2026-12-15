@@ -1,4 +1,4 @@
-import {itemName} from '../core/commerce'
+import { itemName } from '../core/commerce'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent } from 'react'
 import {
   ChevronDown,

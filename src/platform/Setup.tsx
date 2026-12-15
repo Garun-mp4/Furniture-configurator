@@ -1,132 +1,592 @@
-import {useState} from 'react'
-import {ArrowRight, CheckCircle2, ExternalLink, Eye, Globe, Plus, Trash2} from 'lucide-react'
-import {api,date,money,type Workplace} from './api'
-import {Check,External,Field,Metric,Modal,Plan,Select,Text} from './common'
-import {zones,zoneSchema,type Zone} from './schema'
-import {uid} from '../core/model'
+import { useState } from 'react'
+import { ArrowRight, CheckCircle2, ExternalLink, Eye, Globe, Plus, Trash2 } from 'lucide-react'
+import { api, date, money, type Workplace } from './api'
+import { Check, External, Field, Metric, Modal, Plan, Select, Text } from './common'
+import { zones, zoneSchema, type Zone } from './schema'
+import { uid } from '../core/model'
 
-export function Home({w}:{w:Workplace}){
-  const {company:c,counts,access:a,policy,usage,connections}=w.data
-  const sales=w.data.role!=='editor',owner=w.data.role==='owner'
-  const used=usage.bytes/1048576
-  return <div className="pf-stack">
-    <div className="pf-metrics">
-      <Metric name="Витрина" value={c.published?'Опубликована':'Черновик'} hint={c.published?'Версия '+c.published:'Начните настройку'} click={sales&&!owner?undefined:()=>w.go('setup')}/>
-      {owner&&<Metric name={a.paid||a.grace?a.label:'Остаток теста'} value={a.paid||a.grace?date(a.paid?c.paidUntil:c.graceUntil,c.timezone).split(',')[0]:a.mode==='expired'||a.mode==='blocked'?a.label:a.remaining+' из '+a.capacity} hint={c.auto?'Автопродление включено':'Без автоматических списаний'} click={()=>w.go('billing')}/>}
-      {counts&&<><Metric name="Новые заявки" value={counts.fresh} hint={'Всего '+counts.total} click={()=>w.go('leads')}/><Metric name="Просроченные действия" value={counts.late} click={()=>w.go('leads')}/></>}
-      {!sales&&<Metric name="Хранилище" value={used.toFixed(1)+' МБ'} hint={'из '+policy.storageMb+' МБ'} click={()=>w.go('media')}/>}
-    </div>
-    {owner&&a.remaining<=1&&!a.paid&&!a.grace&&<div className="pf-card pf-item"><div><b>{a.remaining===1&&!c.paidUntil?'Осталось одно бесплатное обращение':'Приём новых проектов остановлен'}</b><p>Все полученные проекты доступны команде.</p></div><button onClick={()=>w.go('billing')}>Выбрать оплату</button></div>}
-    {used>=.8*policy.storageMb&&w.data.role!=='manager'&&<div className="pf-item pf-card"><span>Использовано {Math.ceil(used/policy.storageMb*100)}% хранилища</span><button onClick={()=>w.go('media')}>Проверить файлы</button></div>}
-    {owner&&w.data.proposed&&<div className="pf-card pf-item"><p>Предложен новый тариф. До вашего решения действуют согласованные условия.</p><button onClick={()=>w.go('billing')}>Сравнить условия</button></div>}
-    {connections&&<section className="pf-card pf-stack"><div className="pf-row between">
-      <h2>Подключения</h2><button onClick={()=>w.go('connections')}>Проверить отправку</button>
-    </div>
-    <div className="pf-row">
-      <span className="pf-badge">{connections.smtp&&connections.mail?'Почта · '+connections.mail:'Почта не подключена'}</span>
-      <span className="pf-badge">{connections.sms?'SMS настроены':'SMS не подключены'}</span>
-      {connections.telegram&&<span className="pf-badge">Telegram</span>}{connections.webhook&&<span className="pf-badge">Вебхук</span>}
-    </div>
-    {w.info.local&&<small>Тестовая среда. Внешней доставки нет.</small>}
-    {connections.mail&&connections.mail!==w.draft.notify.toLowerCase()&&<div className="pf-item"><span>Получатель в настройках недоступен. Уведомления получает владелец.</span><button onClick={()=>w.go('setup')}>Сменить получателя</button></div>}
-    {!!connections.failed&&<div className="pf-item"><span>Ошибки доставки за сутки · {connections.failed}</span><button onClick={()=>w.go('connections')}>Открыть историю</button></div>}
-    {!!connections.domains&&<div className="pf-item"><span>Домены для проверки · {connections.domains}</span><button onClick={()=>w.go('domains')}>Проверить адреса</button></div>}
-    </section>}
-    {owner&&<details className="pf-card" open={usage.models.count>=policy.modelsPerDay*.8||usage.sms.count>=policy.smsPerDay*.8}>
-      <summary>Лимиты за сутки и хранилище</summary>
-      <p>Загрузки GLB · {usage.models.count} из {policy.modelsPerDay} {usage.models.expires?'· обновится '+date(usage.models.expires,c.timezone):''}</p>
-      <p>Попытки SMS · {usage.sms.count} из {policy.smsPerDay} {usage.sms.expires?'· обновится '+date(usage.sms.expires,c.timezone):''}</p>
-      <p>Файлы · {used.toFixed(1)} из {policy.storageMb} МБ</p>
-      {(usage.models.count>=policy.modelsPerDay*.8||usage.sms.count>=policy.smsPerDay*.8)&&<div className="pf-alert">Осталось мало ресурсов. Проверьте подключения или обратитесь в поддержку до достижения лимита.</div>}
-      <div className="pf-row"><button onClick={()=>w.go('connections')}>Проверить уведомления</button><button onClick={()=>w.go('media')}>Проверить медиатеку</button></div>
-    </details>}
-    <div className="pf-split"><section className="pf-card pf-stack"><h2>Быстрые действия</h2>
-      {c.published&&<External href={w.site}>Открыть витрину</External>}
-      {w.data.role!=='manager'&&<><button className="pf-primary" onClick={()=>w.go('setup')}>Настроить витрину <ArrowRight/></button><button onClick={()=>w.go('catalog')}>Управлять каталогом</button></>}
-      {sales&&<button onClick={()=>w.go('leads')}>Посмотреть заявки</button>}
-      {owner&&<button onClick={()=>w.go('billing')}>{c.auto?'Следующий платёж '+date(c.paidUntil,c.timezone):'Условия и оплата'}</button>}</section>
-      <section className="pf-card pf-stack"><h2>Уведомления</h2>
-        {!w.data.notices.length&&<p>Здесь появятся сообщения о заявках и работе сайта.</p>}
-        {w.data.notices.slice(0,12).map(n=><div key={n.id}><small>{date(n.created,c.timezone)}</small><b>{n.title}</b><p>{n.body}</p>{n.link&&<button className="pf-link" onClick={()=>w.go(n.link)}>Перейти <ArrowRight/></button>}</div>)}
-      </section></div>
-    {owner&&<section className="pf-card pf-stack"><h2>Использование теста</h2><p>{a.used} из {a.capacity} · {a.label}. {c.auto?'Следующее списание запланировано на '+date(c.paidUntil,c.timezone):'Автопродление выключено.'}</p>
-      {w.data.quota.map((q,i)=><div className="pf-item" key={i}><div>{q.reason} · № {q.lead.slice(0,8)}<small>{date(q.created,c.timezone)}</small></div><b>{q.delta>0?'+1':'−1'}</b></div>)}
-      <details><summary>Условия, принятые {date(c.accepted,c.timezone)}</summary><Plan policy={policy}/></details></section>}
-  </div>
-}
-function Regions({w}:{w:Workplace}){
-  const items=w.draft.zones
-  const [chosen,pick]=useState(zones[0].id),[city,setCity]=useState(''),[region,setRegion]=useState(''),[exclude,toggle]=useState(false)
-  const next=zones.find(x=>x.id===chosen)??{id:uid(),city,region,exclude}
-  const duplicate=items.some(z=>z.id===next.id||(z.city.toLowerCase()===next.city.trim().toLowerCase()&&z.region.toLowerCase()===next.region.trim().toLowerCase()))
-  function add(){w.edit({zones:[...items,{...zoneSchema.parse(next),exclude}]});setCity('');setRegion('')}
-  return <section className="pf-card pf-stack"><h2>Зоны обслуживания</h2>
-    <p>Покупатель выберет населённый пункт и регион. Для одноимённых городов уточните область. У каждой записи есть постоянный идентификатор.</p>
-    <Select label="Населённый пункт" value={chosen} on={pick} options={{...Object.fromEntries(zones.map(z=>[z.id,z.city+' · '+z.region])),custom:'Добавить свой населённый пункт или зону'}}/>
-    {chosen==='custom'&&<div className="pf-split"><Field label="Город или зона" maxLength={160} value={city} on={setCity}/><Field label="Регион" maxLength={160} value={region} on={setRegion}/></div>}
-    <div className="pf-row between"><Check checked={exclude} on={toggle}>Исключить из обслуживания</Check><button disabled={duplicate||!zoneSchema.safeParse(next).success} onClick={add}><Plus/>Добавить зону</button></div>
-    {items.map(z=><div className="pf-item" key={z.id}><div>{z.city} · {z.region}<small>{z.exclude?'Исключена':'Обслуживается'}</small></div><button aria-label={'Убрать '+z.city} onClick={()=>w.edit({zones:items.filter(i=>i.id!==z.id)})}><Trash2/></button></div>)}
-  </section>
-}
-export function Setup({w}:{w:Workplace}){
-  const d=w.draft
-  const [step,choose]=useState(0)
-  const times=Array.from(new Set([d.timezone,'Europe/Astrakhan','Europe/Moscow',...Intl.supportedValuesOf('timeZone').filter(v=>v.startsWith('Europe/')||v.startsWith('Asia/'))]))
-  const steps=['Компания','Доставка','Формы','Запуск']
-  return <div className="pf-stack">
-    <div className="pf-segments">{steps.map((s,i)=><button key={i} aria-pressed={i===step} onClick={()=>choose(i)}>{i+1}. {s}</button>)}</div>
-    {step===0&&<section className="pf-card pf-stack"><h2>Как вас найдут покупатели</h2>
-      <div className="pf-split">
-        <Field label="Название компании" value={d.name} on={name=>w.edit({name})} maxLength={90}/>
-        <Select label="Часовой пояс" value={d.timezone} on={timezone=>w.edit({timezone})} options={Object.fromEntries(times.map(t=>[t,t]))}/>
-        <Field label="Рабочий телефон" type="tel" value={d.phone} on={phone=>w.edit({phone})} placeholder="+7 900 000 00 00"/>
-        <Field label="Почта для клиентов" type="email" value={d.email} on={email=>w.edit({email})}/>
-        <Field label="Адрес или часы работы" value={d.address} on={address=>w.edit({address})}/>
-        <Select label="Получатель заявок" value={d.notify} on={notify=>w.edit({notify})} options={{[d.notify]:d.notify,...Object.fromEntries(w.data.members.map(m=>[m.email,m.email]))}}/>
+export function Home({ w }: { w: Workplace }) {
+  const { company: c, counts, access: a, policy, usage, connections } = w.data
+  const sales = w.data.role !== 'editor',
+    owner = w.data.role === 'owner'
+  const used = usage.bytes / 1048576
+  return (
+    <div className="pf-stack">
+      <div className="pf-metrics">
+        <Metric
+          name="Витрина"
+          value={c.published ? 'Опубликована' : 'Черновик'}
+          hint={c.published ? 'Версия ' + c.published : 'Начните настройку'}
+          click={sales && !owner ? undefined : () => w.go('setup')}
+        />
+        {owner && (
+          <Metric
+            name={a.paid || a.grace ? a.label : 'Остаток теста'}
+            value={
+              a.paid || a.grace
+                ? date(a.paid ? c.paidUntil : c.graceUntil, c.timezone).split(',')[0]
+                : a.mode === 'expired' || a.mode === 'blocked'
+                  ? a.label
+                  : a.remaining + ' из ' + a.capacity
+            }
+            hint={c.auto ? 'Автопродление включено' : 'Без автоматических списаний'}
+            click={() => w.go('billing')}
+          />
+        )}
+        {counts && (
+          <>
+            <Metric
+              name="Новые заявки"
+              value={counts.fresh}
+              hint={'Всего ' + counts.total}
+              click={() => w.go('leads')}
+            />
+            <Metric name="Просроченные действия" value={counts.late} click={() => w.go('leads')} />
+          </>
+        )}
+        {!sales && (
+          <Metric
+            name="Хранилище"
+            value={used.toFixed(1) + ' МБ'}
+            hint={'из ' + policy.storageMb + ' МБ'}
+            click={() => w.go('media')}
+          />
+        )}
       </div>
-      <Field label="Чат Telegram или WhatsApp" value={d.chat} on={chat=>w.edit({chat})} placeholder="https://t.me/…" help="Необязательно. После регистрации обращения можно открыть чат."/>
-      <small>Адрес сайта · {w.site}</small>
-      <div className="pf-row"><button onClick={()=>w.go('account')}>Подтвердить контакты</button><button onClick={()=>w.go('site')}>Логотип и оформление</button></div>
-    </section>}
-    {step===1&&<Regions w={w}/>}
-    {step===2&&<section className="pf-card pf-stack"><h2>Согласие покупателя</h2>
-      <p>Укажите сведения об операторе, целях, составе данных, сроках и порядке отзыва. Используйте согласованные тексты вашей организации. Согласие на рекламу запрашивается отдельно.</p>
-      <Text label="Согласие на обработку персональных данных" rows={6} maxLength={20000} value={d.consent} on={consent=>w.edit({consent})}/>
-      <Text label="Политика конфиденциальности" rows={9} maxLength={30000} value={d.privacy} on={privacy=>w.edit({privacy})}/>
-    </section>}
-    {step===3&&<><section className="pf-card pf-stack"><h2>Ассортимент и сайт</h2><p>Доступно товаров · {d.products.filter(p=>p.status==='available').length}. Черновики и архив скрыты от покупателей.</p><div className="pf-row"><button onClick={()=>w.go('catalog')}>Настроить товары и цены</button><button onClick={()=>w.go('site')}>Настроить сайт</button></div></section><Publish w={w} fix={text=>choose(text.includes('зон')||text.includes('территор')?1:text.includes('согласие')?2:0)}/></>}
-    {step!==3&&<div className="pf-row between"><button onClick={()=>choose(3)}>К проверке</button><button className="pf-primary" onClick={()=>choose(step+1)}>Далее <ArrowRight/></button></div>}
-  </div>
+      {owner && a.remaining <= 1 && !a.paid && !a.grace && (
+        <div className="pf-card pf-item">
+          <div>
+            <b>
+              {a.remaining === 1 && !c.paidUntil
+                ? 'Осталось одно бесплатное обращение'
+                : 'Приём новых проектов остановлен'}
+            </b>
+            <p>Все полученные проекты доступны команде.</p>
+          </div>
+          <button onClick={() => w.go('billing')}>Выбрать оплату</button>
+        </div>
+      )}
+      {used >= 0.8 * policy.storageMb && w.data.role !== 'manager' && (
+        <div className="pf-item pf-card">
+          <span>Использовано {Math.ceil((used / policy.storageMb) * 100)}% хранилища</span>
+          <button onClick={() => w.go('media')}>Проверить файлы</button>
+        </div>
+      )}
+      {owner && w.data.proposed && (
+        <div className="pf-card pf-item">
+          <p>Предложен новый тариф. До вашего решения действуют согласованные условия.</p>
+          <button onClick={() => w.go('billing')}>Сравнить условия</button>
+        </div>
+      )}
+      {connections && (
+        <section className="pf-card pf-stack">
+          <div className="pf-row between">
+            <h2>Подключения</h2>
+            <button onClick={() => w.go('connections')}>Проверить отправку</button>
+          </div>
+          <div className="pf-row">
+            <span className="pf-badge">
+              {connections.smtp && connections.mail
+                ? 'Почта · ' + connections.mail
+                : 'Почта не подключена'}
+            </span>
+            <span className="pf-badge">{connections.sms ? 'SMS настроены' : 'SMS не подключены'}</span>
+            {connections.telegram && <span className="pf-badge">Telegram</span>}
+            {connections.webhook && <span className="pf-badge">Вебхук</span>}
+          </div>
+          {w.info.local && <small>Тестовая среда. Внешней доставки нет.</small>}
+          {connections.mail && connections.mail !== w.draft.notify.toLowerCase() && (
+            <div className="pf-item">
+              <span>Получатель в настройках недоступен. Уведомления получает владелец.</span>
+              <button onClick={() => w.go('setup')}>Сменить получателя</button>
+            </div>
+          )}
+          {!!connections.failed && (
+            <div className="pf-item">
+              <span>Ошибки доставки за сутки · {connections.failed}</span>
+              <button onClick={() => w.go('connections')}>Открыть историю</button>
+            </div>
+          )}
+          {!!connections.domains && (
+            <div className="pf-item">
+              <span>Домены для проверки · {connections.domains}</span>
+              <button onClick={() => w.go('domains')}>Проверить адреса</button>
+            </div>
+          )}
+        </section>
+      )}
+      {owner && (
+        <details
+          className="pf-card"
+          open={
+            usage.models.count >= policy.modelsPerDay * 0.8 || usage.sms.count >= policy.smsPerDay * 0.8
+          }
+        >
+          <summary>Лимиты за сутки и хранилище</summary>
+          <p>
+            Загрузки GLB · {usage.models.count} из {policy.modelsPerDay}{' '}
+            {usage.models.expires ? '· обновится ' + date(usage.models.expires, c.timezone) : ''}
+          </p>
+          <p>
+            Попытки SMS · {usage.sms.count} из {policy.smsPerDay}{' '}
+            {usage.sms.expires ? '· обновится ' + date(usage.sms.expires, c.timezone) : ''}
+          </p>
+          <p>
+            Файлы · {used.toFixed(1)} из {policy.storageMb} МБ
+          </p>
+          {(usage.models.count >= policy.modelsPerDay * 0.8 ||
+            usage.sms.count >= policy.smsPerDay * 0.8) && (
+            <div className="pf-alert">
+              Осталось мало ресурсов. Проверьте подключения или обратитесь в поддержку до достижения
+              лимита.
+            </div>
+          )}
+          <div className="pf-row">
+            <button onClick={() => w.go('connections')}>Проверить уведомления</button>
+            <button onClick={() => w.go('media')}>Проверить медиатеку</button>
+          </div>
+        </details>
+      )}
+      <div className="pf-split">
+        <section className="pf-card pf-stack">
+          <h2>Быстрые действия</h2>
+          {c.published && <External href={w.site}>Открыть витрину</External>}
+          {w.data.role !== 'manager' && (
+            <>
+              <button className="pf-primary" onClick={() => w.go('setup')}>
+                Настроить витрину <ArrowRight />
+              </button>
+              <button onClick={() => w.go('catalog')}>Управлять каталогом</button>
+            </>
+          )}
+          {sales && <button onClick={() => w.go('leads')}>Посмотреть заявки</button>}
+          {owner && (
+            <button onClick={() => w.go('billing')}>
+              {c.auto ? 'Следующий платёж ' + date(c.paidUntil, c.timezone) : 'Условия и оплата'}
+            </button>
+          )}
+        </section>
+        <section className="pf-card pf-stack">
+          <h2>Уведомления</h2>
+          {!w.data.notices.length && <p>Здесь появятся сообщения о заявках и работе сайта.</p>}
+          {w.data.notices.slice(0, 12).map((n) => (
+            <div key={n.id}>
+              <small>{date(n.created, c.timezone)}</small>
+              <b>{n.title}</b>
+              <p>{n.body}</p>
+              {n.link && (
+                <button className="pf-link" onClick={() => w.go(n.link)}>
+                  Перейти <ArrowRight />
+                </button>
+              )}
+            </div>
+          ))}
+        </section>
+      </div>
+      {owner && (
+        <section className="pf-card pf-stack">
+          <h2>Использование теста</h2>
+          <p>
+            {a.used} из {a.capacity} · {a.label}.{' '}
+            {c.auto
+              ? 'Следующее списание запланировано на ' + date(c.paidUntil, c.timezone)
+              : 'Автопродление выключено.'}
+          </p>
+          {w.data.quota.map((q, i) => (
+            <div className="pf-item" key={i}>
+              <div>
+                {q.reason} · № {q.lead.slice(0, 8)}
+                <small>{date(q.created, c.timezone)}</small>
+              </div>
+              <b>{q.delta > 0 ? '+1' : '−1'}</b>
+            </div>
+          ))}
+          <details>
+            <summary>Условия, принятые {date(c.accepted, c.timezone)}</summary>
+            <Plan policy={policy} />
+          </details>
+        </section>
+      )}
+    </div>
+  )
 }
-export function Publish({w,fix}:{w:Workplace;fix?:(text:string)=>void}){
-  const [preview,set]=useState(''),[width,resize]=useState(390)
-  const [issues,show]=useState<{tab:string;message:string}[]>()
-  const [warnings,warn]=useState<{message:string}[]>([])
-  const data=w.data,owner=data.role==='owner'
-  const latest=issues??data.errors
-  function request(action:string,source?:number){
-    if(['publish','unpublish','rollback','contacts'].includes(action)&&!confirm(action==='contacts'?'Опубликовать только новые контакты?':action==='unpublish'?'Снять сайт с публикации? Все ссылки на витрину перестанут работать.':action==='rollback'?'Вернуть версию '+source+' вместе с ценами? Заявки и доступ сохранятся.':'Опубликовать текущую версию сайта и каталога для покупателей?'))return
-    w.run(async()=>{
-      const revision=await w.flush()
-      const result=await api<{id?:number;url?:string;errors?:typeof latest;warnings?:typeof warnings}>(w.path+'/site',{revision,action,source})
-      if(result.errors){show(result.errors);warn(result.warnings||[])}
-      if(result.url){set(result.url);w.refresh()}
-      if(!['validate','preview'].includes(action)){show(undefined);w.refresh()}
-    },action==='validate'?'Проверка завершена':action==='preview'?'Приватная ссылка действует три дня':'Состояние сайта обновлено')
+function Regions({ w }: { w: Workplace }) {
+  const items = w.draft.zones
+  const [chosen, pick] = useState(zones[0].id),
+    [city, setCity] = useState(''),
+    [region, setRegion] = useState(''),
+    [exclude, toggle] = useState(false)
+  const next = zones.find((x) => x.id === chosen) ?? { id: uid(), city, region, exclude }
+  const duplicate = items.some(
+    (z) =>
+      z.id === next.id ||
+      (z.city.toLowerCase() === next.city.trim().toLowerCase() &&
+        z.region.toLowerCase() === next.region.trim().toLowerCase()),
+  )
+  function add() {
+    w.edit({ zones: [...items, { ...zoneSchema.parse(next), exclude }] })
+    setCity('')
+    setRegion('')
   }
-  return <section className="pf-card pf-stack"><h2>Проверка перед публикацией</h2>
-    <p>Заявка подтверждает запрос расчёта конкретного проекта. Она не доказывает продажу, место проживания и получение денег. {data.policy.quota} обращения от разных подтверждённых номеров входят в тест. Автоматического списания нет.</p>
-    {latest.length?latest.map(({message,tab},i)=><div className="pf-item" key={i}><div>{message}</div><button onClick={()=>fix&&tab==='setup'?fix(message):w.go(tab)}>Исправить</button></div>):<div className="pf-alert good"><CheckCircle2/>Обязательные поля заполнены</div>}
-    {(issues?warnings:data.warnings).map((x,i)=><p key={i}>{x.message}</p>)}
-    <div className="pf-row"><button onClick={()=>request('validate')}>Проверить ещё раз</button><button onClick={()=>request('preview')}><Eye/>Предпросмотр</button>{owner&&<button className="pf-primary" disabled={w.busy||!data.access.publish} onClick={()=>request('publish')}><Globe/>Опубликовать</button>}</div>
-    {preview&&<Modal wide title="Предпросмотр" close={()=>set('')}>
-      <div className="pf-stack"><div className="pf-row"><button onClick={()=>resize(390)}>Телефон</button><button onClick={()=>resize(1440)}>Компьютер</button><External href={preview}>Открыть</External><button onClick={()=>w.run(()=>navigator.clipboard.writeText(preview),'Ссылка скопирована')}>Скопировать ссылку</button></div>
-      <p>Ссылка для согласования действует 3 дня. Тестовые заявки не передаются менеджеру и не меняют остаток.</p>
-      <div style={{overflow:'auto'}}><iframe title="Предпросмотр сайта" src={preview} width={width} height="630" style={{border:'1px solid #dfe3e9',borderRadius:12}}/></div></div></Modal>}
-    {data.company.published&&<div className="pf-row"><External href={w.site}>Перейти на сайт</External>{owner&&<><button onClick={()=>request('contacts')}>Обновить только контакты</button><button className="pf-danger" onClick={()=>request('unpublish')}>Снять с публикации</button></>}</div>}
-    <details><summary>История публикаций и доступ к предпросмотрам</summary>
-      {data.history.map(h=><div className="pf-item" key={h.id}><span>№ {h.id} · {date(h.created,data.company.timezone)} {h.source?'· из версии '+h.source:''}</span>{owner&&h.id!==data.company.published&&<button onClick={()=>request('rollback',h.id)}>Вернуть</button>}</div>)}
-      {data.links.filter(l=>l.kind==='preview').map(l=><div className="pf-item" key={l.id}><span>Превью до {date(l.expires,data.company.timezone)}</span><button onClick={()=>w.run(async()=>{await api(w.path+'/revoke',{id:l.id});w.refresh()})}>Отозвать</button></div>)}
-      {!data.history.length&&!data.links.length&&<p>История пока пуста.</p>}</details>
-  </section>
+  return (
+    <section className="pf-card pf-stack">
+      <h2>Зоны обслуживания</h2>
+      <p>
+        Покупатель выберет населённый пункт и регион. Для одноимённых городов уточните область. У каждой
+        записи есть постоянный идентификатор.
+      </p>
+      <Select
+        label="Населённый пункт"
+        value={chosen}
+        on={pick}
+        options={{
+          ...Object.fromEntries(zones.map((z) => [z.id, z.city + ' · ' + z.region])),
+          custom: 'Добавить свой населённый пункт или зону',
+        }}
+      />
+      {chosen === 'custom' && (
+        <div className="pf-split">
+          <Field label="Город или зона" maxLength={160} value={city} on={setCity} />
+          <Field label="Регион" maxLength={160} value={region} on={setRegion} />
+        </div>
+      )}
+      <div className="pf-row between">
+        <Check checked={exclude} on={toggle}>
+          Исключить из обслуживания
+        </Check>
+        <button disabled={duplicate || !zoneSchema.safeParse(next).success} onClick={add}>
+          <Plus />
+          Добавить зону
+        </button>
+      </div>
+      {items.map((z) => (
+        <div className="pf-item" key={z.id}>
+          <div>
+            {z.city} · {z.region}
+            <small>{z.exclude ? 'Исключена' : 'Обслуживается'}</small>
+          </div>
+          <button
+            aria-label={'Убрать ' + z.city}
+            onClick={() => w.edit({ zones: items.filter((i) => i.id !== z.id) })}
+          >
+            <Trash2 />
+          </button>
+        </div>
+      ))}
+    </section>
+  )
+}
+export function Setup({ w }: { w: Workplace }) {
+  const d = w.draft
+  const [step, choose] = useState(0)
+  const times = Array.from(
+    new Set([
+      d.timezone,
+      'Europe/Astrakhan',
+      'Europe/Moscow',
+      ...Intl.supportedValuesOf('timeZone').filter(
+        (v) => v.startsWith('Europe/') || v.startsWith('Asia/'),
+      ),
+    ]),
+  )
+  const steps = ['Компания', 'Доставка', 'Формы', 'Запуск']
+  return (
+    <div className="pf-stack">
+      <div className="pf-segments">
+        {steps.map((s, i) => (
+          <button key={i} aria-pressed={i === step} onClick={() => choose(i)}>
+            {i + 1}. {s}
+          </button>
+        ))}
+      </div>
+      {step === 0 && (
+        <section className="pf-card pf-stack">
+          <h2>Как вас найдут покупатели</h2>
+          <div className="pf-split">
+            <Field
+              label="Название компании"
+              value={d.name}
+              on={(name) => w.edit({ name })}
+              maxLength={90}
+            />
+            <Select
+              label="Часовой пояс"
+              value={d.timezone}
+              on={(timezone) => w.edit({ timezone })}
+              options={Object.fromEntries(times.map((t) => [t, t]))}
+            />
+            <Field
+              label="Рабочий телефон"
+              type="tel"
+              value={d.phone}
+              on={(phone) => w.edit({ phone })}
+              placeholder="+7 900 000 00 00"
+            />
+            <Field
+              label="Почта для клиентов"
+              type="email"
+              value={d.email}
+              on={(email) => w.edit({ email })}
+            />
+            <Field
+              label="Адрес или часы работы"
+              value={d.address}
+              on={(address) => w.edit({ address })}
+            />
+            <Select
+              label="Получатель заявок"
+              value={d.notify}
+              on={(notify) => w.edit({ notify })}
+              options={{
+                [d.notify]: d.notify,
+                ...Object.fromEntries(w.data.members.map((m) => [m.email, m.email])),
+              }}
+            />
+          </div>
+          <Field
+            label="Чат Telegram или WhatsApp"
+            value={d.chat}
+            on={(chat) => w.edit({ chat })}
+            placeholder="https://t.me/…"
+            help="Необязательно. После регистрации обращения можно открыть чат."
+          />
+          <small>Адрес сайта · {w.site}</small>
+          <div className="pf-row">
+            <button onClick={() => w.go('account')}>Подтвердить контакты</button>
+            <button onClick={() => w.go('site')}>Логотип и оформление</button>
+          </div>
+        </section>
+      )}
+      {step === 1 && <Regions w={w} />}
+      {step === 2 && (
+        <section className="pf-card pf-stack">
+          <h2>Согласие покупателя</h2>
+          <p>
+            Укажите сведения об операторе, целях, составе данных, сроках и порядке отзыва. Используйте
+            согласованные тексты вашей организации. Согласие на рекламу запрашивается отдельно.
+          </p>
+          <Text
+            label="Согласие на обработку персональных данных"
+            rows={6}
+            maxLength={20000}
+            value={d.consent}
+            on={(consent) => w.edit({ consent })}
+          />
+          <Text
+            label="Политика конфиденциальности"
+            rows={9}
+            maxLength={30000}
+            value={d.privacy}
+            on={(privacy) => w.edit({ privacy })}
+          />
+        </section>
+      )}
+      {step === 3 && (
+        <>
+          <section className="pf-card pf-stack">
+            <h2>Ассортимент и сайт</h2>
+            <p>
+              Доступно товаров · {d.products.filter((p) => p.status === 'available').length}. Черновики и
+              архив скрыты от покупателей.
+            </p>
+            <div className="pf-row">
+              <button onClick={() => w.go('catalog')}>Настроить товары и цены</button>
+              <button onClick={() => w.go('site')}>Настроить сайт</button>
+            </div>
+          </section>
+          <Publish
+            w={w}
+            fix={(text) =>
+              choose(
+                text.includes('зон') || text.includes('территор')
+                  ? 1
+                  : text.includes('согласие')
+                    ? 2
+                    : 0,
+              )
+            }
+          />
+        </>
+      )}
+      {step !== 3 && (
+        <div className="pf-row between">
+          <button onClick={() => choose(3)}>К проверке</button>
+          <button className="pf-primary" onClick={() => choose(step + 1)}>
+            Далее <ArrowRight />
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+export function Publish({ w, fix }: { w: Workplace; fix?: (text: string) => void }) {
+  const [preview, set] = useState(''),
+    [width, resize] = useState(390)
+  const [issues, show] = useState<{ tab: string; message: string }[]>()
+  const [warnings, warn] = useState<{ message: string }[]>([])
+  const data = w.data,
+    owner = data.role === 'owner'
+  const latest = issues ?? data.errors
+  function request(action: string, source?: number) {
+    if (
+      ['publish', 'unpublish', 'rollback', 'contacts'].includes(action) &&
+      !confirm(
+        action === 'contacts'
+          ? 'Опубликовать только новые контакты?'
+          : action === 'unpublish'
+            ? 'Снять сайт с публикации? Все ссылки на витрину перестанут работать.'
+            : action === 'rollback'
+              ? 'Вернуть версию ' + source + ' вместе с ценами? Заявки и доступ сохранятся.'
+              : 'Опубликовать текущую версию сайта и каталога для покупателей?',
+      )
+    )
+      return
+    w.run(
+      async () => {
+        const revision = await w.flush()
+        const result = await api<{
+          id?: number
+          url?: string
+          errors?: typeof latest
+          warnings?: typeof warnings
+        }>(w.path + '/site', { revision, action, source })
+        if (result.errors) {
+          show(result.errors)
+          warn(result.warnings || [])
+        }
+        if (result.url) {
+          set(result.url)
+          w.refresh()
+        }
+        if (!['validate', 'preview'].includes(action)) {
+          show(undefined)
+          w.refresh()
+        }
+      },
+      action === 'validate'
+        ? 'Проверка завершена'
+        : action === 'preview'
+          ? 'Приватная ссылка действует три дня'
+          : 'Состояние сайта обновлено',
+    )
+  }
+  return (
+    <section className="pf-card pf-stack">
+      <h2>Проверка перед публикацией</h2>
+      <p>
+        Заявка подтверждает запрос расчёта конкретного проекта. Она не доказывает продажу, место
+        проживания и получение денег. {data.policy.quota} обращения от разных подтверждённых номеров
+        входят в тест. Автоматического списания нет.
+      </p>
+      {latest.length ? (
+        latest.map(({ message, tab }, i) => (
+          <div className="pf-item" key={i}>
+            <div>{message}</div>
+            <button onClick={() => (fix && tab === 'setup' ? fix(message) : w.go(tab))}>
+              Исправить
+            </button>
+          </div>
+        ))
+      ) : (
+        <div className="pf-alert good">
+          <CheckCircle2 />
+          Обязательные поля заполнены
+        </div>
+      )}
+      {(issues ? warnings : data.warnings).map((x, i) => (
+        <p key={i}>{x.message}</p>
+      ))}
+      <div className="pf-row">
+        <button onClick={() => request('validate')}>Проверить ещё раз</button>
+        <button onClick={() => request('preview')}>
+          <Eye />
+          Предпросмотр
+        </button>
+        {owner && (
+          <button
+            className="pf-primary"
+            disabled={w.busy || !data.access.publish}
+            onClick={() => request('publish')}
+          >
+            <Globe />
+            Опубликовать
+          </button>
+        )}
+      </div>
+      {preview && (
+        <Modal wide title="Предпросмотр" close={() => set('')}>
+          <div className="pf-stack">
+            <div className="pf-row">
+              <button onClick={() => resize(390)}>Телефон</button>
+              <button onClick={() => resize(1440)}>Компьютер</button>
+              <External href={preview}>Открыть</External>
+              <button
+                onClick={() => w.run(() => navigator.clipboard.writeText(preview), 'Ссылка скопирована')}
+              >
+                Скопировать ссылку
+              </button>
+            </div>
+            <p>
+              Ссылка для согласования действует 3 дня. Тестовые заявки не передаются менеджеру и не
+              меняют остаток.
+            </p>
+            <div style={{ overflow: 'auto' }}>
+              <iframe
+                title="Предпросмотр сайта"
+                src={preview}
+                width={width}
+                height="630"
+                style={{ border: '1px solid #dfe3e9', borderRadius: 12 }}
+              />
+            </div>
+          </div>
+        </Modal>
+      )}
+      {data.company.published && (
+        <div className="pf-row">
+          <External href={w.site}>Перейти на сайт</External>
+          {owner && (
+            <>
+              <button onClick={() => request('contacts')}>Обновить только контакты</button>
+              <button className="pf-danger" onClick={() => request('unpublish')}>
+                Снять с публикации
+              </button>
+            </>
+          )}
+        </div>
+      )}
+      <details>
+        <summary>История публикаций и доступ к предпросмотрам</summary>
+        {data.history.map((h) => (
+          <div className="pf-item" key={h.id}>
+            <span>
+              № {h.id} · {date(h.created, data.company.timezone)}{' '}
+              {h.source ? '· из версии ' + h.source : ''}
+            </span>
+            {owner && h.id !== data.company.published && (
+              <button onClick={() => request('rollback', h.id)}>Вернуть</button>
+            )}
+          </div>
+        ))}
+        {data.links
+          .filter((l) => l.kind === 'preview')
+          .map((l) => (
+            <div className="pf-item" key={l.id}>
+              <span>Превью до {date(l.expires, data.company.timezone)}</span>
+              <button
+                onClick={() =>
+                  w.run(async () => {
+                    await api(w.path + '/revoke', { id: l.id })
+                    w.refresh()
+                  })
+                }
+              >
+                Отозвать
+              </button>
+            </div>
+          ))}
+        {!data.history.length && !data.links.length && <p>История пока пуста.</p>}
+      </details>
+    </section>
+  )
 }

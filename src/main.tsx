@@ -1,6 +1,6 @@
 import './favicon'
 import { catalog } from './core/catalog'
-import {commerce,productKey} from './core/commerce'
+import { commerce, productKey } from './core/commerce'
 import { createRoot } from 'react-dom/client'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
@@ -115,7 +115,8 @@ function Scene() {
       const scene = mount(canvas.current, labels.current)
       engine.current = scene
       // mount schedules the first draw before we open the guide.
-      const ready = commerce?.readonly||commerce?.store.site.limited ? 0 : requestAnimationFrame(firstVisit)
+      const ready =
+        commerce?.readonly || commerce?.store.site.limited ? 0 : requestAnimationFrame(firstVisit)
       return () => {
         cancelAnimationFrame(ready)
         engine.current = null
@@ -130,10 +131,17 @@ function Scene() {
     <>
       <canvas ref={canvas} aria-label="Трёхмерная комната" />
       <canvas ref={labels} aria-hidden="true" />
-      {commerce&&<>
-        <div className="asset-loading" role="status">Загружаем модель…</div>
-        <div className="asset-missing" role="alert">Модель недоступна. Проверьте сеть или запросите восстановление версии у компании. <button onClick={()=>engine.current?.retryAssets()}>Повторить загрузку</button></div>
-      </>}
+      {commerce && (
+        <>
+          <div className="asset-loading" role="status">
+            Загружаем модель…
+          </div>
+          <div className="asset-missing" role="alert">
+            Модель недоступна. Проверьте сеть или запросите восстановление версии у компании.{' '}
+            <button onClick={() => engine.current?.retryAssets()}>Повторить загрузку</button>
+          </div>
+        </>
+      )}
       {guide && <Guide guide={guide} previewCamera={engine.current?.previewCamera} />}
       {error && (
         <div className="failure">
@@ -408,7 +416,7 @@ function Tools() {
   )
 }
 function keyboard(e: KeyboardEvent) {
-  if(commerce?.readonly)return
+  if (commerce?.readonly) return
   const s = get(),
     o = selected(s)
   if (
@@ -496,13 +504,26 @@ function App() {
     }
   }, [])
   useKeyboard(s.mobile)
-  if(commerce?.readonly)return <div className="app">
-    <header className="read-tools"><b>{commerce.store.site.name}</b>
-      <button onClick={()=>view('3d')}>3D</button><button onClick={()=>view('plan')}>План</button>
-      <button onClick={()=>action('home')}>Обзор</button><button className="primary" onClick={()=>set({dialog:'Смета'})}>Смета</button>
-    </header>
-    <main><div className="stage"><Scene/></div></main><Dialogs/>
-  </div>
+  if (commerce?.readonly)
+    return (
+      <div className="app">
+        <header className="read-tools">
+          <b>{commerce.store.site.name}</b>
+          <button onClick={() => view('3d')}>3D</button>
+          <button onClick={() => view('plan')}>План</button>
+          <button onClick={() => action('home')}>Обзор</button>
+          <button className="primary" onClick={() => set({ dialog: 'Смета' })}>
+            Смета
+          </button>
+        </header>
+        <main>
+          <div className="stage">
+            <Scene />
+          </div>
+        </main>
+        <Dialogs />
+      </div>
+    )
   const roomNote = s.mobile && !s.full && s.sheet && s.panel === 'Комната' && !s.id
   const right = s.mobile ? s.sheet : !s.compact,
     left = s.panel && (!s.mobile || !right)

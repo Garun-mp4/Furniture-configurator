@@ -1,55 +1,69 @@
 import assert from 'node:assert/strict'
-import {mkdirSync} from 'node:fs'
-import {chromium,type Page} from 'playwright'
-import {provision} from '../server/identity'
-import {URI,type TOTP} from 'otpauth'
-import {server} from '../server/http'
-import {DB} from '../server/db'
-import {config,token} from '../server/config'
-import {runJobs,localInbox} from '../server/jobs'
-const root='artifacts/saas'
-mkdirSync(root,{recursive:true})
-const origin='http://127.0.0.1:3186'
-const db=new DB({...config({FORMA_ENV:'test',FORMA_URL:origin,FORMA_KEY:token()}),file:':memory:'})
-const app=await server(db)
-await app.listen({host:'127.0.0.1',port:3186})
-const browser=await chromium.launch({channel:process.env.CHROME||'chrome'})
-const errors:string[]=[]
-const page=await browser.newPage({viewport:{width:1440,height:940},reducedMotion:'reduce'})
-function watch(p:Page){
+import { mkdirSync } from 'node:fs'
+import { chromium, type Page } from 'playwright'
+import { provision } from '../server/identity'
+import { URI, type TOTP } from 'otpauth'
+import { server } from '../server/http'
+import { DB } from '../server/db'
+import { config, token } from '../server/config'
+import { runJobs, localInbox } from '../server/jobs'
+const root = 'artifacts/saas'
+mkdirSync(root, { recursive: true })
+const origin = 'http://127.0.0.1:3186'
+const db = new DB({
+  ...config({ FORMA_ENV: 'test', FORMA_URL: origin, FORMA_KEY: token() }),
+  file: ':memory:',
+})
+const app = await server(db)
+await app.listen({ host: '127.0.0.1', port: 3186 })
+const browser = await chromium.launch({ channel: process.env.CHROME || 'chrome' })
+const errors: string[] = []
+const page = await browser.newPage({ viewport: { width: 1440, height: 940 }, reducedMotion: 'reduce' })
+function watch(p: Page) {
   p.setDefaultTimeout(9000)
-  p.on('dialog',d=>d.accept())
-  p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
-  p.on('response',r=>{if(r.status()>=400&&r.status()!==401)console.log(r.status(),new URL(r.url()).pathname)})
-  p.on('console',m=>{if(m.type()==='error'&&!m.text().includes('401')){console.log(m.text().slice(0,200));errors.push(m.text())}})
+  p.on('dialog', (d) => d.accept())
+  p.on('pageerror', (e) => {
+    errors.push(e.message)
+    console.error(e.message)
+  })
+  p.on('response', (r) => {
+    if (r.status() >= 400 && r.status() !== 401) console.log(r.status(), new URL(r.url()).pathname)
+  })
+  p.on('console', (m) => {
+    if (m.type() === 'error' && !m.text().includes('401')) {
+      console.log(m.text().slice(0, 200))
+      errors.push(m.text())
+    }
+  })
 }
 watch(page)
-const button=(name:string,p=page)=>p.getByRole('button',{name,exact:true})
-const click=(name:string,p=page)=>button(name,p).click()
-const fill=(name:string,value:string,p=page)=>p.getByLabel(name,{exact:true}).fill(value)
-async function shot(name:string,p=page){
-  await p.evaluate(()=>document.fonts.ready)
-  await p.screenshot({path:root+'/'+name+'.png'})
-  const flow=await p.evaluate(()=>[innerWidth,document.documentElement.scrollWidth])
-  assert(flow[0]>=flow[1],name+' overflow '+flow)
+const button = (name: string, p = page) => p.getByRole('button', { name, exact: true })
+const click = (name: string, p = page) => button(name, p).click()
+const fill = (name: string, value: string, p = page) => p.getByLabel(name, { exact: true }).fill(value)
+async function shot(name: string, p = page) {
+  await p.evaluate(() => document.fonts.ready)
+  await p.screenshot({ path: root + '/' + name + '.png' })
+  const flow = await p.evaluate(() => [innerWidth, document.documentElement.scrollWidth])
+  assert(flow[0] >= flow[1], name + ' overflow ' + flow)
 }
-async function code(type:string){
+async function code(type: string) {
   await runJobs(db)
-  const value=localInbox(db).find(x=>x.type===type)?.code
+  const value = localInbox(db).find((x) => x.type === type)?.code
   assert(value)
   return value
 }
-try{
-  await page.goto(origin+'/business')
+try {
+  await page.goto(origin + '/business')
   await page.getByText('Создать витрину').waitFor()
   await shot('business')
   await page.getByText('Создать витрину').click()
-  const email='join@example.test'
-  await fill('Электронная почта',email);await fill('Пароль',token())
+  const email = 'join@example.test'
+  await fill('Электронная почта', email)
+  await fill('Пароль', token())
   await page.getByLabel('Принимаю условия сервиса').check()
   await page.getByLabel('Согласен на обработку данных для регистрации').check()
   await click('Зарегистрироваться')
-  await fill('Название компании','Мастерская дерева')
+  await fill('Название компании', 'Мастерская дерева')
   await page.getByPlaceholder('mebel').fill('master-test')
   await page.getByRole('checkbox').check()
   await click('Сохранить и продолжить')
@@ -57,33 +71,37 @@ try{
   await click('Подтвердить контакты')
   await click('Отправить письмо')
   await page.getByLabel('Код из письма').waitFor()
-  await fill('Код из письма',await code('mail'))
+  await fill('Код из письма', await code('mail'))
   await click('Подтвердить')
   await button('Изменить').first().waitFor()
-  await fill('Телефон +7','+79001112233')
+  await fill('Телефон +7', '+79001112233')
   await click('Получить SMS')
   await page.getByLabel('Код из SMS').waitFor()
-  await fill('Код из SMS',await code('sms'))
+  await fill('Код из SMS', await code('sms'))
   await click('Подтвердить')
   await button('Изменить').nth(1).waitFor()
   await click('Настройка витрины')
-  await fill('Рабочий телефон','+79001112233')
-  await fill('Почта для клиентов',email)
-  await click('Далее');await click('Добавить зону')
+  await fill('Рабочий телефон', '+79001112233')
+  await fill('Почта для клиентов', email)
   await click('Далее')
-  await fill('Согласие на обработку персональных данных','Тестовое согласие на обработку для расчёта мебели')
-  await fill('Политика конфиденциальности','Локальная проверка согласия без реальных данных')
+  await click('Добавить зону')
+  await click('Далее')
+  await fill(
+    'Согласие на обработку персональных данных',
+    'Тестовое согласие на обработку для расчёта мебели',
+  )
+  await fill('Политика конфиденциальности', 'Локальная проверка согласия без реальных данных')
   await page.getByText('Черновик сохранён').waitFor()
   await page.reload()
-  assert.equal(await page.getByLabel('Рабочий телефон').inputValue(),'+79001112233')
+  assert.equal(await page.getByLabel('Рабочий телефон').inputValue(), '+79001112233')
   await click('Каталог и цены')
   await shot('catalog')
   await click('Создать товар')
-  await page.getByLabel('Цена, ₽',{exact:true}).fill('48000')
+  await page.getByLabel('Цена, ₽', { exact: true }).fill('48000')
   await click('Проверить цену')
-  await page.getByText('48 000 ₽',{exact:false}).first().waitFor()
+  await page.getByText('48 000 ₽', { exact: false }).first().waitFor()
   await click('Сделать доступным')
-  await page.getByText('Все товары',{exact:true}).waitFor({state:'hidden'})
+  await page.getByText('Все товары', { exact: true }).waitFor({ state: 'hidden' })
   await click('Настройка витрины')
   await click('К проверке')
   await click('Проверить ещё раз')
@@ -93,43 +111,54 @@ try{
   await page.getByText('Перейти на сайт').waitFor()
   await click('Обзор')
   await shot('office')
-  await page.goto(origin+'/s/master-test')
+  await page.goto(origin + '/s/master-test')
   await page.locator('h1').waitFor()
-  await page.waitForFunction(()=>document.querySelector<HTMLCanvasElement>('canvas')?.style.opacity==='1')
+  await page.waitForFunction(
+    () => document.querySelector<HTMLCanvasElement>('canvas')?.style.opacity === '1',
+  )
   await shot('shop')
-  for(const [width,height] of [[360,740],[740,360],[768,1024],[1440,940]]){
-    await page.setViewportSize({width,height})
-    await shot('shop-'+width)
+  for (const [width, height] of [
+    [360, 740],
+    [740, 360],
+    [768, 1024],
+    [1440, 940],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await shot('shop-' + width)
   }
-  async function send(p:Page,phone:string,before:number){
-    await click('Получить точный расчёт',p)
-    await p.getByLabel('Где установить или доставить мебель').selectOption({index:1})
-    await fill('Телефон',phone,p)
+  async function send(p: Page, phone: string, before: number) {
+    await click('Получить точный расчёт', p)
+    await p.getByLabel('Где установить или доставить мебель').selectOption({ index: 1 })
+    await fill('Телефон', phone, p)
     await p.getByLabel('Согласен на обработку данных для расчёта проекта').check()
-    await shot('request-'+before,p)
-    await click('Получить код',p)
+    await shot('request-' + before, p)
+    await click('Получить код', p)
     await p.getByLabel('Код из SMS').waitFor()
-    await fill('Код из SMS',await code('sms'),p)
-    await click('Подтвердить номер',p)
-    await button('Отправить проект в Мастерская дерева',p).waitFor()
-    assert.equal(db.value('SELECT count(*) FROM leads'),before)
-    await click('Отправить проект в Мастерская дерева',p)
+    await fill('Код из SMS', await code('sms'), p)
+    await click('Подтвердить номер', p)
+    await button('Отправить проект в Мастерская дерева', p).waitFor()
+    assert.equal(db.value('SELECT count(*) FROM leads'), before)
+    await click('Отправить проект в Мастерская дерева', p)
     await p.getByText('Проект отправлен').waitFor()
-    assert.equal(db.value('SELECT count(*) FROM leads'),before+1)
+    assert.equal(db.value('SELECT count(*) FROM leads'), before + 1)
   }
-  await page.locator('[data-kind=hero]').getByRole('button',{name:'Орех'}).click()
+  await page.locator('[data-kind=hero]').getByRole('button', { name: 'Орех' }).click()
   await page.locator('[data-kind=hero]').getByRole('slider').press('ArrowRight')
-  await page.locator('[data-kind=hero]').getByRole('link',{name:'Рассчитать в 3D'}).click()
+  await page.locator('[data-kind=hero]').getByRole('link', { name: 'Рассчитать в 3D' }).click()
   await click('Пропустить')
   await click('Добавить в комнату')
-  await page.getByText('48 000 ₽',{exact:false}).first().waitFor()
+  await page.getByText('48 000 ₽', { exact: false }).first().waitFor()
   await shot('tenant-editor')
   await page.getByTitle('Предварительная смета').click()
-  await send(page,'+79259990001',0)
-  const project=JSON.parse(db.value<string>('SELECT project FROM projects'))
-  assert.equal(project.items[0].body,'walnut')
-  assert.equal(project.items[0].w,1801)
-  const mobile=await browser.newPage({viewport:{width:360,height:740},isMobile:true,hasTouch:true})
+  await send(page, '+79259990001', 0)
+  const project = JSON.parse(db.value<string>('SELECT project FROM projects'))
+  assert.equal(project.items[0].body, 'walnut')
+  assert.equal(project.items[0].w, 1801)
+  const mobile = await browser.newPage({
+    viewport: { width: 360, height: 740 },
+    isMobile: true,
+    hasTouch: true,
+  })
   watch(mobile)
   await mobile.addInitScript(`{
     const orig=HTMLCanvasElement.prototype.getContext
@@ -137,13 +166,13 @@ try{
       return type==='webgl2'?null:Reflect.apply(orig,this,[type,...args])
     }
   }`)
-  await mobile.goto(origin+'/s/master-test/edit')
-  await mobile.getByText('Расчёт без 3D',{exact:false}).waitFor()
-  await send(mobile,'+79259990002',1)
+  await mobile.goto(origin + '/s/master-test/edit')
+  await mobile.getByText('Расчёт без 3D', { exact: false }).waitFor()
+  await send(mobile, '+79259990002', 1)
   await mobile.close()
   console.log('PASS commercial WebGL and no-WebGL intake, independent confirmation and submit')
-  const id=db.value<string>('SELECT id FROM companies')
-  await page.goto(origin+'/app?company='+id+'&tab=leads')
+  const id = db.value<string>('SELECT id FROM companies')
+  await page.goto(origin + '/app?company=' + id + '&tab=leads')
   await page.locator('tbody button').first().waitFor()
   await shot('inbox')
   await click('Воронка')
@@ -151,62 +180,78 @@ try{
   await page.getByText('Тест · место учтено').waitFor()
   await shot('manager')
   await page.getByLabel('Этап сделки').selectOption('measure')
-  await fill('Заметка команды','Замер согласован')
+  await fill('Заметка команды', 'Замер согласован')
   await click('Сохранить изменения')
   await page.getByText('Карточка обновлена').waitFor()
   await click('Создать ссылку только для чтения')
   await button('Копировать ссылку').waitFor()
   await click('Отозвать ссылку')
-  await page.getByText('Отозвать ссылку').waitFor({state:'hidden'})
+  await page.getByText('Отозвать ссылку').waitFor({ state: 'hidden' })
   await click('Аналитика')
   await page.locator('.pf-metric').first().waitFor()
   await shot('analytics')
-  const operator='control@example.test',pass=token(),setup=await provision(db,operator,pass)
-  const totp=URI.parse(setup.uri) as TOTP
-  await page.goto(origin+'/control')
-  await fill('Электронная почта',operator);await fill('Пароль',pass);await fill('Код из приложения',totp.generate())
+  const operator = 'control@example.test',
+    pass = token(),
+    setup = await provision(db, operator, pass)
+  const totp = URI.parse(setup.uri) as TOTP
+  await page.goto(origin + '/control')
+  await fill('Электронная почта', operator)
+  await fill('Пароль', pass)
+  await fill('Код из приложения', totp.generate())
   await click('Войти')
   await button('Компании').waitFor()
   await shot('control')
-  await click('Компании');await click('Мастерская дерева')
+  await click('Компании')
+  await click('Мастерская дерева')
   await page.getByText('Заявки и квота').waitFor()
-  const card=await page.locator('body').innerText()
-  assert(!card.includes('+79259990002')&&card.includes('•••'))
+  const card = await page.locator('body').innerText()
+  assert(!card.includes('+79259990002') && card.includes('•••'))
   await shot('company')
-  console.log('PASS manager, lead history, analytics, share and revoke, TOTP login and masked company card')
-  const cabinet=origin+'/app?company='+id+'&tab=billing'
-  await page.goto(origin+'/s/master-test/form')
-  await send(page,'+79259990003',2)
+  console.log(
+    'PASS manager, lead history, analytics, share and revoke, TOTP login and masked company card',
+  )
+  const cabinet = origin + '/app?company=' + id + '&tab=billing'
+  await page.goto(origin + '/s/master-test/form')
+  await send(page, '+79259990003', 2)
   await page.reload()
-  await page.getByText('Приём проектов временно приостановлен.',{exact:false}).first().waitFor()
-  assert.equal(await page.getByLabel('Телефон',{exact:true}).count(),0)
-  assert.equal(db.value('SELECT sum(delta) FROM quota'),3)
+  await page.getByText('Приём проектов временно приостановлен.', { exact: false }).first().waitFor()
+  assert.equal(await page.getByLabel('Телефон', { exact: true }).count(), 0)
+  assert.equal(db.value('SELECT sum(delta) FROM quota'), 3)
   await shot('limited')
   await page.goto(cabinet)
   await button('Оплатить месяц').waitFor()
   await shot('billing')
   await click('Оплатить месяц')
-  const agreement=page.getByRole('dialog')
-  assert.equal(await agreement.getByRole('checkbox').nth(1).isChecked(),false)
+  const agreement = page.getByRole('dialog')
+  assert.equal(await agreement.getByRole('checkbox').nth(1).isChecked(), false)
   await agreement.getByRole('checkbox').first().check()
   await click('Оплатить один раз')
   await page.getByText('Вернуться без подтверждения').click()
   await page.getByText('Продолжить оплату').waitFor()
-  assert.equal(db.value('SELECT paid_once FROM companies'),0)
+  assert.equal(db.value('SELECT paid_once FROM companies'), 0)
   await page.getByText('Продолжить оплату').click()
   await click('Подтвердить в тесте')
-  await page.getByText('Оплачено до',{exact:false}).first().waitFor()
-  assert.equal(db.value('SELECT paid_once FROM companies'),1)
-  await page.goto(origin+'/s/master-test/form')
-  await send(page,'+79259990004',3)
-  assert.equal(db.value('SELECT sum(delta) FROM quota'),3)
-  await page.goto(origin+'/control?tab=finance')
+  await page.getByText('Оплачено до', { exact: false }).first().waitFor()
+  assert.equal(db.value('SELECT paid_once FROM companies'), 1)
+  await page.goto(origin + '/s/master-test/form')
+  await send(page, '+79259990004', 3)
+  assert.equal(db.value('SELECT sum(delta) FROM quota'), 3)
+  await page.goto(origin + '/control?tab=finance')
   await page.getByText('Сверить с магазином').waitFor()
   await shot('finance')
-  console.log('PASS exactly three free leads, false browser return, successful local payment, fourth lead, owner finance')
-  assert.deepEqual(errors,[])
-  console.log('PASS registration, OTP, resume, tested price, publication, storefront WebGL, widths 360–1440')
-}catch(e){
-  console.log((await page.locator('body').innerText()).slice(0,1000));await page.screenshot({path:root+'/failed.png'})
+  console.log(
+    'PASS exactly three free leads, false browser return, successful local payment, fourth lead, owner finance',
+  )
+  assert.deepEqual(errors, [])
+  console.log(
+    'PASS registration, OTP, resume, tested price, publication, storefront WebGL, widths 360–1440',
+  )
+} catch (e) {
+  console.log((await page.locator('body').innerText()).slice(0, 1000))
+  await page.screenshot({ path: root + '/failed.png' })
   throw e
-}finally{await browser.close();await app.close();db.close()}
+} finally {
+  await browser.close()
+  await app.close()
+  db.close()
+}
