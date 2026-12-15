@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { usePeriod } from './PeriodFields'
 import { date, money, useQuery } from './api'
 import { Check, Field, Loading, Metric, Select } from './common'
 import { utcTime, csv } from './reportUtils'
@@ -190,13 +191,15 @@ export function Finance(p: PanelProps & { filter: string }) {
     [q, search] = useState(''),
     [from, start] = useState(''),
     [to, end] = useState('')
+  const range = usePeriod(zone, from, to)
   if (!d) return <Loading error={error} retry={refresh} />
   const rows = d.payments.filter(
     (r) =>
       (!company || r.company === company) &&
       (!type || r.type === type) &&
-      (!from || r.created >= utcTime(from + 'T00:00', zone)) &&
-      (!to || r.created < utcTime(to + 'T23:59', zone) + 60000) &&
+      !range.error &&
+      r.created >= range.first &&
+      r.created <= range.last &&
       [r.id, r.external, r.reference, r.description]
         .join(' ')
         .toLowerCase()
@@ -303,15 +306,16 @@ export function Finance(p: PanelProps & { filter: string }) {
         </div>
         <div className="pf-toolbar">
           <Field label="Счёт или номер операции" type="search" value={q} on={search} />
-          <Field label="Создан с" type="date" value={from} on={start} />
-          <Field label="По дату" type="date" value={to} on={end} />
+          {range.fields(start, end, 'Создан с')}
         </div>
-        <p>
-          Поступления по выбранным счетам за вычетом возвратов ·{' '}
-          {money(rows.reduce((s, r) => s + (r.confirmed ? r.amount - r.refunded : 0), 0))}
-        </p>
+        {range.message || (
+          <p>
+            Поступления по выбранным счетам за вычетом возвратов ·{' '}
+            {money(rows.reduce((s, r) => s + (r.confirmed ? r.amount - r.refunded : 0), 0))}
+          </p>
+        )}
       </div>
-      {rows.length ? (
+      {range.error ? null : rows.length ? (
         rows.map((r) => <Transaction key={r.id} p={p} row={r} />)
       ) : (
         <p>Здесь пока нет операций</p>

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { usePeriod } from './PeriodFields'
 import { ArrowLeft, Download, FileText, Search } from 'lucide-react'
 import { download } from '../core/storage'
 import { finishes, type Project } from '../core/model'
@@ -106,6 +107,7 @@ export function Leads({ w }: { w: Workplace }) {
   const [from, start] = useState(''),
     [to, end] = useState(''),
     [board, toggle] = useState(false)
+  const range = usePeriod(w.data.company.timezone, from, to)
   const q = useQuery<Lead[]>(w.path + '/leads')
   if (id)
     return (
@@ -130,8 +132,9 @@ export function Leads({ w }: { w: Workplace }) {
       (!stage || l.stage === stage) &&
       (!manager || l.manager === manager) &&
       (!source || source === l.source) &&
-      (!from || l.created >= utcTime(from + 'T00:00', zone)) &&
-      (!to || l.created < utcTime(to + 'T23:59', zone) + 60000) &&
+      !range.error &&
+      l.created >= range.first &&
+      l.created <= range.last &&
       [l.customer.name, l.city, l.customer.phone, l.id]
         .join(' ')
         .toLowerCase()
@@ -173,10 +176,10 @@ export function Leads({ w }: { w: Workplace }) {
           <Select label="Источник" value={source} options={{ '': 'Все', ...sources }} on={via} />
         </div>
         <div className="pf-toolbar">
-          <Field type="date" label="С даты" value={from} on={start} />
-          <Field type="date" label="По дату" value={to} on={end} />
+          {range.fields(start, end)}
           <Select label="Менеджер" options={{ '': 'Все', ...staff }} value={manager} on={assign} />
         </div>
+        {range.message}
         <div className="pf-row between">
           <div className="pf-segments">
             <button aria-pressed={!board} onClick={() => toggle(false)}>
@@ -186,7 +189,7 @@ export function Leads({ w }: { w: Workplace }) {
               Воронка
             </button>
           </div>
-          <span>{rows.length} обращений</span>
+          {!range.error && <span>{rows.length} обращений</span>}
           <button onClick={q.refresh}>Обновить</button>
           {owner && (
             <button disabled={!rows.length} onClick={exportRows}>
@@ -196,7 +199,7 @@ export function Leads({ w }: { w: Workplace }) {
           )}
         </div>
       </div>
-      {!rows.length ? (
+      {range.error ? null : !rows.length ? (
         <div className="pf-card">
           <h2>Нет заявок по этим условиям</h2>
           <p>Новые проекты появятся здесь после подтверждения телефона и отправки.</p>

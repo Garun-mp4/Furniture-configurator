@@ -474,6 +474,7 @@ export function leadRoutes(app: FastifyInstance, db: DB) {
         stage: z.string().optional(),
       })
       .parse(req.query)
+    ensure(q.from === undefined || q.to === undefined || q.from <= q.to, 'Начальная дата позже конечной')
     let query =
       'SELECT l.*,(SELECT count(*) FROM projects p WHERE p.company=l.company AND p.lead=l.id) AS versions FROM leads l WHERE company=? AND deleted IS NULL AND created BETWEEN ? AND ?'
     const args: (string | number)[] = [c.id, q.from ?? 0, q.to ?? db.now]

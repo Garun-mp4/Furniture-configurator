@@ -91,6 +91,7 @@ export function reports(app: FastifyInstance, db: DB) {
         device: z.string().optional(),
       })
       .parse(req.query)
+    ensure(to === undefined || from <= to, 'Начальная дата позже конечной')
     const timezone = decode<Draft>(c.draft).timezone
     const events = db
       .all<{
@@ -155,11 +156,21 @@ export function reports(app: FastifyInstance, db: DB) {
         }
       }
     }
-    const group = (fn: (r: (typeof rows)[number]) => string) =>
-      [...new Set(rows.map(fn).filter(Boolean))].map((k) => {
-        const list = rows.filter((e) => fn(e) === k)
-        return { key: k, sessions: distinct(list), totals: count(list) }
-      })
+    const group = (fn: (r: (typeof rows)[number]) => string) => {
+      const groups = new Map<string, typeof rows>()
+      for (const row of rows) {
+        const key = fn(row)
+        if (!key) continue
+        const list = groups.get(key)
+        if (list) list.push(row)
+        else groups.set(key, [row])
+      }
+      return Array.from(groups, ([key, list]) => ({
+        key,
+        sessions: distinct(list),
+        totals: count(list),
+      }))
+    }
     const fmt = new Intl.DateTimeFormat('sv-SE', { timeZone: timezone, dateStyle: 'short' })
     return {
       totals: count(rows),

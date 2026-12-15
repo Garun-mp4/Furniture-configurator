@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
+import { usePeriod } from './PeriodFields'
 import { api, date, useQuery, type Workplace } from './api'
 import { labelAmount } from './schema'
-import { devices, jobs, labels, rejection, sources, utcTime } from './reportUtils'
+import { devices, jobs, labels, rejection, sources } from './reportUtils'
 import { Field, Loading, Metric, Select } from './common'
 type Group = { key: string; sessions: number; totals: Record<string, number> }
 type Report = {
@@ -29,9 +30,10 @@ export function Reports({ w }: { w: Workplace }) {
     [device, pick] = useState('')
   const args = new URLSearchParams({ source, product, device })
   const zone = w.data.company.timezone
-  if (from) args.set('from', String(utcTime(from + 'T00:00', zone)))
-  if (to) args.set('to', String(utcTime(to + 'T23:59', zone) + 59999))
-  const q = useQuery<Report>(w.path + '/report?' + args)
+  const range = usePeriod(zone, from, to)
+  if (from) args.set('from', String(range.first))
+  if (to) args.set('to', String(range.last))
+  const q = useQuery<Report>(range.error ? '' : w.path + '/report?' + args)
   const data = q.data
   const chart = (name: string, groups: Group[], names: Record<string, string>) => (
     <section className="pf-card pf-stack" key={name}>
@@ -69,8 +71,7 @@ export function Reports({ w }: { w: Workplace }) {
     <div className="pf-stack">
       <section className="pf-card pf-stack">
         <div className="pf-toolbar">
-          <Field type="date" label="С даты" value={from} on={start} />
-          <Field type="date" label="По дату" value={to} on={end} />
+          {range.fields(start, end)}
           <Select label="Источник" value={source} on={via} options={{ '': 'Все', ...sources }} />
           <Select label="Устройство" value={device} on={pick} options={{ '': 'Все', ...devices }} />
           <Select
@@ -83,9 +84,10 @@ export function Reports({ w }: { w: Workplace }) {
             }}
           />
         </div>
+        {range.message}
         <small>Время компании · {zone}. Тестовые запросы из предпросмотра в отчёт не включены.</small>
       </section>
-      {!data ? (
+      {range.error ? null : !data ? (
         <Loading error={q.error} retry={q.refresh} />
       ) : (
         <>
