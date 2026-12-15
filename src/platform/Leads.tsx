@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useListHistory } from './listHistory'
 import { usePeriod } from './PeriodFields'
 import { ArrowLeft, Download, FileText, Search } from 'lucide-react'
 import { download } from '../core/storage'
@@ -98,31 +99,45 @@ function clientSummary(row: Entry) {
     (q.partial ? 'Известная часть ' : 'Предварительно ') + labelAmount(q.total),
   ].join('\n')
 }
-export function Leads({ w }: { w: Workplace }) {
-  const [id, show] = useState(''),
-    [search, set] = useState(() => /^#ref-([a-f0-9]{8})$/.exec(location.hash)?.[1] || ''),
-    [manager, assign] = useState(''),
-    [stage, filter] = useState(''),
-    [source, via] = useState('')
-  const [from, start] = useState(''),
-    [to, end] = useState(''),
-    [board, toggle] = useState(false)
-  const range = usePeriod(w.data.company.timezone, from, to)
-  const q = useQuery<Lead[]>(w.path + '/leads')
+export function Leads({ w, hash, open }: { w: Workplace; hash: string; open: (id: string) => void }) {
+  const id = /^#lead-([a-f0-9]{32})$/.exec(hash)?.[1]
   if (id)
     return (
       <Card
         key={id}
         w={w}
         id={id}
-        show={show}
+        show={open}
         back={() => {
-          show('')
-          q.refresh()
+          const depth = history.state?.leadDepth
+          if (depth) history.go(-depth)
+          else w.go('leads')
           w.refresh()
         }}
       />
     )
+  return <LeadList w={w} open={open} refId={/^#ref-([a-f0-9]{8})$/.exec(hash)?.[1] || ''} />
+}
+function LeadList({ w, open, refId }: { w: Workplace; open: (id: string) => void; refId: string }) {
+  const q = useQuery<Lead[]>(w.path + '/leads')
+  const { initial, remember } = useListHistory(
+    w.profile.sessions,
+    w.path + '/leads',
+    { search: refId, manager: '', stage: '', source: '', from: '', to: '', board: false },
+    !!q.data,
+  )
+  const [search, set] = useState(initial.search),
+    [manager, assign] = useState(initial.manager),
+    [stage, filter] = useState(initial.stage),
+    [source, via] = useState(initial.source),
+    [from, start] = useState(initial.from),
+    [to, end] = useState(initial.to),
+    [board, toggle] = useState(initial.board)
+  const range = usePeriod(w.data.company.timezone, from, to)
+  function show(id: string) {
+    remember({ search, manager, stage, source, from, to, board }, id)
+    open(id)
+  }
   if (!q.data) return <Loading error={q.error} retry={q.refresh} />
   const staff = managers(w),
     zone = w.data.company.timezone,
@@ -214,7 +229,7 @@ export function Leads({ w }: { w: Workplace }) {
                   {name} · {list.length}
                 </h3>
                 {list.map((l) => (
-                  <button key={l.id} onClick={() => show(l.id)}>
+                  <button key={l.id} data-row={l.id} onClick={() => show(l.id)}>
                     <b>
                       № {l.id.slice(0, 8)} · {l.customer.name || l.customer.phone}
                     </b>
@@ -240,7 +255,7 @@ export function Leads({ w }: { w: Workplace }) {
               {rows.map((l) => (
                 <tr key={l.id}>
                   <td>
-                    <button className="pf-link" onClick={() => show(l.id)}>
+                    <button className="pf-link" data-row={l.id} onClick={() => show(l.id)}>
                       № {l.id.slice(0, 8)}
                     </button>
                     <small>{date(l.created, zone)}</small>

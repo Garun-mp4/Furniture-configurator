@@ -47,6 +47,7 @@ import { csv, disputes, jobs, sources, stages, utcTime } from './reportUtils'
 import { Finance } from './Finance'
 import { Production } from './Production'
 import { download } from '../core/storage'
+import { useListHistory } from './listHistory'
 
 const sections = {
   dashboard: ['Обзор', ChartPie],
@@ -320,7 +321,7 @@ function Overview(p: Props) {
 export function Name({ p, id }: { p: Props; id: string }) {
   const c = p.data.list.find((c) => c.id === id)
   return c ? (
-    <button className="pf-link" onClick={() => p.card(id)}>
+    <button className="pf-link" data-row={id} onClick={() => p.card(id)}>
       {c.name}
     </button>
   ) : (
@@ -329,8 +330,19 @@ export function Name({ p, id }: { p: Props; id: string }) {
 }
 function Directory(p: Props & { filter: string }) {
   const rules = options(p.data)
-  const [query, search] = useState(''),
-    [filter, select] = useState(Object.hasOwn(rules, p.filter) ? p.filter : 'all')
+  const { initial, remember } = useListHistory(p.data.sessions, 'companies', {
+    query: '',
+    filter: p.filter,
+  })
+  const [query, search] = useState(initial.query),
+    [filter, select] = useState(Object.hasOwn(rules, initial.filter) ? initial.filter : 'all')
+  const directory = {
+    ...p,
+    card: (id: string) => {
+      remember({ query, filter }, id)
+      p.card(id)
+    },
+  }
   const rows = p.data.list.filter(
     (c) =>
       rules[filter][1](c) &&
@@ -408,7 +420,7 @@ function Directory(p: Props & { filter: string }) {
               {rows.map((c) => (
                 <tr key={c.id}>
                   <td>
-                    <Name p={p} id={c.id} />
+                    <Name p={directory} id={c.id} />
                     <small>{c.slug}</small>
                   </td>
                   <td>

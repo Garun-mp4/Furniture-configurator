@@ -71,7 +71,7 @@ export function Office({ info }: { info: Info }) {
         done={() => {
           const params = new URLSearchParams(location.search)
           const company = params.get('company') || ''
-          const ref = /^#ref-[a-f0-9]{8}$/.test(location.hash) ? location.hash : ''
+          const ref = /^#(?:ref-[a-f0-9]{8}|lead-[a-f0-9]{32})$/.test(location.hash) ? location.hash : ''
           const target = params.get('tab') || ''
           history.replaceState(
             null,
@@ -151,7 +151,8 @@ function Workspace({
   const path = 'team/' + id
   const { data, error, refresh } = useQuery<Dash>(path)
   const task = useAction()
-  const [tab, move] = useState(new URLSearchParams(location.search).get('tab') || 'home')
+  const [route, move] = useState(() => new URL(location.href))
+  const tab = route.searchParams.get('tab') || 'home'
   const [draft, setDraft] = useState<Draft>()
   const [saveError, setError] = useState(''),
     [status, statusSet] = useState('')
@@ -183,7 +184,7 @@ function Workspace({
     }
   }, [])
   useEffect(() => {
-    const back = () => move(new URLSearchParams(location.search).get('tab') || 'home')
+    const back = () => move(new URL(location.href))
     window.addEventListener('popstate', back)
     return () => window.removeEventListener('popstate', back)
   }, [])
@@ -241,10 +242,15 @@ function Workspace({
     clearTimeout(state.timer)
     state.timer = window.setTimeout(() => flush().catch(() => {}), 700)
   }
-  function go(next: string) {
+  function go(next: string, lead = '') {
     if (!Object.hasOwn(tabs, next)) return
-    move(next)
-    history.pushState(null, '', appUrl(id, next))
+    const depth = lead && tab === 'leads' ? (history.state?.leadDepth ?? 0) + 1 : 0
+    history.pushState(
+      depth ? { leadDepth: depth } : null,
+      '',
+      appUrl(id, next) + (lead ? '#lead-' + lead : ''),
+    )
+    move(new URL(location.href))
     window.scrollTo(0, 0)
     task.clear()
   }
@@ -273,7 +279,7 @@ function Workspace({
     billing: () => <Billing w={w} />,
     services: () => <Services w={w} />,
     privacy: () => <Privacy w={w} />,
-    leads: () => <Leads w={w} />,
+    leads: () => <Leads key={route.hash} w={w} hash={route.hash} open={(lead) => go('leads', lead)} />,
     analytics: () => <Reports w={w} />,
     connections: () => <Connections w={w} />,
     home: () => <Home w={w} />,
