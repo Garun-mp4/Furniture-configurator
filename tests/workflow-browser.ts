@@ -25,6 +25,13 @@ p.setDefaultTimeout(7500)
 const list = origin + '/app?company=' + shop.id + '&tab=leads'
 async function checkDates(tab: string) {
   const start = label(tab === 'finance' ? 'Создан с' : 'С даты')
+  await start.focus()
+  await p.keyboard.press('1')
+  await p.keyboard.press('3')
+  await p.keyboard.press('Tab')
+  await p.getByRole('alert').filter({ hasText: 'Введите дату полностью' }).waitFor()
+  assert(await start.evaluate((el) => (el as HTMLInputElement).validity.badInput))
+  if (tab !== 'analytics') assert(await p.getByRole('button', { name: /Скачать CSV/ }).isDisabled())
   await start.fill('2028-03-13')
   await label('По дату').fill('2028-03-06')
   await p.getByRole('alert').filter({ hasText: 'Начальная дата' }).waitFor()
