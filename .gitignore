@@ -9,3 +9,6 @@ test-results/
 !.env.example
 *.sqlite*
 *.backup
+*.forma-vault
+*.forma-journal
+*.recovery-lock

@@ -22,7 +22,7 @@ import {day,minute} from './config'
 import type {Draft} from '../src/platform/schema'
 
 declare module 'fastify' {
-  interface FastifyRequest { storefront: string|null }
+  interface FastifyRequest { storefront: string|null;accounted:string|null;payloadBytes:number }
 }
 export function storefront(db:DB,req:FastifyRequest) {
   const {slug}=z.object({slug:z.string().max(40)}).parse(req.params)
@@ -30,6 +30,7 @@ export function storefront(db:DB,req:FastifyRequest) {
   ensure(id&&(!req.storefront||req.storefront===id),'Сайт не найден',404)
   const c=db.company(id)
   ensure(access(db,c).visible,'Сайт не найден',404)
+  req.accounted=c.id
   return c
 }
 export const siteOrigin=primaryUrl
@@ -109,12 +110,14 @@ function hostContext(db:DB,req:FastifyRequest) {
   ensure(tenant,'Неизвестный адрес',404)
   const c=db.company(tenant)
   ensure(access(db,c).visible,'Сайт недоступен',404)
-  req.storefront=c.id
+  req.storefront=req.accounted=c.id
   ensure(path.startsWith('/api/store/'+c.slug+'/')||/^\/(?:assets|models|interiors|page)\//.test(path)||['/','/robots.txt','/sitemap.xml','/edit','/embed','/form','/privacy','/floor.jpg','/forest.hdr','/mark.svg','/mark-light.svg','/favicon.ico','/widget.js'].includes(path),'Недоступно на этой витрине',404)
 }
 export async function server(db:DB,root=resolve('dist')){
   const app=Fastify({logger:false,trustProxy:db.cfg.trustProxy,bodyLimit:2_000_000,requestTimeout:30000})
   app.decorateRequest('storefront',null)
+  app.decorateRequest('accounted',null)
+  app.decorateRequest('payloadBytes',0)
   await app.register(cookie)
   app.addHook('onRequest',async(req,res)=>{
     res.header('X-Content-Type-Options','nosniff').header('Referrer-Policy','no-referrer')
@@ -129,12 +132,18 @@ export async function server(db:DB,root=resolve('dist')){
     }
     if(req.url.startsWith('/api/'))db.limit('http:'+req.ip,1200,minute)
   })
+  app.addHook('onSend',async(req,_res,payload)=>{
+    if(req.accounted)req.payloadBytes=typeof payload==='string'?Buffer.byteLength(payload):Buffer.isBuffer(payload)?payload.length:0
+    return payload
+  })
   app.addHook('onResponse',async(req,res)=>{
     const path=req.routeOptions.url
-    if(path?.startsWith('/api/')){
-      const p=req.params as Record<string,string>|undefined
-      const company=req.storefront||(p?.company&&/^[a-f0-9]{32}$/.test(p.company)?p.company:p?.slug?db.value<string>('SELECT id FROM companies WHERE slug=?',p.slug):'')
-      db.metric(company||'',path,Math.ceil(res.elapsedTime),res.statusCode>=400)
+    // The tenant can only be set by a verified host, membership, published page or narrow link.
+    const company=req.accounted&&db.one('SELECT 1 FROM companies WHERE id=? AND deleted IS NULL',req.accounted)?req.accounted:''
+    if(path?.startsWith('/api/'))db.metric(company,path,Math.ceil(res.elapsedTime),res.statusCode>=400)
+    if(company&&req.method!=='HEAD'&&res.statusCode!==304){
+      const size=req.payloadBytes||Number(res.getHeader('content-length'))
+      if(Number.isSafeInteger(size)&&size>0)db.metric(company,'traffic.bytes',size)
     }
   })
   app.setErrorHandler((e:Error & {statusCode?:number},req,res)=>{
@@ -185,6 +194,7 @@ export async function server(db:DB,root=resolve('dist')){
   app.post('/api/preview',async req=>{
     const {key,project}=z.object({key:z.string().length(43),project:z.unknown().optional()}).parse(req.body)
     const {c,row}=resolveLink(db,key,'preview')
+    req.accounted=c.id
     const s=decode<Snapshot>(row.target)
     if(project)return {quote:estimate(db,c,project,s,0).quote}
     return {...publicSite(db,c,s,true,0),grant:mediaGrant(db,row.id)}

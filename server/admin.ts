@@ -3,7 +3,8 @@ import {z} from 'zod'
 import {DB,ensure,json,decode,type Company,type Session} from './db'
 import {operator,mask,idSchema} from './identity'
 import {access,stopRenewal} from './access'
-import {uid,day,hour,minute,policySchema} from './config'
+import {operations} from './operations'
+import {uid,day,minute,policySchema} from './config'
 import {sessions} from './accounts'
 import {notify} from './jobs'
 import type {Draft} from '../src/platform/schema'
@@ -183,25 +184,5 @@ export function controlRoutes(app:FastifyInstance,db:DB){
       FROM disputes d JOIN companies c ON c.id=d.company JOIN leads l ON l.company=d.company AND d.lead=l.id ORDER BY d.created DESC`).map(row=>({
         ...row,comment:db.open(row.comment,'dispute:'+row.id).replace(/(?:\+?\d[\s\-()]*){7,}/g,'[скрыто]').replace(/\S+@\S+/g,'[скрыто]')}))
   })
-  app.get(base+'/ops',async req=>{
-    operator(db,req)
-    return {
-      jobs:db.all("SELECT id,type,company,created,state,due,done,last_error,attempts FROM jobs ORDER BY (state='failed') DESC,created DESC LIMIT 250"),
-      domains:db.all('SELECT host,company,tls,checked,error,verified FROM domains'),
-      metrics:db.all('SELECT company,name,sum(count) AS count,sum(failures) AS failures,max(maximum) AS maximum,round(sum(total)*1.0/sum(count)) AS mean FROM metrics WHERE hour>=? GROUP BY company,name',db.now-day),
-      audit:db.all('SELECT * FROM audit ORDER BY id DESC LIMIT 250'),
-      cap:db.cfg.smsCap, sms:db.value('SELECT count FROM limits WHERE key=? AND expires>?',db.hash('limit','sms:all'),db.now)||0,
-      health:db.value('PRAGMA quick_check(1)'),
-      files:db.all('SELECT company,count(*) AS files,sum(bytes) AS bytes FROM assets GROUP BY company')
-    }
-  })
-  app.post(base+'/retry',async req=>{
-    operator(db,req,true)
-    const {id,reason}=z.object({id:idSchema,reason:reasonSchema}).parse(req.body)
-    const job=db.one('SELECT type,company FROM jobs WHERE id=? AND state=\'failed\'',id)
-    ensure(job&&['mail','webhook','telegram','asset'].includes(job.type),'Это задание нельзя повторить вручную')
-    ensure(db.run("UPDATE jobs SET state='queued',due=?,attempts=0 WHERE id=? AND state='failed' AND payload<>''",db.now,id).changes,'Задание недоступно')
-    db.audit(job.company,'operator','jobs.retry',id,reason)
-    return {ok:true}
-  })
+  operations(app,db)
 }

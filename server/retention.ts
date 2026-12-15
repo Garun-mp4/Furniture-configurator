@@ -75,7 +75,7 @@ export function maintenance(db:DB,force=false){
     db.run("DELETE FROM data_totals WHERE period<? AND kind<>'cash'",db.now-730*day)
     db.run('DELETE FROM submissions WHERE created<?',db.now-7*day)
     db.run('DELETE FROM invites WHERE expires<? OR revoked<? OR used<?',db.now-day,db.now-day,db.now-day)
-    db.run("DELETE FROM jobs WHERE created<? AND state IN ('done','failed') AND id NOT IN (SELECT mail FROM renewal_notices WHERE mail IS NOT NULL AND period_end>?)",db.now-30*day,db.now)
+    db.run("DELETE FROM jobs WHERE created<? AND state IN ('done','failed','skipped') AND id NOT IN (SELECT mail FROM renewal_notices WHERE mail IS NOT NULL AND period_end>?)",db.now-30*day,db.now)
     db.run("UPDATE jobs SET payload='' WHERE state='failed' AND created<?",db.now-7*day)
     db.run('DELETE FROM metrics WHERE hour<?',cutoff)
     db.run('DELETE FROM notices WHERE created<?',cutoff)

@@ -9,6 +9,7 @@ import {mediaGrant} from './assets'
 import {link,resolveLink} from './sites'
 import {member,codeSchema,idSchema,phoneSchema,checkCode,consume,proofOf,sendCode,operator,mask} from './identity'
 import {notify} from './jobs'
+import {forgetChallenge} from './erasure'
 import type {Project} from '../src/core/model'
 import type {Quote} from '../src/platform/schema'
 
@@ -145,7 +146,10 @@ export function intakeRoutes(app:FastifyInstance,db:DB){
     try{return submit(db,c.id,data)}catch(e){
       // A losing last-slot request must not be a second, hidden lead.
       if(e instanceof Failure&&e.status===423){
-        db.run("DELETE FROM challenges WHERE tenant=? AND proof=? AND used IS NULL",c.id,db.hash('proof',data.proof))
+        db.tx(()=>{
+          const id=db.value<string>("SELECT id FROM challenges WHERE tenant=? AND purpose='lead' AND proof=? AND used IS NULL",c.id,db.hash('proof',data.proof))
+          if(id)forgetChallenge(db,id)
+        })
       }
       throw e
     }
@@ -235,6 +239,7 @@ export function leadRoutes(app:FastifyInstance,db:DB){
   app.post('/api/project',async req=>{
     const {key}=z.object({key:z.string().length(43)}).parse(req.body)
     const {c,row}=resolveLink(db,key,'project')
+    req.accounted=c.id
     const {project,quote,site}=projectData(db,c,row.target)
     return {project,quote,site:{...site,grant:mediaGrant(db,row.id)}}
   })

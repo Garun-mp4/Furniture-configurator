@@ -7,6 +7,7 @@ import {startingSite,slugSchema,type Draft} from '../src/platform/schema'
 import {access,checkIdentity,stopRenewal} from './access'
 import {primaryUrl} from './domains'
 import {validateSite} from './sites'
+import {markRemoved} from './erasure'
 
 const credentials=z.object({email:emailSchema,password:passwordSchema})
 const confirmation=z.object({id:idSchema,code:codeSchema})
@@ -61,6 +62,7 @@ export function identityRoutes(app:FastifyInstance,db:DB){
       ensure(db.run('UPDATE users SET password=?,email_ok=1,changed=? WHERE id=? AND email=? AND password=?',pass,db.now,u.id,email,u.password).changes,'Повторите вход',409)
       db.run("DELETE FROM sessions WHERE user_id=? AND realm='business'",u.id)
       db.audit(null,u.id,'password.reset',u.id,'Восстановление по email')
+      markRemoved(db,'profile','',u.id)
     })
     return {ok:true}
   })
@@ -98,6 +100,7 @@ export function identityRoutes(app:FastifyInstance,db:DB){
         }
       }
       db.audit(null,user.id,'user.confirm',user.id,purpose)
+      markRemoved(db,'profile','',user.id)
     })
     return {ok:true}
   })
@@ -242,6 +245,7 @@ export function teamRoutes(app:FastifyInstance,db:DB){
         }else db.run('UPDATE members SET role=? WHERE company=? AND user_id=?',action,c.id,id)
       }
       db.audit(c.id,user.id,'team.'+action,id,'Управление доступом')
+      if(action!=='revoke')markRemoved(db,'member',c.id,action==='transfer'?user.id:id)
     })
     return {ok:true}
   })

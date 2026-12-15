@@ -3,6 +3,7 @@ import {fileURLToPath} from 'node:url'
 import {limits,MiB,type Calibration} from '../src/platform/calibration'
 import {DB,decode,json,ensure} from './db'
 import {uid} from './config'
+import {access} from './access'
 import type {Kind,Prepared,Reply,Work} from './assetTypes'
 export type Task={id:string;company:string;worker:string;kind:Kind;attempts:number;source:Uint8Array;adjustment:string|null}
 export type Processor=(w:Work,progress:(n:number)=>boolean)=>Promise<Prepared>
@@ -41,11 +42,18 @@ function claim(db:DB){
     const key=uid()
     // One claim at a time even with a second worker or a maintenance command.
     if(db.one("SELECT 1 FROM assets WHERE state='working' AND lease>?",db.now))return
-    const id=db.value<string>(`SELECT a.id FROM assets a JOIN companies c ON a.company=c.id WHERE c.deleted IS NULL AND
-      (state='queued' OR (state='working' AND lease<=?)) ORDER BY a.created,a.id LIMIT 1`,db.now)
+    const candidates=db.all(`SELECT a.id,a.company FROM assets a JOIN companies c ON a.company=c.id WHERE c.deleted IS NULL AND c.blocked=0 AND
+      (state='queued' OR (state='working' AND lease<=?)) ORDER BY a.created,a.id`,db.now)
+    const allowed=new Map<string,boolean>()
+    const id=candidates.find(r=>{
+      if(!allowed.has(r.company))allowed.set(r.company,access(db,db.company(r.company)).upload)
+      return allowed.get(r.company)
+    })?.id
     if(!id)return
-    return db.one<Task>(`UPDATE assets SET state='working',worker=?,lease=?,progress=4,attempts=attempts+1 WHERE id=?
+    const task=db.one<Task>(`UPDATE assets SET state='working',worker=?,lease=?,progress=4,attempts=attempts+1 WHERE id=?
       RETURNING id,company,kind,worker,attempts,source,adjustment`,key,db.now+limits.timeout+15000,id)
+    if(task)db.metric(task.company,'delay:asset.'+task.kind,Math.max(0,db.now-db.value('SELECT queued FROM assets WHERE id=?',id)))
+    return task
   })
 }
 export async function processAsset(db:DB,processor:Processor=subprocess){
@@ -63,6 +71,10 @@ export async function processAsset(db:DB,processor:Processor=subprocess){
       const {web,poster,plan,thumb,meta}=result
       const bytes=task.source.length+web.length+poster.length+thumb.length+(plan?.length||0)
       const c=db.company(company)
+      if(!access(db,c).upload){
+        db.run("UPDATE assets SET state='queued',worker=NULL,lease=0,progress=0,attempts=attempts-1,queued=? WHERE id=?",db.now,id)
+        return
+      }
       ensure(bytes+assetUsage(db,company,id)<=db.terms(c.policy).storageMb*MiB,'Недостаточно места для веб-версии. Освободите место или уменьшите размер файла.')
       db.run(`UPDATE assets SET state='ready',bytes=?,web=?,poster=?,thumb=?,plan=?,meta=?,progress=100,confirmed=?,
         worker=NULL,lease=0,error=NULL,adjustment=NULL,attempts=0 WHERE id=? AND worker=?`,
@@ -77,6 +89,7 @@ export async function processAsset(db:DB,processor:Processor=subprocess){
         lease=0,error=?,progress=0,worker=NULL,adjustment=NULL WHERE id=? AND worker=?`,details,id,worker).changes)return
       db.metric(company,'asset.'+kind,db.now-start,true)
       db.notice(company,'Не удалось подготовить файл',details,'media')
+      db.notice(null,'Ошибка обработки '+kind,company+' · '+id,'ops')
     })
   }
   return true

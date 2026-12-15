@@ -7,12 +7,12 @@ import {starter,zones,type Draft,type Showroom} from '../src/platform/schema'
 import {productItem,roomWith} from '../src/platform/products'
 import {provision} from '../server/identity'
 import { URI,TOTP } from 'otpauth'
-import {resolve} from 'node:path'
+import {resolve,dirname} from 'node:path'
 
 export const secret=token()
 export async function platform(file=':memory:',url?:string){
   let time=Date.UTC(2028,0,31,9)
-  const cfg=config({FORMA_ENV:'test',FORMA_URL:url,FORMA_KEY:token(),FORMA_DATA:resolve('artifacts','unittest')})
+  const cfg=config({FORMA_ENV:'test',FORMA_URL:url,FORMA_KEY:token(),FORMA_DATA:file===':memory:'?resolve('artifacts','unittest'):dirname(file)})
   const db=new DB({...cfg,now:()=>time,file})
   const app=await server(db)
   const tick=(ms=minute+1)=>time+=ms

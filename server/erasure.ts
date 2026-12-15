@@ -2,10 +2,12 @@ import {DB,ensure,type Company,type User} from './db'
 import {stopRenewal} from './access'
 import {uid} from './config'
 import {history} from './accounting'
+import {refreshJournal} from './archive'
 
 // Only opaque identifiers go in the recovery journal. No phone numbers, reasons or file paths.
 export function markRemoved(db:DB,kind:'lead'|'company'|'account'|'consent'|'correction'|'profile'|'link'|'member'|'auto',company:string,subject:string){
   db.run('INSERT INTO redactions(kind,company,subject,created) VALUES(?,?,?,?)',kind,company,subject,db.now)
+  db.afterCommit=refreshJournal
 }
 export function recordRequest(db:DB,company:string,subject:string,kind:string,actor:string){
   const id=uid()
@@ -16,7 +18,7 @@ export function recordRequest(db:DB,company:string,subject:string,kind:string,ac
 
 export function forgetChallenge(db:DB,id:string){
   db.run('DELETE FROM inbox WHERE id IN (SELECT id FROM jobs WHERE challenge=?)',id)
-  db.run("UPDATE jobs SET payload='',state='done',lease=NULL,done=coalesce(done,?) WHERE challenge=? AND state<>'failed'",db.now,id)
+  db.run("UPDATE jobs SET payload='',state='skipped',lease=NULL,done=coalesce(done,?) WHERE challenge=? AND state IN ('queued','running')",db.now,id)
   db.run("UPDATE jobs SET payload='' WHERE challenge=?",id)
   db.run('DELETE FROM challenges WHERE id=?',id)
 }

@@ -1,3 +1,4 @@
+import {smsAvailable} from './budget'
 import { randomBytes, randomInt, scrypt } from 'node:crypto'
 import { TOTP, Secret } from 'otpauth'
 import { z } from 'zod'
@@ -35,6 +36,7 @@ export function session(db:DB,req:FastifyRequest,realm:Realm='business'){
   const secret=req.cookies[cookie(db,realm)]
   const s=secret&&db.one<Session>('SELECT * FROM sessions WHERE token=? AND realm=? AND expires>?',db.hash(realm,secret),realm,db.now)
   ensure(s,'Войдите в аккаунт',401)
+  if(realm==='business')db.user(s.user_id)
   if(db.now-s.last_seen>minute)db.run('UPDATE sessions SET last_seen=? WHERE id=?',db.now,s.id)
   return s
 }
@@ -49,6 +51,8 @@ export function member(db:DB,req:FastifyRequest,roles:Role[]=['owner','editor','
   const role=db.value<Role>('SELECT role FROM members WHERE company=? AND user_id=?',company,s.user_id)
   ensure(roles.includes(role),'Нет доступа к этой компании',403)
   const c=db.company(company)
+  ensure(!db.one("SELECT 1 FROM recovery_review WHERE company=? AND kind='ownership' AND resolved IS NULL",company),'Доступ временно закрыт до проверки владения после восстановления',423)
+  req.accounted=c.id
   return {s,c,role,user:db.user(s.user_id)}
 }
 
@@ -104,15 +108,9 @@ export function sendCode(db:DB,input:RequestCode) {
   db.limit('send:'+key,1,wait*1000)
   db.limit('hour:'+key,6,hour)
   db.limit('network:'+ip,60,hour)
-  if(sms){
-    if(tenant)db.limit('sms:'+tenant,rules.smsPerDay,day)
-    const cap=db.cfg.smsCap
-    const n=db.limit('sms:all',cap,day)
-    if(n===Math.ceil(cap*.8)||n===cap)db.notice(null,'Расход SMS',n+' из '+cap+' отправок за сутки','ops')
-    db.metric(tenant,'sms',0)
-  }
   db.tx(()=>{
     db.run('UPDATE challenges SET used=? WHERE purpose=? AND tenant=? AND subject=? AND address_key=? AND used IS NULL',db.now,purpose,tenant,subject,key)
+    if(sms)smsAvailable(db,tenant||null)
     db.run('INSERT INTO challenges(id,purpose,tenant,subject,address_key,address,digest,created,expires,context) VALUES(?,?,?,?,?,?,?,?,?,?)',
       id,purpose,tenant,subject,key,db.seal(address,'address:'+id),db.hash('otp:'+id,code),db.now,expires,db.seal(input.context??{},'context:'+id))
     db.enqueue(tenant||null,sms?'sms':'mail',{address,code,challenge:id,expires,title:'Подтверждение Forma'})

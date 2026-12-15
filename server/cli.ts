@@ -5,12 +5,49 @@ import {config,token,uid} from './config'
 import {DB,ensure,Failure} from './db'
 import {provision} from './identity'
 import {localInbox,runJobs} from './jobs'
+import {makeBackup,exportJournal} from './archive'
+import {inspectCopy,restore,activate,resolveReview} from './recovery'
+import {maintenance} from './retention'
 
 async function main(){
   const action=process.argv[2]
   if(action==='key'){process.stdout.write(token()+'\n');return}
-  const cfg=config(),db=new DB(cfg)
+  const cfg=config()
+  if(action==='restore'){
+    const [source,destination,journal]=process.argv.slice(3)
+    ensure(source&&destination,'Укажите файл .forma-vault, новый каталог и при необходимости файл .forma-journal')
+    console.log(await restore(cfg,source,destination,journal))
+    return
+  }
+  const offline=['inspect-copy','resolve-copy','activate-copy'].includes(action)
+  const db=new DB(cfg,offline)
   try {
+    if(action==='backup'){console.log(await makeBackup(db));return}
+    if(action==='redactions'){console.log(db.tx(()=>exportJournal(db)));return}
+    if(action==='cleanup'){console.log(maintenance(db,true));return}
+    if(action==='inspect-copy'){console.log(inspectCopy(db));return}
+    if(action==='resolve-copy'){
+      const value=process.env.FORMA_VERIFIED_VALUE
+      ensure(process.argv[3]&&value,'Проверьте личность вне сервиса. Укажите номер проверки и FORMA_VERIFIED_VALUE.')
+      resolveReview(db,process.argv[3],value)
+      console.log(inspectCopy(db));return
+    }
+    if(action==='activate-copy'){
+      ensure(process.argv[3]&&process.env.FORMA_RECOVERY_REVIEWED==='yes','Сверьте журнал, права и поступления. Укажите номер из inspect-copy и FORMA_RECOVERY_REVIEWED=yes.')
+      activate(db,process.argv[3])
+      console.log('Изоляция снята. Создайте владельца через owner до запуска.');return
+    }
+    if(action==='hold'){
+      const [company,until,reference]=process.argv.slice(3)
+      const expires=Date.parse(until)
+      ensure(company&&expires>db.now&&reference&&/^[\w-]{3,80}$/.test(reference),'Нужны компания, дата окончания в ISO и внутренний номер основания')
+      db.ledgerCompany(company)
+      db.tx(()=>{
+        db.run('INSERT INTO legal_holds VALUES(?,?,?,?) ON CONFLICT(company) DO UPDATE SET expires=max(expires,excluded.expires),reason=excluded.reason',company,db.now,expires,reference)
+        db.audit(company,'console','ledger.hold',reference,'Продлено обязательное хранение документов',{expires})
+      })
+      console.log('Установлен срок хранения для финансового архива');return
+    }
     if(action==='document'){
       const [, , ,company,payment,kind,file]=process.argv
       ensure(company&&payment&&file&&['receipt','act','contract','invoice'].includes(kind),'Укажите ID компании, платежа, вид документа и путь к PDF')
@@ -44,7 +81,7 @@ async function main(){
       console.log('Сохраните в менеджере паролей. Одноразовый вывод для настройки TOTP.\n'+result.uri+'\nКлюч восстановления\n'+result.recovery)
       return
     }
-    throw new Failure('Команды · key, migrate, inbox, owner, recover, document')
+    throw new Failure('Команды · key, migrate, inbox, owner, recover, document, cleanup, hold, backup, redactions, restore, inspect-copy, resolve-copy, activate-copy')
   }finally{db.close()}
 }
 main().catch(e=>{console.error(e instanceof Failure?e.message:'Проверьте конфигурацию и параметры команды');process.exitCode=1})

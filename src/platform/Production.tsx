@@ -136,7 +136,7 @@ function Studio({p,d,path}:WithOrder){
         <h3>{a.name}</h3><small>{stage(a)} · {a.id.slice(0,6)} {a.error||''}</small></div>
         {a.state==='ready'?(a.kind==='glb'?<button onClick={()=>inspect(a)}>{a.confirmed?'Проверить модель':'Настроить размеры'}</button>:
         <External href={'/api/'+path+'/media/'+a.id+'/web'}>Проверить</External>):
-        ['failed','cancelled'].includes(a.state)?<button onClick={()=>action(a,'retry')}>Повторить</button>:<button onClick={()=>action(a,'cancel')}>Отменить обработку</button>}
+        a.state==='cancelled'?<small>Загрузите файл заново</small>:a.state==='failed'?<button onClick={()=>action(a,'retry')}>Повторить</button>:<button onClick={()=>action(a,'cancel')}>Отменить обработку</button>}
       </div>)}
       {dialog&&<CalibrationDialog row={dialog} path={path} close={()=>inspect(undefined)} refresh={q.refresh}/>}
     </section>

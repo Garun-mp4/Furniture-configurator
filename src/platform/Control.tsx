@@ -20,7 +20,7 @@ type Tab=keyof typeof sections
 type Company=ReturnType<typeof summary>['list'][number]
 type Stat=ReturnType<typeof summary>&{sessions:Session[];policies:{id:number;created:number;policy:Policy;reason:string}[];verifiedUntil:number}
 type Props={data:Stat;info:Info;refresh:()=>void;version:number;go:(tab:Tab,filter?:string)=>void;card:(id:string)=>void;run:Run}
-const bytes=(n:number)=>(n/1048576).toLocaleString('ru-RU',{maximumFractionDigits:2})+' МБ'
+const bytes=(n:number)=>n<1024?n+' Б':n<1048576?(n/1024).toLocaleString('ru-RU',{maximumFractionDigits:1})+' КиБ':(n/1048576).toLocaleString('ru-RU',{maximumFractionDigits:2})+' МиБ'
 const day=86400000
 function options(data:Stat){
   const rules:Record<string,[string,(c:Company)=>boolean]>={
@@ -333,35 +333,65 @@ function Claims(p:Props&{filter:string}){
     </section>
   </>
 }
-type Ops={jobs:{id:string;company:string;created:number;due:number;attempts:number;state:keyof typeof jobs;type:string;last_error:string}[]
+type Ops={jobs:{id:string;retry:number;company:string;created:number;due:number;attempts:number;state:keyof typeof jobs;type:string;last_error:string}[]
+  media:{id:string;company:string;kind:string;state:string;queued:number;attempts:number;error:string|null;progress:number;available:boolean}[]
+  backup:{automatic:boolean;hours:number;days:number;last?:{status:string;bytes:number;created:number;finished:number};ready:number|null}
   domains:{host:string;company:string;tls:number;verified:number;error:string;checked:number}[]
   metrics:{name:string;company:string;failures:number;count:number;maximum:number;mean:number}[]
-  audit:Audit[];cap:number;sms:number;health:string;files:{company:string;files:number;bytes:number}[]}
+  audit:Audit[];cap:number;ceiling:number;expires:number;sms:number;health:string;resources:{company:string;files:number;bytes:number;storage:number;traffic:number;models:number;modelCap:number;sms:number;cap:number}[]}
 function Operations(p:Props&{filter:string}){
   const {data:d,error,refresh}=useQuery<Ops>('control/ops',p.version)
-  const [state,choose]=useState(p.filter),[company,pick]=useState('')
+  const [state,choose]=useState(p.filter),[company,pick]=useState(''),[cap,setCap]=useState<number|null>(null)
   if(!d)return <Loading error={error} retry={refresh}/>
   const selected=(r:{company:string})=>!company||r.company===company
   const queue=d.jobs.filter(r=>selected(r)&&(!state||r.state===state))
+  const media=d.media.filter(r=>selected(r)&&(!state||(r.state==='working'?'running':r.state)===state))
+  const budget=cap??d.cap
   return <>
-    <div className="pf-metrics"><Metric name="База данных" value={d.health}/><Metric name="SMS за сутки" value={d.sms+' / '+d.cap}/><Metric name="Файлы" value={bytes(d.files.reduce((s,r)=>s+r.bytes,0))}/></div>
+    <div className="pf-metrics"><Metric name="База данных" value={d.health}/><Metric name="SMS за сутки" value={d.sms+' / '+d.cap}/><Metric name="Файлы" value={bytes(d.resources.reduce((s,r)=>s+r.bytes,0))}/></div>
+    <div className="pf-card pf-stack"><h2>Предел расходов на SMS</h2>
+      <p>Текущее окно в 24 часа{d.expires?' закончится '+date(d.expires):' начнётся с первой попытки'}. Каждый повтор у провайдера учитывается. Предел сервера · {d.ceiling}.</p>
+      {d.sms>=d.cap&&<div className="pf-alert" role="status">Отправка SMS приостановлена</div>}
+      <Decision p={p} title="Изменить предел SMS" path="sms-cap" payload={{cap:budget}} done={()=>setCap(null)}
+        effect="Новый предел действует сразу, в том числе для уже поставленных в очередь кодов. Ноль отключает все SMS, включая подтверждение телефона и запросы по данным. Уже переданные провайдеру сообщения не отзываются.">
+        <Field type="number" label="Попыток за сутки" min={0} max={d.ceiling} value={budget} on={v=>setCap(Number(v))} required/>
+      </Decision>
+    </div>
+    <div className="pf-card pf-stack"><h2>Резервные копии</h2>
+      <p>{d.backup.automatic?'Интервал '+d.backup.hours+' ч · хранение '+d.backup.days+' дней':'Автоматическое резервирование не подключено'}</p>
+      <p>Последняя успешная копия · {date(d.backup.ready)} {d.backup.last?.bytes?'· '+bytes(d.backup.last.bytes):''}</p>
+      {d.backup.last?.status==='running'?<p>Идёт запись</p>:(d.backup.last?.status==='failed'||!d.backup.ready||d.backup.ready+(d.backup.hours+1)*3600000<p.data.now)&&<div className="pf-alert">Проверьте расположение копий, журнал удалений и возможность восстановления.</div>}
+    </div>
     <div className="pf-toolbar"><Select label="Компания" value={company} on={pick} options={{'':'Все компании',...Object.fromEntries(p.data.list.map(c=>[c.id,c.name]))}}/>
     <Select label="Состояние задания" value={state} on={choose} options={{'':'Все',...jobs}}/></div>
+    <section className="pf-card pf-stack"><h2>Ресурсы компаний</h2>
+      <div className="pf-list"><table><thead><tr>{['Компания','SMS','Загрузки GLB','Файлы','Занято','Трафик'].map(k=><th key={k}>{k}</th>)}</tr></thead>
+      <tbody>{d.resources.filter(selected).map(r=><tr key={r.company}><td><Name p={p} id={r.company}/></td><td>{r.sms} / {r.cap}</td>
+        <td>{r.models} / {r.modelCap}</td><td>{r.files}</td><td>{bytes(r.bytes)} / {r.storage} МиБ</td><td>{bytes(r.traffic)}</td></tr>)}</tbody></table></div>
+      <small>Лимиты SMS и загрузок действуют 24 часа с первого обращения. Трафик включает тела ответов сервера за 24 часовых интервала, включая текущий. Общие файлы на адресе Forma и сетевые заголовки не учитываются.</small>
+    </section>
     <section className="pf-card"><h2>Последние задания · {queue.length}</h2>
       {!queue.length&&<p>По фильтру заданий нет</p>}
       {queue.map(r=><details key={r.id}><summary>{date(r.created)} · {r.type} · {jobs[r.state]} · {r.attempts} попыток</summary>
         <Name p={p} id={r.company}/><p>{r.last_error||'Без ошибок'} · запуск {date(r.due)}</p>
-        {r.state==='failed'&&['mail','webhook','telegram','asset'].includes(r.type)&&<Decision p={p} title="Повторить безопасную задачу" path="retry" payload={{id:r.id}} effect="Сообщение может прийти повторно. Платежи и SMS не повторяются."/>}
+        {!!r.retry&&<Decision p={p} title="Повторить безопасную задачу" path="retry" payload={{id:r.id}} effect="Сообщение может прийти повторно. Платежи и SMS не повторяются."/>}
+      </details>)}
+    </section>
+    <section className="pf-card pf-stack"><h2>Обработка файлов · {media.length}</h2>
+      {!media.length&&<p>По фильтру активных или неудачных заданий нет</p>}
+      {media.map(r=><details key={r.id}><summary>{date(r.queued)} · {r.kind.toUpperCase()} · {r.state==='failed'?'Ошибка':r.state==='queued'?'В очереди':r.progress+' %'}</summary>
+        <Name p={p} id={r.company}/><p>{r.id} · попыток {r.attempts}</p>
+        {r.error&&<p>{r.error}</p>}{!r.available?<p>Доступ компании к обработке приостановлен.</p>:r.state==='failed'&&<Decision p={p} path="retry-media" title="Повторить обработку файла" payload={{id:r.id}} effect="Исходный файл снова попадёт в очередь. Результат останется в медиатеке до подтверждения и публикации."/>}
       </details>)}
     </section>
     <section className="pf-card pf-stack"><h2>За последние сутки</h2>
+    <small>delay — ожидание в очереди от постановки, job — время попытки доставки. Ошибки API включают отклонённые запросы.</small>
     <div className="pf-list"><table><thead><tr>{['Компания','Операция','Всего','Ошибки','Среднее, мс','Максимум, мс'].map(k=><th key={k}>{k}</th>)}</tr></thead>
       <tbody>{d.metrics.filter(selected).map(r=><tr key={r.company+r.name}><td><Name p={p} id={r.company}/></td><td>{r.name}</td><td>{r.count}</td><td>{r.failures}</td><td>{r.mean}</td><td>{r.maximum}</td></tr>)}</tbody></table></div>
     </section>
-    <section className="pf-card"><h2>Файлы и домены</h2>
-      {d.files.filter(selected).map(r=><div key={r.company} className="pf-item"><Name p={p} id={r.company}/><p>{r.files} файлов · {bytes(r.bytes)}</p></div>)}
-      {d.domains.filter(selected).map(r=><div key={r.host} className="pf-item"><Name p={p} id={r.company}/><b>{r.host}</b><p>{r.error||(!r.verified?'Не подтверждён':'HTTPS до '+date(r.tls))} · {date(r.checked)}</p></div>)}
-      {!d.files.length&&!d.domains.length&&<p>Загрузок и доменов пока нет</p>}
+    <section className="pf-card"><h2>Домены и сертификаты</h2>
+      {d.domains.filter(selected).map(r=><div key={r.company+r.host} className="pf-item"><Name p={p} id={r.company}/><b>{r.host}</b><p>{r.error||(!r.verified?'Не подтверждён':'HTTPS до '+date(r.tls))} · {date(r.checked)}</p></div>)}
+      {!d.domains.some(selected)&&<p>Доменов пока нет</p>}
     </section>
     <Log rows={d.audit.filter(selected)}/>
   </>

@@ -50,8 +50,8 @@ export function queueUpload(db:DB,c:Company,actor:string,req:FastifyRequest,prod
   db.limit('asset-upload:'+c.id,60,hour)
   if(kind==='glb')db.limit('glb-upload:'+c.id,policy.modelsPerDay,day)
   const id=uid()
-  db.run(`INSERT INTO assets(id,company,name,kind,created,state,bytes,previous,source,meta,production)
-    VALUES(?,?,?,?,?,'queued',?,?,?,'{}',?)`,id,c.id,name,kind,db.now,data.length,previous||null,data,production)
+  db.run(`INSERT INTO assets(id,company,name,kind,created,state,bytes,previous,source,meta,production,queued)
+    VALUES(?,?,?,?,?,'queued',?,?,?,'{}',?,?)`,id,c.id,name,kind,db.now,data.length,previous||null,data,production,db.now)
   db.consent(c.id,actor,'asset.rights',1,true,{id})
   db.audit(c.id,actor,'asset.upload',id,'Файл принят в обработку',{kind,previous,bytes:data.length})
   return {id}
@@ -69,13 +69,15 @@ export function assetAction(db:DB,c:Company,actor:string,id:string,d:z.infer<typ
     const error=calibrationError(meta,calibration)
     ensure(!error,error)
     ensure(geometry(meta.bounds,calibration).size.every((n,i)=>n===expected[i]),'Размеры изменились, проверьте ещё раз.',409)
-    db.run("UPDATE assets SET adjustment=?,state='queued',progress=0,attempts=0,error=NULL WHERE company=? AND id=?",json(calibration),c.id,id)
+    db.limit('asset-calibration:'+c.id,60,hour)
+    db.run("UPDATE assets SET adjustment=?,state='queued',progress=0,attempts=0,error=NULL,queued=? WHERE company=? AND id=?",json(calibration),db.now,c.id,id)
     db.consent(c.id,actor,'asset.size',1,true,{id,calibration,expected})
   }
   if(d.action==='retry'){
     ensure(state==='failed','Повтор доступен после неудачной обработки',409)
     db.limit('asset-retry:'+c.id,30,hour)
-    db.run("UPDATE assets SET state='queued',progress=0,error=NULL,attempts=0 WHERE id=?",id)
+    ensure(db.one('SELECT 1 FROM assets WHERE id=? AND source IS NOT NULL',id),'Загрузите файл заново',409)
+    db.run("UPDATE assets SET state='queued',progress=0,error=NULL,attempts=0,queued=? WHERE id=?",db.now,id)
   }
   if(d.action==='cancel'){
     ensure(['working','queued'].includes(state),'Обработка уже закончилась',409)
@@ -103,6 +105,7 @@ export function sendMedia(db:DB,c:Company,req:FastifyRequest,res:FastifyReply,si
   // Only the enum above may be interpolated as an SQLite column.
   const row=db.one<{kind:Kind;name:string;data:Uint8Array|null}>('SELECT kind,name,'+part+' AS data FROM assets WHERE company=? AND id=? AND state IN (\'ready\',\'queued\',\'working\') AND web IS NOT NULL',c.id,id)
   ensure(row?.data,'Файл недоступен. Повторите загрузку или обратитесь в компанию.',404)
+  req.accounted=c.id
   let data=Buffer.from(row.data.buffer,row.data.byteOffset,row.data.length)
   if(part==='source'){
     db.audit(c.id,member(db,req,['editor','owner']).user.id,'asset.original',id,'Выгрузка исходного файла')

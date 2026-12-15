@@ -21,4 +21,4 @@ export const stages={new:'Новая',contact:'В работе',estimate:'Рас
 export const disputes={duplicate:'Дубликат',spam:'Спам',zone:'Ошибка региона',technical:'Техническая ошибка'}
 export const labels={visit:'Визиты',editor:'Открытия редактора',add:'Добавления',quote:'Просмотры сметы',save:'Сохранения',form:'Начало формы',verified:'Подтверждения номера',accepted:'Принятые обращения',counted:'Зачёты',duplicate:'Повторные версии',refused:'Отказы'}
 export const rejection={closed:'Приём закрыт',region:'Зона недоступна',changed:'Изменение условий',limit:'Лимит отправки',provider:'Ошибка провайдера'}
-export const jobs={queued:'В очереди',running:'Выполняется',failed:'Ошибка',done:'Завершено'}
+export const jobs={queued:'В очереди',running:'Выполняется',failed:'Ошибка',done:'Завершено',skipped:'Пропущено'}

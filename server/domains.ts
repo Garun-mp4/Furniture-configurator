@@ -143,7 +143,7 @@ export async function inspectDomain(db:DB,company:string,host:string,probes=real
 export async function domainCycle(db:DB,probes=realProbes){
   if(db.cfg.local&&probes===realProbes)return
   const list=db.all<Claim>(`SELECT r.* FROM domain_requests r JOIN domains d ON r.host=d.host AND r.company=d.company
-    JOIN companies c ON c.id=d.company WHERE c.deleted IS NULL AND checking<=? AND
+    JOIN companies c ON c.id=d.company WHERE c.deleted IS NULL AND c.blocked=0 AND checking<=? AND
     (r.checked IS NULL OR r.checked<=? OR (r.error IS NOT NULL AND r.checked<=?)) ORDER BY r.checked LIMIT 8`,db.now,db.now-duration,db.now-15*minute)
   await Promise.allSettled(list.map(r=>inspectDomain(db,r.company,r.host,probes)))
 }

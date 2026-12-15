@@ -4,10 +4,12 @@ import {request} from 'node:https'
 import ipaddr from 'ipaddr.js'
 import {createTransport} from 'nodemailer'
 import {DB,ensure,json,Failure,decode} from './db'
+import {access} from './access'
+import {spendSms} from './budget'
 import {minute,uid,day} from './config'
 import type {Draft} from '../src/platform/schema'
 
-export type Job={id:string;type:string;company:string|null;payload:string;created:number;attempts:number;lease:string;state:string}
+export type Job={id:string;type:string;company:string|null;payload:string;created:number;attempts:number;lease:string;state:string;challenge?:string|null}
 export type Handler=(db:DB,job:Job)=>Promise<void>
 type Message={address:string;title:string;body?:string;code?:string;expires?:number;challenge?:string;invite?:string}
 type Integration={webhook:string;secret:string;chat:string}
@@ -54,10 +56,6 @@ export async function postSigned(url:string,secret:string,data:string,now:number
 async function deliver(db:DB,job:Job){
   const data=jobData<Message & {member?:boolean;owner?:boolean}>(db,job)
   const cfg=db.cfg
-  if(job.company&&db.value('SELECT deleted FROM companies WHERE id=?',job.company))return
-  if(data.challenge&&!db.one('SELECT 1 FROM challenges WHERE id=? AND used IS NULL AND verified IS NULL AND expires>?',data.challenge,db.now))return
-  if(data.invite&&!db.one('SELECT 1 FROM invites WHERE id=? AND revoked IS NULL AND used IS NULL AND expires>?',data.invite,db.now))return
-  if(data.member&&!db.one("SELECT 1 FROM members m JOIN users u ON u.id=m.user_id WHERE m.company=? AND u.email=? AND u.email_ok=1 AND (?=0 OR m.role='owner')",job.company,data.address,Number(!!data.owner)))return
   if(cfg.local){
     db.run('INSERT OR IGNORE INTO inbox VALUES(?,?,?)',job.id,db.seal({...data,type:job.type},'inbox:'+job.id),data.expires||db.now+day)
     return
@@ -99,36 +97,56 @@ async function deliver(db:DB,job:Job){
 }
 
 export const deliveryHandlers:Record<string,Handler>={mail:deliver,sms:deliver,telegram:deliver,webhook:deliver}
-export async function runJobs(db:DB,handlers=deliveryHandlers,max=20){
+function relevant(db:DB,j:Job) {
+  if(j.company&&db.value('SELECT deleted FROM companies WHERE id=?',j.company))return false
+  if(j.challenge){
+    const row=db.one('SELECT purpose FROM challenges WHERE id=? AND tenant=? AND used IS NULL AND verified IS NULL AND expires>?',j.challenge,j.company||'',db.now)
+    if(!row)return false
+    if(row.purpose==='lead'&&(!j.company||!access(db,db.company(j.company)).accepting))return false
+  }
+  if(j.type==='sms')return !!j.challenge
+  if(j.type==='mail'){
+    const data=jobData<Message & {member?:boolean;owner?:boolean}>(db,j)
+    if(data.invite&&!db.one('SELECT 1 FROM invites WHERE id=? AND company=? AND revoked IS NULL AND used IS NULL AND expires>?',data.invite,j.company,db.now))return false
+    if(data.member&&!db.one("SELECT 1 FROM members m JOIN users u ON u.id=m.user_id WHERE m.company=? AND u.email=? AND u.email_ok=1 AND (?=0 OR m.role='owner')",j.company,data.address,Number(!!data.owner)))return false
+    const renewal=db.one<{generation:number;period_end:number;kind:string}>('SELECT generation,period_end,kind FROM renewal_notices WHERE mail=?',j.id)
+    if(renewal&&renewal.kind==='auto'){
+      const c=db.company(j.company!)
+      if(!c.auto||c.auth_generation!==renewal.generation||c.paid_until!==renewal.period_end||c.paid_until<=db.now)return false
+    }
+  }
+  return true
+}
+
+export async function runJobs(db:DB,handlers=deliveryHandlers,max=20,lane:'all'|'codes'|'regular'='all'){
   let count=0
+  const filter=lane==='codes'?'AND challenge IS NOT NULL':lane==='regular'?'AND challenge IS NULL':''
   while(count<max){
     const j=db.one<Job>(`UPDATE jobs SET state='running',due=?,lease=?,attempts=attempts+1 WHERE id=(
-      SELECT id FROM jobs WHERE state IN ('queued','running') AND due<=? ORDER BY due,created LIMIT 1
+      SELECT id FROM jobs WHERE state IN ('queued','running') AND due<=? ${filter}
+      ORDER BY (challenge IS NOT NULL) DESC,due,created LIMIT 1
     ) RETURNING *`,db.now+2*minute,uid(),db.now)
     if(!j)break
     count++
     const start=db.now
+    const metric=j.challenge?'code:'+j.type:j.type
     try{
       ensure(Object.hasOwn(handlers,j.type),'Не найден обработчик')
+      if(!relevant(db,j)){
+        db.run("UPDATE jobs SET state='skipped',last_error='Задание утратило актуальность',done=?,payload='',lease=NULL WHERE id=? AND lease=?",db.now,j.id,j.lease)
+        continue
+      }
+      db.metric(j.company||'','delay:'+metric,Math.max(0,start-j.created))
+      if(j.type==='sms')spendSms(db,j.company)
       await handlers[j.type](db,j)
       db.run("UPDATE jobs SET state='done',last_error=NULL,done=?,payload='',lease=NULL WHERE id=? AND lease=?",db.now,j.id,j.lease)
-      db.metric(j.company||'','job:'+j.type,db.now-start)
+      db.metric(j.company||'','job:'+metric,db.now-start)
     }catch(error){
       const reason=error instanceof Failure?error.message:'Нет подтверждения от сервиса'
-      const final=j.attempts>=5||(j.type==='sms'&&j.attempts>=2)
-      if(j.type==='sms'&&!final){
-        try {
-          if(j.company)db.limit('sms:'+j.company,db.terms(db.company(j.company).policy).smsPerDay,day)
-          db.limit('sms:all',db.cfg.smsCap,day)
-        }catch{
-          db.run("UPDATE jobs SET state='failed',last_error='Достигнут лимит SMS' WHERE id=? AND lease=?",j.id,j.lease)
-          db.notice(null,'Достигнут лимит SMS','Доставка приостановлена','ops')
-          continue
-        }
-      }
+      const final=j.attempts>=5||(j.type==='sms'&&(j.attempts>=2||error instanceof Failure&&error.status===429))
       const result=db.run('UPDATE jobs SET state=?,last_error=?,due=?,lease=NULL WHERE id=? AND lease=?',final?'failed':'queued',reason,db.now+Math.min(3600,5**j.attempts)*1000,j.id,j.lease)
       if(result.changes&&final)db.notice(null,'Сбой задания '+j.type,reason,'ops')
-      db.metric(j.company||'','job:'+j.type,db.now-start,true)
+      db.metric(j.company||'','job:'+metric,db.now-start,true)
     }
   }
   return count

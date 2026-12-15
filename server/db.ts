@@ -28,12 +28,16 @@ export type Session={id:string;user_id:string;realm:Realm;created:number;last_se
 export type Policy=Terms & {id:number}
 export class DB {
   sql:DatabaseSync
+  afterCommit?: (db:DB)=>void
   private auditCutoff=0
-  constructor(public cfg:Config) {
+  constructor(public cfg:Config,offline=false) {
     this.sql=new DatabaseSync(cfg.file)
     this.sql.function('audit_cutoff',()=>this.auditCutoff)
     this.sql.exec('PRAGMA foreign_keys=ON;PRAGMA busy_timeout=5000;PRAGMA journal_mode=WAL;PRAGMA synchronous=FULL;PRAGMA secure_delete=ON;')
-    this.migrate()
+    try {
+      this.migrate()
+      ensure(offline||!this.one('SELECT 1 FROM recovery_guard'),'Восстановленная база изолирована. Проверьте отчёт и подтвердите восстановление в консоли.')
+    }catch(error){this.sql.close();throw error}
   }
   get now(){return this.cfg.now()}
   one<T=Record<string,string>>(query:string,...params:SQLInputValue[]):T|undefined {
@@ -49,12 +53,17 @@ export class DB {
   run(query:string,...params:SQLInputValue[]){return this.sql.prepare(query).run(...params)}
   tx<T>(fn:()=>T):T {
     this.sql.exec('BEGIN IMMEDIATE')
+    let result:T
     try {
-      const result=fn()
+      result=fn()
       if(result instanceof Promise)throw Error('Async operations must run outside SQLite transactions')
       this.sql.exec('COMMIT')
-      return result
-    }catch(error){this.sql.exec('ROLLBACK');throw error}
+    }catch(error){this.afterCommit=undefined;this.sql.exec('ROLLBACK');throw error}
+    const handler=this.afterCommit
+    this.afterCommit=undefined
+    // A failed sidecar write must never make a committed erasure look like a rolled-back request.
+    if(handler)try{handler(this)}catch{console.error('Не удалось обновить журнал восстановления')}
+    return result
   }
   private migrate(){
     const base=new URL('./migrations/',import.meta.url)
@@ -120,6 +129,7 @@ export class DB {
   user(id:string){
     const row=this.one<User>('SELECT * FROM users WHERE id=?',id)
     ensure(row,'Войдите заново',401)
+    ensure(!this.one("SELECT 1 FROM recovery_review WHERE subject=? AND kind='profile' AND resolved IS NULL",id),'Изменения профиля требуют проверки после восстановления',423)
     return row
   }
   terms(id?:number){

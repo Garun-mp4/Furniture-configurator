@@ -44,6 +44,7 @@ function subjectRoutes(app:FastifyInstance,db:DB){
     const {slug}=z.object({slug:slugSchema}).parse(req.params)
     const id=db.value<string>('SELECT id FROM companies WHERE slug=? AND deleted IS NULL',slug)
     ensure(id&&(!req.storefront||req.storefront===id),'Компания не найдена',404)
+    req.accounted=id
     return id
   }
   app.post(root+'/code',async req=>{

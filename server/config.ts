@@ -60,7 +60,17 @@ export function config(env: NodeJS.ProcessEnv = process.env){
   if(payment==='live'&&env.RECEIPTS==='provider'&&(!env.YOOKASSA_VAT||!env.YOOKASSA_PAYMENT_MODE||!env.YOOKASSA_SUBJECT))throw Error('Не настроены параметры чека')
   const dnsTarget = (env.FORMA_CNAME||url.hostname).toLowerCase()
   if(!/^[a-z0-9.-]+$/.test(dnsTarget)) throw Error('Проверьте FORMA_CNAME')
+  const backupKey=env.FORMA_BACKUP_KEY
+  if(backupKey&&(!/^[A-Za-z0-9_-]{43}$/.test(backupKey)||new Set(backupKey).size<12||Buffer.from(backupKey,'base64url').equals(Buffer.from(key,'base64url'))))
+    throw Error('Укажите отдельный случайный ключ резервных копий')
+  if(!local&&!!backupKey!==!!env.FORMA_BACKUP_DIR)throw Error('Для резервирования нужны FORMA_BACKUP_DIR и FORMA_BACKUP_KEY')
+  const backups=env.FORMA_BACKUP_DIR?resolve(env.FORMA_BACKUP_DIR):local?join(directory,'backups'):''
+  if(backups===directory)throw Error('Резервные копии требуют отдельного каталога')
   return {
+    backups,backupKey:backupKey?Buffer.from(backupKey,'base64url'):undefined,
+    backupHours:z.coerce.number().int().min(1).max(24).parse(env.FORMA_BACKUP_HOURS||6),
+    backupDays:z.coerce.number().int().min(1).max(30).parse(env.FORMA_BACKUP_DAYS||14),
+    automaticBackup:!!env.FORMA_BACKUP_DIR,
     ffmpeg:env.FORMA_FFMPEG,ffprobe:env.FORMA_FFPROBE,
     local,mode,dir:directory,file:join(directory,'forma.sqlite'),key:Buffer.from(key,'base64url'),url,
     port:z.coerce.number().int().min(1).max(65535).parse(env.PORT||url.port||3080),
