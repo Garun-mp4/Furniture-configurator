@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react'
+import {useEffect,useState} from 'react'
 import {ArrowRight,CheckCircle2,Download} from 'lucide-react'
 import {uid,type Project} from '../core/model'
 import {download} from '../core/storage'
@@ -23,10 +23,12 @@ export function Breakdown({q}:{q:Quote}){
     {q.partial&&<p>Итог неполный. Часть позиций рассчитывается по запросу.</p>}
   </div>
 }
-export function Checkout({s,project,stored,manager,onVersion}:{s:Store;project:Project;stored?:Quote;manager?:{id:string;lead:string};onVersion?:(id:string)=>void}){
+export function Checkout({s,project,stored,manager,onVersion,onLock}:{onLock?:(busy:boolean)=>void;s:Store;project:Project;stored?:Quote;manager?:{id:string;lead:string};onVersion?:(id:string)=>void}){
   const [priced,price]=useState<Priced>(),[changed,review]=useState<Change>()
   const [error,warn]=useState(''),[tick,retry]=useState(0)
-  const [available,allow]=useState(s.site.preview)
+  const [available,allow]=useState<boolean|undefined>(s.site.preview?true:undefined)
+  const [offline,network]=useState(false)
+  const [delivery,setDelivery]=useState<'pending'|'sent'|'unavailable'>('pending')
   const [step,stage]=useState<'start'|'contacts'|'code'|'ready'|'finished'>('start')
   const [phone,number]=useState(''),[name,introduce]=useState(''),[comment,write]=useState('')
   const [city,locate]=useState(''),[consent,agree]=useState(false),[advertising,ads]=useState(false)
@@ -43,25 +45,46 @@ export function Checkout({s,project,stored,manager,onVersion}:{s:Store;project:P
     if(!enabled)return
     let cancelled=false
     price(undefined);warn('');review(undefined);agree(false);stage('start');next(uid());unknown(false)
+    issued('');enter('');verify('');done(undefined);task.clear()
     track(s,'quote','',project.room.id)
     if(stored)price({quote:stored,signature:''})
     else s.estimate(project).then(q=>{if(!cancelled)price(q)}).catch(e=>{if(!cancelled)warn(message(e))})
     return ()=>{cancelled=true}
   },[project,tick])
   useEffect(()=>{
-    if(s.site.preview||!enabled)return
+    onLock?.(task.busy||uncertain)
+    return ()=>onLock?.(false)
+  },[task.busy,uncertain,onLock])
+  useEffect(()=>{
+    if(simulated||step!=='code'||!ticket)return
+    const controller=new AbortController()
+    let handle=0
+    const poll=async()=>{
+      try{
+        const {state}=await api<{state:typeof delivery}>(s.path+'/code-status',{id:ticket},'POST',controller.signal)
+        if(controller.signal.aborted)return
+        setDelivery(state)
+        if(state!=='pending')return
+      }catch{if(controller.signal.aborted)return}
+      handle=window.setTimeout(poll,3000)
+    }
+    void poll()
+    return ()=>{controller.abort();clearTimeout(handle)}
+  },[ticket,step])
+  useEffect(()=>{
+    if(s.site.preview||!enabled||step==='finished')return
     let stopped=false
     const refresh=async()=>{
       try{
         const r=await api<{accepting:boolean}>(s.path+'/availability')
-        if(!stopped)allow(r.accepting)
-      }catch{if(!stopped)allow(false)}
+        if(!stopped){allow(r.accepting);network(false)}
+      }catch{if(!stopped)network(true)}
     }
     void refresh()
     const timer=setInterval(refresh,20000)
     window.addEventListener('focus',refresh)
     return ()=>{stopped=true;clearInterval(timer);window.removeEventListener('focus',refresh)}
-  },[enabled,tick])
+  },[enabled,tick,step])
   if(!enabled)return <div className="pf pf-order"><p>Сначала добавьте изделие в комнату. Примерка не включена в расчёт.</p></div>
   if(!priced)return <div className="pf pf-order">{error?<><Feedback error={error}/><button onClick={()=>retry(tick+1)}>Обновить расчёт</button></>:<p role="status">Уточняем цену у компании…</p>}<button onClick={exportProject}><Download/>Скачать JSON</button></div>
   const current=priced
@@ -69,10 +92,11 @@ export function Checkout({s,project,stored,manager,onVersion}:{s:Store;project:P
   const sendCode=async()=>{
     if(simulated){stage('code');return}
     const res=await api<{id:string;wait:number}>(s.path+'/request-code',{...base(),track:tracking(s,project.room.id)})
-    timer.start(res.wait);issued(res.id);enter('');stage('code')
+    timer.start(res.wait);setDelivery('pending');issued(res.id);enter('');stage('code')
   }
-  const action=async()=>{
+  const action=async(resend=false)=>{
     try{
+      if(resend){await sendCode();return}
       if(step==='start'){
         if(!simulated&&!manager){
           const res=await api<{accepting:boolean}>(s.path+'/availability')
@@ -96,11 +120,11 @@ export function Checkout({s,project,stored,manager,onVersion}:{s:Store;project:P
       }
     }catch(e){
       if(e instanceof RequestError){
-        if(e.status===423){allow(false);number('');verify('');stage('start')}
+        if(e.status===423){allow(false);number('');verify('');enter('');issued('');unknown(false);stage('start')}
         if(e.status===409&&e.details){
           review(e.details as Change);agree(false);stage('contacts');verify('');next(uid());unknown(false)
         }
-        if(e.status===410){stage('contacts');verify('');issued('');enter('');next(uid())}
+        if(e.status===410){stage('contacts');verify('');issued('');enter('');next(uid());unknown(false)}
       }
       if(step==='ready'&&(!(e instanceof RequestError)||e.status>=500)){
         unknown(true)
@@ -128,15 +152,17 @@ export function Checkout({s,project,stored,manager,onVersion}:{s:Store;project:P
         const result=await api<{id:string}>('team/'+s.site.company+'/leads/'+manager.lead+'/version',{project,source:manager.id})
         onVersion?.(result.id)
       },'Новая версия доступна в заявке. Исходный проект сохранён.')}>Сохранить версию в заявке</button>
+    :available===undefined&&!offline?<p role="status">Проверяем доступность приёма…</p>
+    :offline&&step==='start'?<><p role="alert">Нет связи с компанией. Ваш проект можно скачать, пока соединение восстанавливается.</p><button onClick={exportProject}>Скачать проект</button><button onClick={()=>retry(tick+1)}>Проверить приём</button></>
     :(!available&&!uncertain)?<><p>Приём проектов временно приостановлен. Проект не отправлен.</p>
       <button onClick={exportProject}>Скачать проект</button><button onClick={()=>retry(tick+1)}>Проверить приём</button></>:
     <form className="pf-stack" onSubmit={submit(()=>task.run(action))}>
       {simulated&&<p className="pf-alert">Предпросмотр. Номер вводить не нужно. Никаких SMS и списаний.</p>}
       {step==='contacts'&&<>
         <p>Компания свяжется с вами для уточнения размеров и точной стоимости. Телефон нужен для подтверждения запроса.</p>
-        <Select label="Где установить или доставить мебель" value={city} options={{'':'Выберите населённый пункт',...Object.fromEntries(cities.map(z=>[z.id,z.city+' · '+z.region]))}} on={locate}/>
+        <Select label="Где установить или доставить мебель" disabled={task.busy} value={city} options={{'':'Выберите населённый пункт',...Object.fromEntries(cities.map(z=>[z.id,z.city+' · '+z.region]))}} on={locate}/>
         {!simulated&&<>
-          <Field label="Телефон" type="tel" required autoComplete="tel" placeholder="+7 900 000 00 00" value={phone} on={number}/>
+          <Field label="Телефон" type="tel" disabled={task.busy} required autoComplete="tel" placeholder="+7 900 000 00 00" value={phone} on={number}/>
           <Field label="Имя, если хотите" autoComplete="given-name" maxLength={80} value={name} on={introduce}/>
           <Text label="Комментарий" value={comment} on={write} rows={2} maxLength={1000}/>
         </>}
@@ -145,14 +171,14 @@ export function Checkout({s,project,stored,manager,onVersion}:{s:Store;project:P
         {!simulated&&<Check checked={advertising} on={ads}>Хочу получать предложения компании. Необязательно</Check>}
       </>}
       {step==='code'&&<>
-        {!simulated&&<><p>Код отправлен на {phone}. Подтверждение номера ещё не отправляет проект.</p>
+        {!simulated&&<><p role="status">{delivery==='pending'?'Отправляем код на '+phone+'.':delivery==='sent'?'Код передан для отправки на '+phone+'.':'Не удалось подтвердить отправку кода. Если SMS не придёт, проверьте номер и запросите код ещё раз.'} Подтверждение номера ещё не отправляет проект.</p>
           <Field label="Код из SMS" value={code} on={enter} inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" autoFocus required/>
-          <button type="button" disabled={task.busy||!!timer.seconds} onClick={()=>task.run(sendCode)}>Повторить отправку {timer.seconds?'через '+timer.seconds+' с':''}</button></>}
+          <button type="button" disabled={task.busy||!!timer.seconds} onClick={()=>task.run(()=>action(true))}>Повторить отправку {timer.seconds?'через '+timer.seconds+' с':''}</button></>}
       </>}
       {step==='ready'&&<p>Проверьте состав и сумму. {cities.find(z=>z.id===city)?.city} {phone}.</p>}
       <button className="pf-primary" disabled={task.busy||changed!==undefined&&changed.signature!==current.signature||step==='contacts'&&(!consent||!cities.some(z=>z.id===city))}>
         {step==='start'?'Получить точный расчёт':step==='contacts'?simulated?'Проверить форму':'Получить код':step==='code'?simulated?'Проверить подтверждение':'Подтвердить номер':(uncertain?'Повторить отправку в ':'Отправить проект в ')+s.site.name}<ArrowRight/></button>
-      {['code','ready'].includes(step)&&!uncertain&&<button type="button" onClick={()=>{stage('contacts');verify('');enter('');task.clear()}}>Изменить {simulated?'данные':'номер'}</button>}
+      {['code','ready'].includes(step)&&!uncertain&&<button type="button" disabled={task.busy} onClick={()=>{stage('contacts');verify('');enter('');task.clear()}}>Изменить {simulated?'данные':'номер'}</button>}
     </form>}
     <Feedback {...task}/>
   </div>

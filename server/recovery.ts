@@ -2,7 +2,7 @@ import {existsSync,mkdirSync,readFileSync,renameSync,statSync,writeFileSync,unli
 import {dirname,join,resolve} from 'node:path'
 import {z} from 'zod'
 import {DB,ensure,json} from './db'
-import {day,uid,type Config} from './config'
+import {day,uid,privateDir,type Config} from './config'
 import {backupKey,identity,integrity,journalName,readBackup} from './archive'
 import {forgetLead,forgetCompany,forgetUser} from './erasure'
 import {maintenance} from './retention'
@@ -132,7 +132,7 @@ function finishCopy(dir:string){
   renameSync(source,file)
 }
 export async function restore(cfg:Config,source:string,destination:string,sidecar?:string){
-  const dir=resolve(destination)
+  const dir=privateDir(destination)
   ensure(!existsSync(dir),'Нужен новый каталог, без существующих файлов.')
   mkdirSync(dir,{mode:0o700})
   try{

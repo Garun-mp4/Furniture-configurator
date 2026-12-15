@@ -172,7 +172,7 @@ export function Log({rows}:{rows:Audit[]}){
 }
 
 type Details={
-  now:number;contact:{phone:string;email:string;verifiedPhone?:string};permission?:{scope:string;purpose:string;expires:number}
+  usage:{sms:number;models:number;traffic:number};now:number;contact:{phone:string;email:string;verifiedPhone?:string};permission?:{scope:string;purpose:string;expires:number}
   zones:Zone[];timezone:string;products:{id:string;name:string;sku:string;status:string;asset?:string}[]
   team:{email:string;role:Role;joined:number}[];releases:{id:number;created:number;source:number|null}[]
   domains:{host:string;verified:number;tls:number;error?:string}[];policy:Policy
@@ -215,6 +215,7 @@ function CompanyPage(p:Props&{c:Company}){
         </div>
         <div>{d.team.map(m=><p key={m.email}>{roles[m.role]} · {m.email}</p>)}</div>
         <p>{d.timezone} · {d.zones.map(z=>(z.exclude?'Исключён ':'')+z.city+' ('+z.region+')').join(', ')}</p>
+        <p>За сутки · SMS {d.usage.sms} из {d.policy.smsPerDay} · GLB {d.usage.models} из {d.policy.modelsPerDay} · трафик {bytes(d.usage.traffic)}</p>
         <details><summary>Каталог · {d.products.length}</summary>{d.products.map(r=><p key={r.id}>{r.sku} · {r.name} · {r.status} {r.asset&&'· GLB'}</p>)}</details>
         <details><summary>Версии сайта · {d.releases.length}</summary>{d.releases.map(r=><p key={r.id}>№ {r.id} · {date(r.created)} {r.source&&'· из версии '+r.source}</p>)}</details>
       </section>
@@ -390,7 +391,7 @@ function Operations(p:Props&{filter:string}){
       <tbody>{d.metrics.filter(selected).map(r=><tr key={r.company+r.name}><td><Name p={p} id={r.company}/></td><td>{r.name}</td><td>{r.count}</td><td>{r.failures}</td><td>{r.mean}</td><td>{r.maximum}</td></tr>)}</tbody></table></div>
     </section>
     <section className="pf-card"><h2>Домены и сертификаты</h2>
-      {d.domains.filter(selected).map(r=><div key={r.company+r.host} className="pf-item"><Name p={p} id={r.company}/><b>{r.host}</b><p>{r.error||(!r.verified?'Не подтверждён':'HTTPS до '+date(r.tls))} · {date(r.checked)}</p></div>)}
+      {d.domains.filter(selected).map(r=><div key={r.company+r.host} className="pf-item"><Name p={p} id={r.company}/><b>{r.host}</b><p>{r.error||(!r.verified?'Не подтверждён':r.verified<=p.data.now-day?'Нужна новая проверка DNS':!r.tls||r.tls<=p.data.now?'HTTPS недоступен':(r.tls<p.data.now+day*14?'Проверьте продление · ':'')+'HTTPS до '+date(r.tls))} · {date(r.checked)}</p></div>)}
       {!d.domains.some(selected)&&<p>Доменов пока нет</p>}
     </section>
     <Log rows={d.audit.filter(selected)}/>

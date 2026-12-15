@@ -12,15 +12,23 @@ import './leads.css'
 type Lead={id:string;customer:{name:string;phone:string;comment:string};manager:string|null;next_at:number|null;city:string;source:keyof typeof sources;created:number;stage:keyof typeof stages;versions:number}
 type Entry={id:string;project:Project;quote:Quote;author:string;created:number}
 type Activity={id:number;actor:string;type:string;created:number;data:{stage?:keyof typeof stages;note?:string;name?:string;comment?:string;city?:string;refusal?:string;reason?:string;link?:string;expires?:number;category?:keyof typeof disputes}}
-type Detail=Lead & {updated:number;verified:number;trial:number;campaign:string;zone_version:number;policy:number;until:number;refusal:string;projects:Entry[];activity:Activity[];dispute?:{decision?:string;reason:string;comment:string};quota:{reason:string;delta:number;created:number}[]}
+type Detail=Lead & {related:Pick<Lead,'created'|'stage'|'id'>[];marketing:boolean;updated:number;verified:number;trial:number;campaign:string;zone_version:number;policy:number;until:number;refusal:string;projects:Entry[];activity:Activity[];dispute?:{decision?:string;reason:string;comment:string};quota:{reason:string;delta:number;created:number}[]}
 function managers(w:Workplace){return Object.fromEntries(w.data.members.filter(m=>m.role!=='editor').map(m=>[m.id,m.email]))}
+function materials(item:Project['items'][number]){
+  if(item.asset){
+    const choices=Object.entries(item.slots||{}).map(([k,f])=>'Часть '+(+k+1)+' · '+finishes[f][0])
+    return choices.length?choices.join(', '):'Исходный материал 3D-модели'
+  }
+  const surfaces=new Set([item.body,item.front,...(item.mode==='none'?[]:item.doors.map(d=>d.mat))])
+  return [...surfaces].map(f=>finishes[f][0]).join(' / ')
+}
 function clientSummary(row:Entry){
   const {quote:q,project:p}=row
   return [
     'Проект мебели · версия '+row.id.slice(0,8),
     ...q.items.map((line,i)=>{
       const item=p.items[i]
-      return line.name+' · '+line.sku+' · '+[item.w,item.h,item.d].join(' × ')+' мм · '+(item.asset?'готовая модель':finishes[item.body][0])+' · '+labelAmount(line.amount)
+      return line.name+' · '+line.sku+' · '+[item.w,item.h,item.d].join(' × ')+' мм · '+materials(item)+' · '+labelAmount(line.amount)
     }),
     'Доставка '+labelAmount(q.delivery),'Монтаж '+labelAmount(q.assembly),
     (q.partial?'Известная часть ':'Предварительно ')+labelAmount(q.total),
@@ -30,7 +38,7 @@ export function Leads({w}:{w:Workplace}){
   const [id,show]=useState(''),[search,set]=useState(''),[manager,assign]=useState(''),[stage,filter]=useState(''),[source,via]=useState('')
   const [from,start]=useState(''),[to,end]=useState(''),[board,toggle]=useState(false)
   const q=useQuery<Lead[]>(w.path+'/leads')
-  if(id)return <Card w={w} id={id} back={()=>{show('');q.refresh();w.refresh()}}/>
+  if(id)return <Card key={id} w={w} id={id} show={show} back={()=>{show('');q.refresh();w.refresh()}}/>
   if(!q.data)return <Loading error={q.error} retry={q.refresh}/>
   const staff=managers(w),zone=w.data.company.timezone,owner=w.data.role==='owner'
   const rows=q.data.filter(l=>(!stage||l.stage===stage)&&(!manager||l.manager===manager)&&(!source||source===l.source)
@@ -58,13 +66,13 @@ export function Leads({w}:{w:Workplace}){
         <td className={l.next_at&&l.next_at<Date.now()?'pf-red':''}>{date(l.next_at,zone)}</td></tr>)}</tbody></table></div>}
   </section>
 }
-function Card({w,id,back}:{w:Workplace;id:string;back:()=>void}){
+function Card({w,id,back,show}:{w:Workplace;id:string;show:(id:string)=>void;back:()=>void}){
   const q=useQuery<Detail>(w.path+'/leads/'+id)
   return <div className="pf-stack"><div className="pf-row"><button onClick={back}><ArrowLeft/>К заявкам</button><button onClick={q.refresh}>Обновить карточку</button></div>
-    {q.data?<Editor key={q.data.updated} w={w} detail={q.data} refresh={()=>{q.refresh();w.refresh()}}/>:<Loading error={q.error} retry={q.refresh}/>}</div>
+    {q.data?<Editor key={q.data.updated} w={w} show={show} detail={q.data} refresh={()=>{q.refresh();w.refresh()}}/>:<Loading error={q.error} retry={q.refresh}/>}</div>
 }
 const activityLabels:Record<string,string>={received:'Проект принят',repeat:'Повтор с того же номера',version:'Создана копия',shared:'Создана ссылка',edit:'Изменена карточка',dispute:'Подан спор',decision:'Спор рассмотрен'}
-function Editor({w,detail:l,refresh}:{w:Workplace;detail:Detail;refresh:()=>void}){
+function Editor({w,detail:l,refresh,show}:{w:Workplace;detail:Detail;refresh:()=>void;show:(id:string)=>void}){
   const base=w.path+'/leads/'+l.id
   const staff=managers(w),zone=w.data.company.timezone
   const [stage,set]=useState(l.stage),[manager,assign]=useState(l.manager||''),[next,plan]=useState(l.next_at?localTime(l.next_at,zone):''),[note,write]=useState(''),[refusal,reason]=useState(l.refusal||'')
@@ -79,6 +87,10 @@ function Editor({w,detail:l,refresh}:{w:Workplace;detail:Detail;refresh:()=>void
       <details><summary>Полный номер заявки</summary><Field label="Номер для запроса по данным" value={l.id} on={()=>{}} readOnly onFocus={e=>e.target.select()}/></details>
       <h2>{l.customer.name||'Покупатель'}</h2><a href={'tel:'+l.customer.phone}>{l.customer.phone}</a><p>{l.city} · {sources[l.source]} {l.campaign}</p>
       <p className="pf-prose">{l.customer.comment}</p>
+      <small>{l.marketing?'Для этой заявки есть согласие на предложения.':'Связь только по проекту. Согласия на предложения нет.'}</small>
+      {!!l.related.length&&<details><summary>Другие обращения с этого номера · {l.related.length}</summary>
+        {l.related.map(r=><div key={r.id} className="pf-item"><button className="pf-link" onClick={()=>show(r.id)}>№ {r.id.slice(0,8)}</button><span>{date(r.created,zone)} · {stages[r.stage]}</span></div>)}
+      </details>}
       <div className="pf-alert good">Система подтвердила номер {date(l.verified,zone)}. Зона проверена по версии {l.zone_version}.</div>
       <strong>{l.trial?'Тест · '+(l.quota.length>1?'зачёт отменён':'место учтено'):'Оплаченный период'}</strong>
       {l.quota.map(q=><small key={q.delta}>{date(q.created,zone)} · {q.reason}</small>)}
@@ -96,7 +108,7 @@ function Editor({w,detail:l,refresh}:{w:Workplace;detail:Detail;refresh:()=>void
     {row&&<section className="pf-card pf-stack">
       <div className="pf-row between"><h2>Снимок проекта</h2><Select label="Версия" value={row.id} on={v=>{open(v);link('')}} options={Object.fromEntries(l.projects.map(p=>[p.id,date(p.created,zone)+' · '+(p.author==='customer'?'Покупатель':'Команда')+' · '+p.id.slice(0,6)]))}/></div>
       <div className="pf-split"><div className="pf-stack">
-        {row.project.items.map((o,i)=><div className="pf-item" key={o.id}><div><b>{row.quote.items[i].name} · {row.quote.items[i].sku}</b><small>{[o.w,o.h,o.d].join(' × ')} мм · {o.asset?'Готовая модель':finishes[o.body][0]+' / '+finishes[o.front][0]}</small></div></div>)}
+        {row.project.items.map((o,i)=><div className="pf-item" key={o.id}><div><b>{row.quote.items[i].name} · {row.quote.items[i].sku}</b><small>{[o.w,o.h,o.d].join(' × ')} мм · {materials(o)}</small></div></div>)}
         <External className="pf-btn pf-primary" href={'/editor?company='+w.data.company.id+'&project='+row.id}>Открыть копию в 3D</External>
         <button onClick={()=>download('Сводка проекта.txt',clientSummary(row))}><FileText/>Сводка для клиента</button>
       </div><div className="pf-order"><Breakdown q={row.quote}/><small>Прайс и каталог версии {row.quote.release}. Оригинал покупателя сохраняется без изменений.</small></div></div>

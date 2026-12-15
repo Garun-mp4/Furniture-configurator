@@ -21,3 +21,6 @@
 .read-tools b{margin-right:auto;overflow:hidden;font-size:16px;text-overflow:ellipsis;white-space:nowrap}
 .read-tools button{padding:10px 14px;border-radius:20px;background:#fff}
 body:has(.app .pf){background:#fff}
+ .pf-simple-choice { margin:0; border:0; padding:0; min-width:0; }
+ .pf-simple-choice details[open] > * + * { margin-top:12px; }
+ .pf-simple-choice details button { width:100%; }

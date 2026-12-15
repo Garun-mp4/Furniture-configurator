@@ -1,5 +1,5 @@
 import {api} from './api'
-import {normalize,catalog} from '../core/catalog'
+import {normalize,catalog,resizeSections,capacity,family,isRack} from '../core/catalog'
 import {type Finish,type Project,type Item} from '../core/model'
 import {productItem,dimension,axes,roomWith,checkItem} from './products'
 import type {Showroom,PublicProduct,Quote} from './schema'
@@ -40,6 +40,10 @@ export function picked(s:Store,p:PublicProduct,params:URLSearchParams){
     for(const a of axes)if(params.has(a)){
       const n=Number(params.get(a)),r=dimension(p,a,v)
       if(n>=r.min&&n<=r.max&&(n-r.min)%r.step===0)item[a]=n
+    }
+    const n=Number(params.get('sections'))
+    if((family(item)==='wardrobe'||isRack(item))&&Number.isInteger(n)&&n>=1&&n<=Math.min(p.maxSections,capacity(item))&&n!==item.sections.length){
+      item.sections=resizeSections(item,n).sections.map(s=>({...s,drawers:Math.min(s.drawers,p.drawers),rod:p.rod&&s.rod,shelves:s.shelves.slice(0,p.shelves)}))
     }
   }
   return checkItem(normalize(item),p,s.site.models)

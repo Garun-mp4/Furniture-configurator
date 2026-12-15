@@ -7,6 +7,7 @@ import {startingSite,slugSchema,type Draft} from '../src/platform/schema'
 import {access,checkIdentity,stopRenewal} from './access'
 import {primaryUrl} from './domains'
 import {validateSite} from './sites'
+import {recipient,integrations} from './jobs'
 import {markRemoved} from './erasure'
 
 const credentials=z.object({email:emailSchema,password:passwordSchema})
@@ -259,7 +260,14 @@ function companyDashboard(db:DB,req:FastifyRequest) {
   const a=access(db,c)
   const usage={...db.one('SELECT count(*) AS files,coalesce(sum(bytes),0) AS bytes FROM assets WHERE company=?',c.id),models:db.usage('glb-upload:'+c.id),sms:db.usage('sms:'+c.id)}
   const proposed=owner&&c.proposed_policy?db.terms(c.proposed_policy):null
-  return {company:{id:c.id,site:primaryUrl(db,c),slug:c.slug,name:c.name,revision:c.revision,review:c.review,published:c.published,timezone:draft.timezone,theme:c.theme,paidUntil:c.paid_until,graceUntil:c.grace_until,auto:!!c.auto,accepted:c.accepted,paused:!!c.paused},
+  const channels=owner?integrations(db,c.id):undefined
+  const connections=owner?{
+    mail:recipient(db,c.id)||'',smtp:db.cfg.local||!!(db.cfg.smtp&&db.cfg.from),sms:db.cfg.local||!!db.cfg.sms,
+    webhook:!!channels?.webhook,telegram:!!channels?.chat&&(db.cfg.local||!!db.cfg.telegram),
+    failed:db.value("SELECT count(*) FROM jobs WHERE company=? AND state='failed' AND created>=?",c.id,db.now-day),
+    domains:db.value("SELECT count(*) FROM domain_requests r LEFT JOIN domains d ON d.host=r.host AND d.company=r.company WHERE r.company=? AND (d.verified IS NULL OR d.verified<=? OR d.tls IS NULL OR d.tls<=?)",c.id,db.now-day,db.now)
+  }:undefined
+  return {connections,company:{id:c.id,site:primaryUrl(db,c),slug:c.slug,name:c.name,revision:c.revision,review:c.review,published:c.published,timezone:draft.timezone,theme:c.theme,paidUntil:c.paid_until,graceUntil:c.grace_until,auto:!!c.auto,accepted:c.accepted,paused:!!c.paused},
     access:a,role,policy:db.terms(c.policy),proposed:proposed?.price?{...proposed,price:Math.round(proposed.price*(100-c.discount)/100)}:null,errors,warnings,usage,draft:edit?draft:undefined,
     members:db.all("SELECT u.id,u.email,u.email_ok,m.role,m.joined FROM members m JOIN users u ON m.user_id=u.id WHERE m.company=?",c.id),
     invites:owner?db.all('SELECT id,email,role,expires FROM invites WHERE company=? AND used IS NULL AND revoked IS NULL AND expires>?',c.id,db.now):[],

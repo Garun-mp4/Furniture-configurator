@@ -555,7 +555,8 @@ function App() {
   )
 }
 const sku = new URLSearchParams(location.search).get('model')
-if(commerce?.initial)previewModel(productKey(commerce.initial),commerce.initial)
+if (commerce?.initial && !get().p.items.length && !history.state?.formaDraft)
+  previewModel(productKey(commerce.initial), commerce.initial)
 if (!commerce && sku && Object.hasOwn(catalog, sku)) {
   previewModel(sku)
 }

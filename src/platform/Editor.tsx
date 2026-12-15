@@ -1,13 +1,13 @@
 import {createRoot} from 'react-dom/client'
 import {useEffect,useMemo,useRef,useState} from 'react'
-import {download,list,load,save} from '../core/storage'
-import {bindDrafts,freshKey} from '../core/drafts'
-import {catalog,family,fixedItem,normalize,resizeSections,capacity} from '../core/catalog'
+import {download,list,load} from '../core/storage'
+import {bindDrafts,freshKey,draftWriter} from '../core/drafts'
+import {family,fixedItem,normalize,resizeSections,capacity} from '../core/catalog'
 import {connectEditor,type EditorContext} from '../core/commerce'
 import {finishes,uid,type Project,type Item,type Finish} from '../core/model'
 import {api,message} from './api'
 import {Checkout} from './Checkout'
-import {Field,Select,Feedback,External} from './common'
+import {Field,Select,Feedback} from './common'
 import {axes,axisNames,complexity,blankProject,checkProject,checkItem,dimension,productItem,roomWith} from './products'
 import {labelAmount,type Showroom,type Quote} from './schema'
 import {photo,picked,roomProject,storefront,type Store} from './shopContext'
@@ -47,7 +47,7 @@ export async function openEditor(root:HTMLElement,s:Store,saved?:Saved){
   const test=document.createElement('canvas').getContext('webgl2')
   const fallback=!test||params.has('simple')||location.pathname.endsWith('/form')||!site.preview&&tracking(s).variant==='form'&&!room
   test?.getExtension('WEBGL_lose_context')?.loseContext()
-  if(!saved)track(s,'editor',product?.id,project.room.id)
+  if(!saved)track(s,'editor',product?.id,project.room.id,fallback?'form':'configurator')
   if(fallback){
     createRoot(root).render(<Simple s={s} initial={initial} project={project} stored={readonly?saved?.quote:undefined} manager={manager}/>)
     return
@@ -77,7 +77,7 @@ export async function openEditor(root:HTMLElement,s:Store,saved?:Saved){
     const ac=controller=new AbortController()
     timer=window.setTimeout(async()=>{
       try{
-        await Promise.all(requests.map(async(order,i)=>{
+        await Promise.all(requests.map(async order=>{
           const {quote}=await s.estimate(order,ac.signal)
           if(ac.signal.aborted)return
           if(order===p){
@@ -102,34 +102,73 @@ export async function openEditor(root:HTMLElement,s:Store,saved?:Saved){
 
 function Simple({s,initial,project,stored,manager}:{s:Store;initial?:Item;project:Project;stored?:Quote;manager?:{id:string;lead:string}}){
   const site=s.site
-  const [selected,choose]=useState(initial?.product||project.items[0]?.product||site.products[0].id)
+  const editable=!stored&&!site.preview&&!manager
+  const [previous]=useState(()=>{
+    if(!editable)return
+    const key=history.state?.simple||history.state?.formaDraft
+    if(!/^d\d+$/.test(key))return
+    try{
+      const data=load(key)
+      if(data?.items.length)return {key,data,locked:key===history.state?.formaDraft||history.state?.simpleRoom||data.items.length>1}
+    }catch{return {unavailable:true}}
+  })
+  const start=previous?.data?.items[0]||initial||project.items[0]
+  const [composition,lock]=useState<Project|undefined>(previous?.locked?previous.data:project.items.length?project:undefined)
+  const [roomId,setRoomId]=useState(previous?.data?.room.id||project.room.id)
+  const [selected,choose]=useState(start?.product||site.products[0].id)
   const offer=site.products.find(p=>p.id===selected)!
-  const [item,select]=useState(()=>initial||project.items[0]||productItem(offer,site.models))
-  const [error,warn]=useState('')
+  const [item,select]=useState(()=>start||productItem(offer,site.models))
+  const [error,warn]=useState(previous?.unavailable?'Прошлая копия больше не подходит к текущему каталогу. Она осталась на устройстве. Проверьте ассортимент у компании.':'')
+  const [copies,refresh]=useState<string[]>([])
+  const write=useRef<ReturnType<typeof draftWriter>|undefined>(undefined)
+  const from=useRef<string|undefined>(previous?.key)
+  const [busy,freeze]=useState(false)
   const [copy,saved]=useState('')
   const model=!!item.asset
   const result=useMemo(()=>{
     try{
-      if(stored||project.items.length)return {p:project}
-      return {p:roomWith(site,[checkItem(item,offer,site.models)])}
-    }catch(e){return {error:message(e)}}
-  },[item,project,offer])
+      if(composition)return {p:composition}
+      const p=roomWith(site,[checkItem(item,offer,site.models)])
+      p.room.id=roomId
+      return {p}
+    }catch(e){return {error:message(e).length<180?message(e):'Проверьте параметры изделия'}}
+  },[item,composition,offer,roomId])
   useEffect(()=>{
-    if(!result.p||stored||site.preview||!item.product)return
+    if(!result.p||!editable)return
     try{
-      const k=history.state?.simple||freshKey('d')
-      history.replaceState({...history.state,simple:k},'')
-      save(result.p,k)
-      saved('Копия сохранена в браузере')
+      write.current??=draftWriter(localStorage,from.current||freshKey('d'))
+      const {key,forked}=write.current(result.p)
+      history.replaceState({...history.state,simple:key,simpleRoom:!!composition},'')
+      saved(forked?'В другой вкладке есть изменения. Создана отдельная копия.':'Копия сохранена в браузере')
+      refresh(list().filter(v=>v!==key))
     }catch{saved('Скачайте JSON, чтобы сохранить проект')}
   },[result])
+  function openCopy(p:Project){
+    if(!p.items.length)throw Error('В проекте нет изделий')
+    write.current=undefined;from.current=undefined
+    const first=p.items[0]
+    select(first);choose(first.product!);lock(p);warn('')
+    setRoomId(p.room.id)
+  }
+  async function restore(source:string|File){
+    try{
+      const p=typeof source==='string'?load(source):await (await import('../core/archive')).readProject(source)
+      if(!p)throw Error('Копия отсутствует')
+      openCopy(p)
+    }catch(e){warn(message(e).length<180?message(e):'Откройте JSON или ZIP этой компании. Старый проект откройте в демо.')}
+  }
   const fixed=fixedItem(item)
   const chooseItem=(id:string)=>{const p=site.products.find(p=>p.id===id)!;select(productItem(p,site.models));choose(id)}
+  const newItem=()=>{
+    write.current=undefined;from.current=undefined
+    lock(undefined);setRoomId(uid());chooseItem(selected);warn('')
+  }
   return <div className="pf"><main className="pf-main pf-stack">
     <div className="pf-row between"><h1>{site.name}</h1>{!stored&&!site.preview&&<a href={s.base||'/'}>К каталогу</a>}</div>
     <p>Расчёт без 3D · габариты указаны в миллиметрах.</p>
     <div className="pf-split"><section className="pf-card pf-stack">
-      {project.items.length?project.items.map(o=><div className="pf-item" key={o.id}><b>{site.products.find(p=>p.id===o.product)?.name}</b>{[o.w,o.h,o.d].join(' × ')} мм · {finishes[o.body][0]}</div>):<>
+      <fieldset disabled={busy} className="pf-simple-choice pf-stack">
+      {composition?composition.items.map(o=><div className="pf-item" key={o.id}><b>{site.products.find(p=>p.id===o.product)?.name}</b>{[o.w,o.h,o.d].join(' × ')} мм · {finishes[o.body][0]}</div>):<>
       <Select label="Изделие" value={selected} on={chooseItem} options={Object.fromEntries(site.products.map(p=>[p.id,p.name+' · '+p.sku]))}/>
       <img style={{objectFit:'contain',height:200,width:'100%'}} src={item.asset?s.media(item.asset,'poster'):photo(s,offer)} alt={offer.name}/>
       {offer.variants.length>0&&<Select label="Вариант" value={item.variant||''} options={Object.fromEntries(offer.variants.map(v=>[v.id,v.name]))} on={v=>select(productItem(offer,site.models,v))}/>}
@@ -147,10 +186,18 @@ function Simple({s,initial,project,stored,manager}:{s:Store;initial?:Item;projec
       }} options={Object.fromEntries(offer.finishes.map(f=>[f,finishes[f][0]]))}/>}
       {model&&!offer.variants.find(v=>v.id===item.variant)?.finish&&offer.slots.map(slot=><Select<string> key={slot.index} label={slot.name} value={item.slots?.[slot.index]||''} on={v=>{const slots={...item.slots};if(v)slots[slot.index]=v as Finish;else delete slots[slot.index];select({...item,slots})}} options={{'':'Исходный материал',...Object.fromEntries(slot.finishes.map(f=>[f,finishes[f][0]]))}}/>)}
       </>}
+      {editable&&<details className="pf-stack"><summary>Мои проекты и импорт</summary>
+        <p>Копии на этом устройстве относятся к этой компании. Файл откроется отдельной копией с текущими ценами. Если модель снята с публикации, обратитесь в компанию.</p>
+        <label className="pf-field"><span>Импорт ZIP или JSON</span><input type="file" accept=".json,.zip" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void restore(f)}}/></label>
+        {copies.map(key=><button type="button" key={key} onClick={()=>restore(key)}>Открыть копию · {new Date(+key.slice(1)).toLocaleString('ru-RU')}</button>)}
+        <button type="button" onClick={newItem}>Начать новый проект</button>
+      </details>}
+      </fieldset>
+      {error&&<Feedback error={error}/>}
       <small>{copy}</small>
       {result.p&&<button onClick={()=>{download('Проект.json',JSON.stringify(result.p,null,2),'application/json');track(s,'save')}}>Скачать проект JSON</button>}
     </section>
-      <section className="pf-card">{result.p?<Checkout s={s} project={result.p} stored={stored} manager={manager}/>:<Feedback error={result.error||error}/>}</section>
+      <section className="pf-card">{result.p?<Checkout s={s} project={result.p} stored={stored} manager={manager} onLock={freeze}/>:<Feedback error={result.error}/>}</section>
     </div>
   </main></div>
 }

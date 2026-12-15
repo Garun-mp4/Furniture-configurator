@@ -45,7 +45,7 @@ export function summary(db:DB){
   const cash=db.value("SELECT coalesce(sum(amount),0) FROM payments WHERE state='succeeded'")-db.value("SELECT coalesce(sum(amount),0) FROM refunds WHERE state='succeeded'")+db.value("SELECT coalesce(sum(quantity),0) FROM data_totals WHERE kind='cash' AND company=''")
   return {list,cash,mrr:paid.reduce((sum,c)=>sum+c.currentPayment,0),converted:customers.length,now:db.now,
     open:db.value('SELECT count(*) FROM disputes WHERE resolved IS NULL'),
-    pending:db.value("SELECT count(*) FROM jobs WHERE state='failed'"),
+    pending:db.value("SELECT (SELECT count(*) FROM jobs WHERE state='failed')+(SELECT count(*) FROM assets WHERE state='failed')"),
     due:readNotes(db),
     notices:db.all('SELECT * FROM notices WHERE company IS NULL ORDER BY created DESC LIMIT 50')}
 }
@@ -76,7 +76,7 @@ export function controlRoutes(app:FastifyInstance,db:DB){
     const permission=db.one<{scope:string;purpose:string;expires:number}>('SELECT scope,purpose,expires FROM support WHERE company=? AND session=? AND expires>? ORDER BY expires DESC LIMIT 1',id,session.id,db.now)
     const support=permission?.scope==='contacts'
     if(permission)db.audit(id,'operator','support.view',id,permission.purpose,{scope:permission.scope})
-    return {now:db.now,contact:{phone:draft.phone,email:draft.email,verifiedPhone:owner.phone?db.open(owner.phone,'user:'+owner.id):null},
+    return {now:db.now,usage:{sms:db.usage('sms:'+id).count,models:db.usage('glb-upload:'+id).count,traffic:db.value("SELECT coalesce(sum(total),0) FROM metrics WHERE name='traffic.bytes' AND company=? AND hour>=?",id,Math.floor(db.now/3600000)*3600000-23*3600000)},contact:{phone:draft.phone,email:draft.email,verifiedPhone:owner.phone?db.open(owner.phone,'user:'+owner.id):null},
       policy:db.terms(c.policy),zones:draft.zones,timezone:draft.timezone,products:draft.products.map(p=>({id:p.id,sku:p.sku,name:p.name,status:p.status,asset:p.asset})),
       team:db.all('SELECT u.email,m.role,m.joined FROM members m JOIN users u ON u.id=m.user_id WHERE m.company=?',id),
       releases:db.all('SELECT id,created,source FROM releases WHERE company=? ORDER BY id DESC',id),
@@ -165,7 +165,7 @@ export function controlRoutes(app:FastifyInstance,db:DB){
           ensure(db.terms(value).price,'У этого тарифа не опубликована цена.')
           db.run('UPDATE companies SET proposed_policy=? WHERE id=?',value===c.policy?null:value,c.id)
           break
-        case 'atelier':case 'forma':db.run('UPDATE companies SET theme=? WHERE id=?',action,c.id);break
+        case 'atelier':case 'forma':db.run('UPDATE companies SET theme=?,updated=? WHERE id=?',action,db.now,c.id);break
       }
       const updated=db.company(c.id)
       const after=access(db,updated)

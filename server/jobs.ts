@@ -18,14 +18,27 @@ export function integrations(db:DB,company:string):Integration{
   const c=db.company(company)
   return c.integrations?db.open<Integration>(c.integrations,'webhook:'+company):{webhook:'',secret:'',chat:''}
 }
+export function recipient(db:DB,company:string,owner=false){
+  if(!owner){
+    const preferred=decode<Draft>(db.company(company).draft).notify.toLowerCase()
+    const active=db.value<string>("SELECT email FROM users u JOIN members m ON m.user_id=u.id WHERE m.company=? AND u.email=? AND u.email_ok=1",company,preferred)
+    if(active)return active
+  }
+  return db.value<string>("SELECT email FROM users u JOIN members m ON m.user_id=u.id WHERE m.company=? AND m.role='owner' AND email_ok=1",company)
+}
+export function channelId(db:DB,company:string,type:string){
+  const cfg=integrations(db,company)
+  const address=type==='webhook'?cfg.webhook:type==='telegram'?cfg.chat:''
+  return address?db.hash('channel:'+company+':'+type,address):''
+}
 export function notify(db:DB,company:string,title:string,body:string,link:string,owner=false,external=false){
   const c=db.company(company)
   db.notice(company,title,body,link,owner)
-  const address=owner?db.value<string>("SELECT email FROM users JOIN members m ON m.user_id=users.id WHERE company=? AND role='owner' AND email_ok=1",company):decode<Draft>(c.draft).notify
-  const mail=address?db.enqueue(company,'mail',{address,title,body:body+' '+db.cfg.url.origin+'/app',member:true,owner}):null
+  const address=recipient(db,company,owner)
+  const mail=address?db.enqueue(company,'mail',{address,title,body:body+' '+db.cfg.url.origin+'/app?company='+company+'&tab='+link,member:true,owner}):null
   const connections=integrations(db,company)
-  if(external&&connections.webhook)db.enqueue(company,'webhook',{title,body})
-  if(external&&connections.chat)db.enqueue(company,'telegram',{title,body})
+  if(external&&connections.webhook)db.enqueue(company,'webhook',{title,body,channel:channelId(db,company,'webhook')})
+  if(external&&connections.chat)db.enqueue(company,'telegram',{title,body,channel:channelId(db,company,'telegram')})
   return mail
 }
 
@@ -36,14 +49,17 @@ export async function safeAddress(url:string) {
   ensure(ips.length&&ips.every(ip=>ipaddr.process(ip.address).range()==='unicast'),'Адрес должен быть публичным')
   return {url:u,ip:ips[0]}
 }
-export async function postSigned(url:string,secret:string,data:string,now:number) {
-  const target=await safeAddress(url)
+export function webhookHeaders(secret:string,data:string,now:number) {
   const stamp=String(now)
   const signature=createHmac('sha256',secret).update(stamp+'.'+data).digest('hex')
+  return {'content-type':'application/json','content-length':Buffer.byteLength(data),'X-Forma-Time':stamp,'X-Forma-Signature':'sha256='+signature}
+}
+export async function postSigned(url:string,secret:string,data:string,now:number) {
+  const target=await safeAddress(url)
   await new Promise<void>((ok,reject)=>{
     const req=request(target.url,{method:'POST',agent:false,signal:AbortSignal.timeout(8000),family:target.ip.family,
       lookup:(_hostname,_options,cb)=>cb(null,target.ip.address,target.ip.family),
-      headers:{'content-type':'application/json','content-length':Buffer.byteLength(data),'X-Forma-Time':stamp,'X-Forma-Signature':'sha256='+signature}},res=>{
+      headers:webhookHeaders(secret,data,now)},res=>{
       const successful=res.statusCode&&res.statusCode>=200&&res.statusCode<300
       res.destroy()
       if(successful)ok()
@@ -105,6 +121,10 @@ function relevant(db:DB,j:Job) {
     if(row.purpose==='lead'&&(!j.company||!access(db,db.company(j.company)).accepting))return false
   }
   if(j.type==='sms')return !!j.challenge
+  if(j.type==='webhook'||j.type==='telegram'){
+    const channel=jobData<{channel?:string}>(db,j).channel
+    return !!j.company&&!!channel&&!db.company(j.company).blocked&&channel===channelId(db,j.company,j.type)
+  }
   if(j.type==='mail'){
     const data=jobData<Message & {member?:boolean;owner?:boolean}>(db,j)
     if(data.invite&&!db.one('SELECT 1 FROM invites WHERE id=? AND company=? AND revoked IS NULL AND used IS NULL AND expires>?',data.invite,j.company,db.now))return false
@@ -145,7 +165,11 @@ export async function runJobs(db:DB,handlers=deliveryHandlers,max=20,lane:'all'|
       const reason=error instanceof Failure?error.message:'Нет подтверждения от сервиса'
       const final=j.attempts>=5||(j.type==='sms'&&(j.attempts>=2||error instanceof Failure&&error.status===429))
       const result=db.run('UPDATE jobs SET state=?,last_error=?,due=?,lease=NULL WHERE id=? AND lease=?',final?'failed':'queued',reason,db.now+Math.min(3600,5**j.attempts)*1000,j.id,j.lease)
-      if(result.changes&&final)db.notice(null,'Сбой задания '+j.type,reason,'ops')
+      if(result.changes&&final){
+        db.notice(null,'Сбой задания '+j.type,reason,'ops')
+        if(j.company&&!j.challenge&&db.one('SELECT 1 FROM companies WHERE id=? AND deleted IS NULL',j.company))
+          db.notice(j.company,'Сбой уведомления',j.type+' · '+reason+'. Проверьте подключение и список заявок.','connections',true)
+      }
       db.metric(j.company||'','job:'+metric,db.now-start,true)
     }
   }

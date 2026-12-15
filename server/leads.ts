@@ -45,6 +45,8 @@ function eligible(db:DB,c:Company,phone:string){
   const key=db.hash('contact:'+c.id,phoneKey)
   ensure(!db.one('SELECT 1 FROM members m JOIN users u ON u.id=m.user_id WHERE m.company=? AND u.phone_key=?',c.id,phoneKey),'Сотрудникам доступна тестовая отправка в предпросмотре.',403)
   ensure(!db.one('SELECT 1 FROM quota WHERE company=? AND contact_key=? AND delta=-1',c.id,key),'Это обращение ранее рассмотрено. Свяжитесь с компанией напрямую.',422)
+  if(!c.paid_once)ensure(!db.one(`SELECT 1 FROM quota q JOIN leads l ON l.company=q.company AND l.id=q.lead
+    WHERE q.company=? AND q.contact_key=? AND l.deleted IS NOT NULL`,c.id,key),'Приём по этому номеру недоступен. Свяжитесь с компанией напрямую.',410)
   return key
 }
 function validate(db:DB,c:Company,data:z.infer<typeof common>){
@@ -131,6 +133,13 @@ export function intakeRoutes(app:FastifyInstance,db:DB){
       throw e
     }
   })
+  app.post(base+'/code-status',async req=>{
+    const c=storefront(db,req)
+    const {id}=z.object({id:idSchema}).parse(req.body)
+    const state=db.value<string>(`SELECT j.state FROM jobs j JOIN challenges c ON c.id=j.challenge AND c.tenant=j.company
+      WHERE c.id=? AND c.tenant=? AND c.purpose='lead' AND c.used IS NULL AND c.verified IS NULL AND c.expires>?`,id,c.id,db.now)
+    return {state:state==='done'?'sent':state==='queued'||state==='running'?'pending':'unavailable'}
+  })
   app.post(base+'/verify',async req=>{
     const c=storefront(db,req)
     const {id,code,phone}=z.object({id:idSchema,code:codeSchema,phone:phoneSchema}).parse(req.body)
@@ -188,7 +197,9 @@ export function leadRoutes(app:FastifyInstance,db:DB){
     const quota=db.all('SELECT delta,created,reason FROM quota WHERE company=? AND lead=?',c.id,l.id)
     const activity=db.all('SELECT * FROM activity WHERE company=? AND lead=? ORDER BY id DESC',c.id,l.id).map(a=>({...a,data:db.open(a.data,'lead:'+l.id)}))
     const projects=db.all<RecordProject>('SELECT * FROM projects WHERE company=? AND lead=? ORDER BY created DESC,rowid DESC',c.id,l.id).map(p=>({...p,project:JSON.parse(p.project),quote:JSON.parse(p.quote)}))
-    return {...row,refusal:refusal?db.open(refusal,'lead:'+l.id):'',customer:db.open<Customer>(contact!,'lead:'+l.id),detail:JSON.parse(l.detail),dispute:dispute?{...dispute,comment:db.open(dispute.comment,'dispute:'+dispute.id)}:null,quota,activity,projects,
+    const related=db.all('SELECT id,created,stage FROM leads WHERE company=? AND contact_key=? AND deleted IS NULL AND id<>? ORDER BY created DESC',c.id,contact_key,l.id)
+    const marketing=!!db.value("SELECT decision FROM consents WHERE company=? AND subject=? AND purpose='marketing' ORDER BY id DESC LIMIT 1",c.id,l.id)
+    return {...row,related,marketing,refusal:refusal?db.open(refusal,'lead:'+l.id):'',customer:db.open<Customer>(contact!,'lead:'+l.id),detail:JSON.parse(l.detail),dispute:dispute?{...dispute,comment:db.open(dispute.comment,'dispute:'+dispute.id)}:null,quota,activity,projects,
       until:l.created+db.terms(l.policy).disputeHours*hour}
   })
   app.post(base+'/leads/:lead',async req=>{

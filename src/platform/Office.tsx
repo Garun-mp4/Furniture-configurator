@@ -28,7 +28,10 @@ export function Office({info}:{info:Info}){
   if(me.error instanceof RequestError&&me.error.status===401)return <SignIn info={info} done={()=>location.replace('/app')}/>
   if(!me.data)return <Loading error={me.error} retry={me.refresh}/>
   const params=new URLSearchParams(location.search)
-  const company=me.data.companies.find(c=>c.id===params.get('company'))??me.data.companies[0]
+  const requested=params.get('company')
+  const company=requested?me.data.companies.find(c=>c.id===requested):me.data.companies[0]
+  if(requested&&!company)return <main className="pf-main pf-stack"><Brand/><h1>Нет доступа к этой компании</h1>
+    <p>Проверьте аккаунт и действующие приглашения.</p><a className="pf-btn" href="/app">К моим компаниям</a></main>
   if(!company||params.has('create'))return <div className="pf-main pf-stack">
     <div className="pf-row between"><Brand/><div className="pf-row">{company&&<a href={appUrl(company.id)}>Вернуться в кабинет</a>}<button onClick={()=>api('team/logout',{}).then(()=>location.reload()).catch(e=>alert(message(e)))}>Выйти</button></div></div>
     <h1>Начало работы</h1><p>Настройки сохраняются в черновике. Подтвердите контакты до публикации. Если вас пригласили в команду, примите приглашение в разделе аккаунта.</p>

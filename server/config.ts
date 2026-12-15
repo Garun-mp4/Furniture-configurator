@@ -1,6 +1,6 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
-import { resolve, join } from 'node:path'
+import { dirname, isAbsolute, relative, resolve, join, sep } from 'node:path'
 import { z } from 'zod'
 import { loadEnvFile } from 'node:process'
 
@@ -36,6 +36,21 @@ export function initialPolicy(local:boolean):Terms{
     name:'Forma · месяц',features:'Сайт, редактор, каталог и кабинет. Приём проектов без пробного лимита.'}
 }
 
+// Resolve existing parents too, so a link into a served directory cannot expose a key or database.
+function physical(path:string):string {
+  if(existsSync(path))return realpathSync.native(path)
+  const parent=dirname(path)
+  if(parent===path)return path
+  return resolve(physical(parent),relative(parent,path))
+}
+export function privateDir(path:string){
+  const dir=resolve(path)
+  for(const name of ['public','dist']){
+    const sub=relative(physical(resolve(name)),physical(dir))
+    if(!isAbsolute(sub)&&sub!=='..'&&!sub.startsWith('..'+sep))throw Error('Закрытые данные нельзя хранить в public или dist')
+  }
+  return dir
+}
 export function config(env: NodeJS.ProcessEnv = process.env){
   if(env===process.env && existsSync('.env')) loadEnvFile('.env')
   const mode=z.enum(['development','test','staging','production']).parse(env.FORMA_ENV??(env.NODE_ENV==='production'?'production':'development'))
@@ -45,7 +60,9 @@ export function config(env: NodeJS.ProcessEnv = process.env){
   if(url.pathname!=='/'||url.search||url.hash||url.username||url.password||!['http:','https:'].includes(url.protocol))throw Error('Укажите origin в FORMA_URL')
   if(local&&!['localhost','127.0.0.1','[::1]'].includes(url.hostname))throw Error('Локальные адаптеры работают только на loopback')
   if(!local && (url.protocol!=='https:'||!env.FORMA_DATA||!env.FORMA_KEY))throw Error('Нужны HTTPS, FORMA_DATA и FORMA_KEY')
-  const directory=resolve(env.FORMA_DATA||'.forma/'+mode)
+  const directory=privateDir(env.FORMA_DATA||'.forma/'+mode)
+  const backups=env.FORMA_BACKUP_DIR?privateDir(env.FORMA_BACKUP_DIR):local?join(directory,'backups'):''
+  if(backups&&physical(backups)===physical(directory))throw Error('Резервные копии требуют отдельного каталога')
   mkdirSync(directory,{recursive:true,mode:0o700})
   const keyFile=join(directory,'local.key')
   if(local&&!env.FORMA_KEY&&!existsSync(keyFile))writeFileSync(keyFile,token(),{mode:0o600,flag:'wx'})
@@ -64,8 +81,6 @@ export function config(env: NodeJS.ProcessEnv = process.env){
   if(backupKey&&(!/^[A-Za-z0-9_-]{43}$/.test(backupKey)||new Set(backupKey).size<12||Buffer.from(backupKey,'base64url').equals(Buffer.from(key,'base64url'))))
     throw Error('Укажите отдельный случайный ключ резервных копий')
   if(!local&&!!backupKey!==!!env.FORMA_BACKUP_DIR)throw Error('Для резервирования нужны FORMA_BACKUP_DIR и FORMA_BACKUP_KEY')
-  const backups=env.FORMA_BACKUP_DIR?resolve(env.FORMA_BACKUP_DIR):local?join(directory,'backups'):''
-  if(backups===directory)throw Error('Резервные копии требуют отдельного каталога')
   return {
     backups,backupKey:backupKey?Buffer.from(backupKey,'base64url'):undefined,
     backupHours:z.coerce.number().int().min(1).max(24).parse(env.FORMA_BACKUP_HOURS||6),

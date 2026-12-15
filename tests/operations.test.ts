@@ -121,3 +121,69 @@ test('Обработка не проходит при блокировке. Ру
   assert.equal(state(),'ready')
   assert.equal(db.value('SELECT confirmed FROM assets WHERE id=?',id),null)
 })
+test('Контрольный получатель и повтор. Задания прежнего подключения не уходят в новый чат или CRM',async t=>{
+  const f=await platform();t.after(f.close)
+  const a=await f.company(1),clerk=await f.register(2),{db}=f
+  const path=a.path+'/connections'
+  const invite=await a.call(a.path+'/invite',{email:clerk.email,role:'manager'})
+  await clerk.call('team/join',invite)
+  a.draft.notify=clerk.email
+  await a.call(a.path+'/draft',{draft:a.draft,revision:2},200,{},'PUT')
+  await a.call(path+'/test',{channel:'mail'})
+  await runJobs(db)
+  assert(localInbox(db).some(m=>m.title==='Проверка Forma'&&m.address===clerk.email))
+  await a.call(a.path+'/members',{id:clerk.id,action:'remove'})
+  assert.equal((await a.call(a.path)).connections.mail,a.email)
+  const cfg={webhook:'https://crm.example.test/listener',chat:'-1234567',rotate:false}
+  const {secret}=await a.call(path,cfg)
+  assert(secret)
+  assert.equal((await a.call(path,cfg)).secret,null)
+  await clerk.call(path,undefined,403)
+  const jobs=await Promise.all(['webhook','telegram'].map(channel=>a.call(path+'/test',{channel})))
+  await a.call(path,{...cfg,chat:'-2345678',webhook:'https://crm.example.test/other'})
+  await runJobs(db)
+  for(const j of jobs)assert.equal(db.value<string>('SELECT state FROM jobs WHERE id=?',j.id),'skipped')
+  assert(!JSON.stringify(await a.call(path)).includes(secret))
+})
+test('SMS.RU и Telegram используют тело POST, проверяют приём. Вебхук подписывает исходные байты, время и стабильный ID',async t=>{
+  const f=await platform();t.after(f.close)
+  const a=await f.company(1),buyer=f.client(),{db}=f
+  const d=await saleDraft(a,'+79100002345')
+  const ticket=await buyer.call(a.shop+'/request-code',d)
+  const path=a.path+'/connections'
+  const {secret}=await a.call(path,{webhook:'https://crm.example.test/events',chat:'-1234567',rotate:true})
+  const tg=await a.call(path+'/test',{channel:'telegram'})
+  const sms=uid(),token=uid()
+  Object.assign(db.cfg,{local:false,sms,telegram:token})
+  let calls=0
+  t.mock.method(globalThis,'fetch',async(url:string,init:RequestInit)=>{
+    calls++
+    assert.equal(init.redirect,'error')
+    assert.equal(init.method,'POST')
+    assert(!url.includes(d.phone.slice(1)))
+    if(url==='https://sms.ru/sms/send'){
+      const input=init.body as URLSearchParams
+      assert.equal(input.get('to'),d.phone.slice(1))
+      assert.equal(input.get('api_id'),sms)
+      assert.match(input.get('msg')!,/\b\d{6}\b/)
+      return Response.json({sms:{[d.phone.slice(1)]:{status_code:100}}})
+    }
+    assert.equal(url,'https://api.telegram.org/bot'+token+'/sendMessage')
+    const body=JSON.parse(String(init.body))
+    assert.equal(body.chat_id,'-1234567')
+    assert.equal(body.protect_content,true)
+    assert(!String(init.body).includes(d.phone))
+    return Response.json({ok:true})
+  })
+  await runJobs(db)
+  assert.equal(calls,2)
+  assert.equal(db.value<string>('SELECT state FROM jobs WHERE id=?',tg.id),'done')
+  assert.equal((await buyer.call(a.shop+'/code-status',{id:ticket.id})).state,'sent')
+  const {webhookHeaders}=await import('../server/jobs')
+  const {createHmac}=await import('node:crypto')
+  const data=JSON.stringify({id:tg.id,title:'Проверка подписи'})
+  const h=webhookHeaders(secret,data,db.now)
+  assert.equal(h['content-length'],Buffer.byteLength(data))
+  assert.equal(h['X-Forma-Signature'],'sha256='+createHmac('sha256',secret).update(h['X-Forma-Time']+'.'+data).digest('hex'))
+  assert.notEqual(h['X-Forma-Signature'],webhookHeaders(secret,data,db.now+1)['X-Forma-Signature'])
+})

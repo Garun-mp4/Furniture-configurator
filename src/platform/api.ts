@@ -7,12 +7,13 @@ export class RequestError extends Error{
   constructor(message:string,public status:number,public details?:unknown){super(message)}
 }
 export function message(e:unknown){
+  if(e instanceof Error&&e.name==='TimeoutError')return 'Сервер долго не отвечает. Проверьте сеть и повторите.'
   if(e instanceof TypeError&&/fetch|network/i.test(e.message))return 'Нет связи с сервером. Проверьте сеть и повторите.'
   return e instanceof Error?e.message:'Повторите попытку'
 }
 export async function api<T=Record<string,never>>(path:string,body?:unknown,method=body===undefined?'GET':'POST',signal?:AbortSignal):Promise<T>{
-  const r=await fetch('/api/'+path,{method,signal:signal||AbortSignal.timeout(20000),headers:{'x-forma':'1',...(body===undefined?{}:{'content-type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',credentials:'same-origin'})
-  const result=await r.json().catch(()=>({error:'Ответ сервера недоступен. Повторите попытку.'}))
+  const r=await fetch('/api/'+path,{method,signal:signal?AbortSignal.any([signal,AbortSignal.timeout(20000)]):AbortSignal.timeout(20000),headers:{'x-forma':'1',...(body===undefined?{}:{'content-type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',credentials:'same-origin'})
+  const result=await r.json().catch(()=>{throw new RequestError('Ответ сервера недоступен. Повторите попытку.',r.ok?502:r.status)})
   if(!r.ok||result.error)throw new RequestError(result.error||'Запрос не выполнен',r.status,result.details)
   return result as T
 }
@@ -23,7 +24,7 @@ export function useQuery<T>(path:string,version=0){
     if(!path)return
     const ac=new AbortController()
     set(old=>({path,data:path===old.path?old.data:undefined,busy:true}))
-    api<T>(path,undefined,'GET',AbortSignal.any([ac.signal,AbortSignal.timeout(20000)]))
+    api<T>(path,undefined,'GET',ac.signal)
       .then(data=>!ac.signal.aborted&&set({path,data,busy:false}))
       .catch(error=>!ac.signal.aborted&&set({path,error,busy:false}))
     return ()=>ac.abort()
@@ -34,6 +35,7 @@ export type Info={policy:Policy;local:boolean;origin:string}
 export type Profile={user:{id:string;email:string;email_ok:boolean;phone:string};sessions:Session[];companies:{id:string;name:string;slug:string;role:Role}[];invites:{id:string;role:Role;name:string;expires:number}[]}
 export type Session={id:string;agent:string;created:number;last_seen:number;expires:number;current:boolean}
 export type Dash={
+  connections?:{mail:string;smtp:boolean;sms:boolean;webhook:boolean;telegram:boolean;failed:number;domains:number}
   company:{id:string;site:string;name:string;slug:string;revision:number;review:string;published:number|null;timezone:string;theme:string;paidUntil:number;graceUntil:number;auto:boolean;accepted:number;paused:boolean}
   role:Role;policy:Policy;access:ReturnType<typeof rights>;errors:{tab:string;message:string}[];warnings:{tab:string;message:string}[]
   members:{id:string;email:string;email_ok:number;role:Role;joined:number}[]

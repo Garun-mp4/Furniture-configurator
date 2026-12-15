@@ -60,7 +60,7 @@ export function Connections({w}:{w:Workplace}){
   return <div className="pf-stack">
     <section className="pf-card pf-stack"><h2>Каналы доставки</h2>
       <p>На почту сотрудника, в Telegram и во внешнюю CRM уходит уведомление с номером заявки. Телефон, адрес и состав проекта остаются в кабинете.</p>
-      <div className="pf-row"><b>{w.draft.notify}</b><button onClick={()=>w.go('setup')}>Сменить получателя</button><button onClick={()=>send('mail')}>Проверить почту</button></div>
+      <div className="pf-row"><b>{w.data.connections?.mail||'Укажите получателя'}</b><button onClick={()=>w.go('setup')}>Сменить получателя</button><button onClick={()=>send('mail')}>Проверить почту</button></div>
       <Field label="Telegram · ID чата" value={chat} on={telegram} disabled={!q.data.telegram} help={q.data.telegram?'Предварительно начните диалог с ботом.':'Владелец сервиса ещё не подключил Telegram.'}/>
       <Field label="HTTPS-адрес вебхука" type="url" value={webhook} on={set} placeholder="https://crm.example.com/forma"/>
       <div className="pf-row"><button className="pf-primary" onClick={()=>save()}>Сохранить</button>

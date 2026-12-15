@@ -7,6 +7,7 @@ import {provision} from './identity'
 import {localInbox,runJobs} from './jobs'
 import {makeBackup,exportJournal} from './archive'
 import {inspectCopy,restore,activate,resolveReview} from './recovery'
+import {doctor} from './doctor'
 import {maintenance} from './retention'
 
 async function main(){
@@ -22,6 +23,15 @@ async function main(){
   const offline=['inspect-copy','resolve-copy','activate-copy'].includes(action)
   const db=new DB(cfg,offline)
   try {
+    if(action==='doctor'){
+      const d=doctor(db)
+      console.log('Forma · '+d.mode+' · миграций '+d.migrations+' · режим платежей '+d.payment)
+      console.log('Только локальные проверки. Внешние подключения и юридические условия требуют проверки.')
+      if(d.localInbox)console.log('Локальные SMS и письма доступны командой inbox.')
+      for(const row of d.checks)console.log(row.ok?'OK':'Проверить',row.name,row.action)
+      if(!d.checks.every(r=>r.ok))process.exitCode=2
+      return
+    }
     if(action==='backup'){console.log(await makeBackup(db));return}
     if(action==='redactions'){console.log(db.tx(()=>exportJournal(db)));return}
     if(action==='cleanup'){console.log(maintenance(db,true));return}
@@ -81,7 +91,7 @@ async function main(){
       console.log('Сохраните в менеджере паролей. Одноразовый вывод для настройки TOTP.\n'+result.uri+'\nКлюч восстановления\n'+result.recovery)
       return
     }
-    throw new Failure('Команды · key, migrate, inbox, owner, recover, document, cleanup, hold, backup, redactions, restore, inspect-copy, resolve-copy, activate-copy')
+    throw new Failure('Команды · key, migrate, doctor, inbox, owner, recover, document, cleanup, hold, backup, redactions, restore, inspect-copy, resolve-copy, activate-copy')
   }finally{db.close()}
 }
 main().catch(e=>{console.error(e instanceof Failure?e.message:'Проверьте конфигурацию и параметры команды');process.exitCode=1})

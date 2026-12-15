@@ -36,7 +36,7 @@ export async function platform(file=':memory:',url?:string){
     const who=client()
     const email='person'+n+'@example.test'
     const phone='+7900000'+String(n).padStart(4,'0')
-    const {id}=await who.call('register',{email,password:secret,policy:1,accept:true,personal:true})
+    const {id}=await who.call('register',{email,password:secret,policy:db.terms().id,accept:true,personal:true})
     async function verify(){
       for(const [purpose,address] of [['email',email],['phone',phone]]){
         const {id}=await who.call('team/code',{purpose,address})
@@ -50,7 +50,7 @@ export async function platform(file=':memory:',url?:string){
     const who=await register(n,publish)
     const name='Фабрика '+n
     const slug='fabric-'+n
-    const {id}=await who.call('team/create',{name,slug,policy:1,accept:true})
+    const {id}=await who.call('team/create',{name,slug,policy:db.terms().id,accept:true})
     const path='team/'+id
     const shop='store/'+slug
     const draft:Draft=(await who.call(path)).draft

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {platform,secret,type Platform} from './platform-fixture'
-import {saleReady,type Shop} from './requests'
+import {saleDraft,saleReady,type Shop} from './requests'
 import {uid,day} from '../server/config'
 import {simulate} from '../server/gateway'
 import {lookup} from '../server/accounting'
@@ -79,7 +79,9 @@ test('Данные покупателя доступны только по но�
   assert.equal((await a.call(a.path+'/report')).contacts,0)
   assert(!JSON.stringify(await a.call(a.path+'/privacy')).includes(phone))
   f.tick()
-  await buyer.call(a.shop+'/submit',await saleReady(f,a,phone),410)
+  const before=db.value('SELECT count(*) FROM jobs')
+  await buyer.call(a.shop+'/request-code',await saleDraft(a,phone),410)
+  assert.equal(db.value('SELECT count(*) FROM jobs'),before)
   assert.equal(access(db,db.company(a.id)).used,1)
 })
 test('Адресная выгрузка владельца без привязок и секретов. Удаление компании гасит продление, сессии доступа, приглашения и ссылки',async t=>{
@@ -192,4 +194,26 @@ test('Очистка соблюдает действующую публикац�
   assert.equal(summary(db).cash,790000)
   assert.equal((await a.site()).products[0].base,13500)
   assert.equal(db.value('PRAGMA integrity_check'),'ok')
+})
+test('У оплатившей компании новые обращения связаны внутри карточки. Отказ от предложений действует во всех текущих заявках этого номера только у этой компании',async t=>{
+  const f=await platform();t.after(f.close)
+  const a=await f.company(1),b=await f.company(2),buyer=f.client()
+  const send=async(shop:Shop)=>{
+    f.tick()
+    return (await buyer.call(shop.shop+'/submit',{...await saleReady(f,shop,phone),advertising:true})).number
+  }
+  const first=await send(a)
+  const path=a.path+'/billing'
+  const p=await a.call(path+'/pay',{...order,request:uid()})
+  await a.call(path+'/local',{id:p.id,success:true})
+  const second=await send(a),third=await send(a),foreign=await send(b)
+  const card=(id:string)=>a.call(a.path+'/leads/'+id)
+  const initial=await card(first)
+  assert.deepEqual(initial.related.map((r:{id:string})=>r.id),[third,second])
+  assert(initial.marketing)
+  await (await request(f,a,third,'withdraw')).send()
+  for(const id of [first,second,third])assert.equal((await card(id)).marketing,false)
+  assert((await b.call(b.path+'/leads/'+foreign)).marketing)
+  await a.call(a.path+'/leads/'+foreign,undefined,404)
+  assert.equal(access(f.db,f.db.company(a.id)).used,1)
 })

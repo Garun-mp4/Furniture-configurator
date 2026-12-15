@@ -2,7 +2,7 @@ import type {FastifyInstance} from 'fastify'
 import {z} from 'zod'
 import {DB,ensure,decode} from './db'
 import {member} from './identity'
-import {integrations, safeAddress} from './jobs'
+import {integrations,safeAddress,recipient,channelId} from './jobs'
 import {token,day} from './config'
 import type {Draft,Quote} from '../src/platform/schema'
 import type {Project} from '../src/core/model'
@@ -25,7 +25,8 @@ export function reports(app:FastifyInstance,db:DB){
       ensure(!new URL(url).username&&!new URL(url).password&&!new URL(url).hash&&!new URL(url).port,'Укажите публичный HTTPS-адрес')
       if(!db.cfg.local)await safeAddress(url)
     }
-    member(db,req,['owner'])
+    const latest=member(db,req,['owner']).c
+    ensure(!latest.blocked&&latest.integrations===c.integrations,'Условия изменились. Обновите страницу.',409)
     const changed=rotate||webhook!==current.webhook
     const secret=changed?token():current.secret
     db.run('UPDATE companies SET integrations=? WHERE id=?',db.seal({webhook,secret,chat},'webhook:'+c.id),c.id)
@@ -33,12 +34,13 @@ export function reports(app:FastifyInstance,db:DB){
     return {secret:changed&&webhook?secret:null}
   })
   app.post(base+'/connections/test',async req=>{
-    const {c,user}=member(db,req,['owner'])
+    const {c}=member(db,req,['owner'])
     const {channel}=z.object({channel:z.enum(['webhook','telegram','mail'])}).parse(req.body)
     const cfg=integrations(db,c.id)
-    ensure(!c.blocked&&(channel==='mail'?user.email_ok:channel==='webhook'?cfg.webhook:cfg.chat),'Сначала сохраните подключение')
+    const address=recipient(db,c.id)
+    ensure(!c.blocked&&(channel==='mail'?address:channel==='webhook'?cfg.webhook:cfg.chat),'Сначала сохраните подключение')
     db.limit('test:'+c.id,10,day)
-    return {id:db.enqueue(c.id,channel,{title:'Проверка Forma',body:'Подключение уведомлений',...(channel==='mail'?{address:user.email,member:true}:{})})}
+    return {id:db.enqueue(c.id,channel,{title:'Проверка Forma',body:'Подключение уведомлений',...(channel==='mail'?{address,member:true}:{channel:channelId(db,c.id,channel)})})}
   })
   app.get(base+'/report',async req=>{
     const {c}=member(db,req,['owner','manager'])

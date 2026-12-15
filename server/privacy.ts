@@ -71,8 +71,11 @@ function subjectRoutes(app:FastifyInstance,db:DB){
         db.run('UPDATE leads SET updated=?,contact=? WHERE company=? AND id=?',Math.max(l.updated+1,db.now),db.seal({phone:d.phone,name:d.name,comment:d.comment},'lead:'+l.id),tenant,l.id)
         markRemoved(db,'correction',tenant,l.id)
       }else if(d.kind==='withdraw'){
-        db.consent(tenant,l.id,'marketing',l.zone_version,false,{id})
-        markRemoved(db,'consent',tenant,l.id)
+        const key=db.hash('contact:'+tenant,db.hash('phone',d.phone))
+        for(const row of db.all('SELECT id,zone_version FROM leads WHERE company=? AND contact_key=? AND deleted IS NULL',tenant,key)){
+          db.consent(tenant,row.id,'marketing',row.zone_version,false,{id})
+          markRemoved(db,'consent',tenant,row.id)
+        }
       }else forgetLead(db,tenant,l.id,'customer','Отзыв и удаление по запросу покупателя')
       const title={correct:'Покупатель уточнил данные',withdraw:'Согласие на предложения отозвано',delete:'Данные покупателя удалены'}[d.kind]
       notify(db,tenant,title,'Заявка № '+l.id.slice(0,8)+'. Учтите запрос в своих выгрузках и других системах.','privacy',true)

@@ -6,7 +6,7 @@ import {zones,zoneSchema,type Zone} from './schema'
 import {uid} from '../core/model'
 
 export function Home({w}:{w:Workplace}){
-  const {company:c,counts,access:a,policy,usage}=w.data
+  const {company:c,counts,access:a,policy,usage,connections}=w.data
   const sales=w.data.role!=='editor',owner=w.data.role==='owner'
   const used=usage.bytes/1048576
   return <div className="pf-stack">
@@ -19,6 +19,19 @@ export function Home({w}:{w:Workplace}){
     {owner&&a.remaining<=1&&!a.paid&&!a.grace&&<div className="pf-card pf-item"><div><b>{a.remaining===1&&!c.paidUntil?'Осталось одно бесплатное обращение':'Приём новых проектов остановлен'}</b><p>Все полученные проекты доступны команде.</p></div><button onClick={()=>w.go('billing')}>Выбрать оплату</button></div>}
     {used>=.8*policy.storageMb&&w.data.role!=='manager'&&<div className="pf-item pf-card"><span>Использовано {Math.ceil(used/policy.storageMb*100)}% хранилища</span><button onClick={()=>w.go('media')}>Проверить файлы</button></div>}
     {owner&&w.data.proposed&&<div className="pf-card pf-item"><p>Предложен новый тариф. До вашего решения действуют согласованные условия.</p><button onClick={()=>w.go('billing')}>Сравнить условия</button></div>}
+    {connections&&<section className="pf-card pf-stack"><div className="pf-row between">
+      <h2>Подключения</h2><button onClick={()=>w.go('connections')}>Проверить отправку</button>
+    </div>
+    <div className="pf-row">
+      <span className="pf-badge">{connections.smtp&&connections.mail?'Почта · '+connections.mail:'Почта не подключена'}</span>
+      <span className="pf-badge">{connections.sms?'SMS настроены':'SMS не подключены'}</span>
+      {connections.telegram&&<span className="pf-badge">Telegram</span>}{connections.webhook&&<span className="pf-badge">Вебхук</span>}
+    </div>
+    {w.info.local&&<small>Тестовая среда. Внешней доставки нет.</small>}
+    {connections.mail&&connections.mail!==w.draft.notify.toLowerCase()&&<div className="pf-item"><span>Получатель в настройках недоступен. Уведомления получает владелец.</span><button onClick={()=>w.go('setup')}>Сменить получателя</button></div>}
+    {!!connections.failed&&<div className="pf-item"><span>Ошибки доставки за сутки · {connections.failed}</span><button onClick={()=>w.go('connections')}>Открыть историю</button></div>}
+    {!!connections.domains&&<div className="pf-item"><span>Домены для проверки · {connections.domains}</span><button onClick={()=>w.go('domains')}>Проверить адреса</button></div>}
+    </section>}
     {owner&&<details className="pf-card" open={usage.models.count>=policy.modelsPerDay*.8||usage.sms.count>=policy.smsPerDay*.8}>
       <summary>Лимиты за сутки и хранилище</summary>
       <p>Загрузки GLB · {usage.models.count} из {policy.modelsPerDay} {usage.models.expires?'· обновится '+date(usage.models.expires,c.timezone):''}</p>

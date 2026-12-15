@@ -451,6 +451,7 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
       stats: () => ({
         frames,
         ...gl.info.memory,
+        models: [...objects.values()].filter((m) => m.model?.state === 'ready').length,
         calls: gl.info.render.calls,
         triangles: gl.info.render.triangles,
         dpr: gl.getPixelRatio(),
