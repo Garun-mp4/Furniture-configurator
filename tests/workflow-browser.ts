@@ -17,7 +17,8 @@ const { number } = await f.client().call(shop.shop + '/submit', await saleReady(
 await f.app.listen({ host: '127.0.0.1', port: 3218 })
 const b = await chromium.launch({ channel: process.env.CHROME || 'chrome' })
 const p = await b.newPage({ viewport: { width: 1140, height: 720 } })
-const snap = async (name: string) => p.screenshot({ path: 'artifacts/astra/current-' + name + '.png' })
+const snap = async (name: string) =>
+  p.screenshot({ path: 'artifacts/astra/current-' + name + '.png', animations: 'disabled' })
 const label = (s: string) => p.getByLabel(s, { exact: true })
 const btn = (name: string) => p.getByRole('button', { name, exact: true })
 p.setDefaultTimeout(7500)

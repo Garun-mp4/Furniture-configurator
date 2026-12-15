@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { ChevronRight } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { ChevronRight, Menu, X } from 'lucide-react'
 import { Brand, External, Plan } from './common'
 import type { Info } from './api'
 import './welcome.css'
@@ -28,14 +28,53 @@ const views = [
   ],
 ]
 export function Marketing({ info }: { info: Info }) {
+  const [menu, toggle] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
   const [finish, choose] = useState(0)
+  const [visible, display] = useState(0)
+  const [previous, retain] = useState(-1)
+  const [failed, fail] = useState<number>()
+  const [attempt, retry] = useState(0)
+  const selected = useRef(0)
+  function select(index: number) {
+    selected.current = index
+    choose(index)
+    if (failed === index && visible === index) retry((n) => n + 1)
+    fail(undefined)
+  }
+  function unavailable(index: number) {
+    if (index !== selected.current) return
+    select(visible)
+    fail(index)
+  }
   const [view, show] = useState(0)
   return (
     <div className="pf-marketing">
       <header className="pf-global">
-        <nav aria-label="Основное меню">
+        <nav
+          aria-label="Основное меню"
+          onKeyDown={(e) => {
+            if (menu && e.key === 'Escape') {
+              toggle(false)
+              trigger.current?.focus()
+            }
+          }}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) toggle(false)
+          }}
+        >
           <Brand />
-          <div>
+          <button
+            ref={trigger}
+            className="pf-section-toggle"
+            aria-label="Разделы страницы"
+            aria-expanded={menu}
+            aria-controls="business-sections"
+            onClick={() => toggle(!menu)}
+          >
+            {menu ? <X /> : <Menu />}
+          </button>
+          <div id="business-sections" className={menu ? 'open' : ''} onClick={() => toggle(false)}>
             <a href="#features">Возможности</a>
             <a href="#pricing">Тариф</a>
           </div>
@@ -47,15 +86,42 @@ export function Marketing({ info }: { info: Info }) {
       <main>
         <section className="pf-cover">
           <div className="pf-scenes">
-            {finishes.map(([file], i) => (
-              <img
-                key={file}
-                alt=""
-                fetchPriority={i === 0 ? 'high' : 'low'}
-                className={finish === i ? 'current' : ''}
-                src={'/interiors/forma-' + file + '.webp'}
-              />
-            ))}
+            {finishes.map(([file], i) => {
+              if (i !== finish && i !== visible && i !== previous) return null
+              const path = '/interiors/forma-' + file
+              return (
+                <img
+                  key={file + attempt}
+                  alt=""
+                  fetchPriority="high"
+                  className={visible === i ? 'current' : previous === i ? 'previous' : ''}
+                  onTransitionEnd={() => {
+                    if (i === visible) retain(-1)
+                  }}
+                  src={path + '.webp'}
+                  srcSet={
+                    import.meta.env.PROD
+                      ? path + '-640.webp 640w, ' + path + '-1120.webp 1120w, ' + path + '.webp 1774w'
+                      : undefined
+                  }
+                  sizes="(max-width: 640px) 150vw, (max-width: 833px) 110vw, 1774px"
+                  onError={() => unavailable(i)}
+                  onLoad={async (e) => {
+                    const image = e.currentTarget
+                    try {
+                      await image.decode()
+                    } catch {
+                      if (image.isConnected && !image.naturalWidth) unavailable(i)
+                      return
+                    }
+                    if (image.isConnected && selected.current === i && visible !== i) {
+                      retain(visible)
+                      display(i)
+                    }
+                  }}
+                />
+              )
+            })}
           </div>
           <div className="pf-cover-inner">
             <div className="pf-intro">
@@ -75,14 +141,27 @@ export function Marketing({ info }: { info: Info }) {
               </div>
             </div>
             <div className="pf-finishes" role="group" aria-label="Отделка шкафа">
-              <span aria-live="polite">{finishes[finish][1]}</span>
+              <span aria-live="polite">
+                {failed !== undefined
+                  ? 'Ошибка'
+                  : finish === visible
+                    ? finishes[finish][1]
+                    : 'Загрузка…'}
+              </span>
               {finishes.map(([file, label, color], i) => (
                 <button
                   key={file}
                   aria-pressed={i === finish}
                   aria-label={label}
-                  title={label}
-                  onClick={() => choose(i)}
+                  title={failed === i ? 'Не удалось загрузить. Нажмите ещё раз' : label}
+                  aria-description={failed === i ? 'Не удалось загрузить. Нажмите ещё раз' : undefined}
+                  onClick={() => {
+                    if (i === previous) {
+                      retain(visible)
+                      display(i)
+                    }
+                    select(i)
+                  }}
                 >
                   <span style={{ backgroundColor: color }} />
                 </button>
@@ -90,7 +169,7 @@ export function Marketing({ info }: { info: Info }) {
             </div>
           </div>
         </section>
-        <section id="features" className="pf-tour">
+        <section id="features" tabIndex={-1} className="pf-tour">
           <h2>От каталога до готового проекта</h2>
           <div className="pf-segments" role="group" aria-label="Режим просмотра">
             {views.map(([file, title], i) => (
@@ -118,7 +197,7 @@ export function Marketing({ info }: { info: Info }) {
             ))}
           </div>
         </section>
-        <section id="pricing" className="pf-price">
+        <section id="pricing" tabIndex={-1} className="pf-price">
           <div>
             <h2>Тариф Forma</h2>
             <Plan policy={info.policy} />
