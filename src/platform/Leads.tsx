@@ -5,7 +5,7 @@ import { ArrowLeft, Download, FileText, Search } from 'lucide-react'
 import { download } from '../core/storage'
 import { finishes, type Project } from '../core/model'
 import { type Workplace, useQuery, api, date } from './api'
-import { Check, External, Field, Loading, Select, Text } from './common'
+import { applications, Check, External, Field, Loading, Select, Text } from './common'
 import { projectFinishes } from './products'
 import { Breakdown } from './Checkout'
 import { labelAmount, type Quote } from './schema'
@@ -129,6 +129,7 @@ function LeadList({ w, open, hash }: { w: Workplace; open: (id: string) => void;
       from: '',
       to: '',
       board: false,
+      expanded: false,
     },
     !!q.data,
   )
@@ -139,10 +140,12 @@ function LeadList({ w, open, hash }: { w: Workplace; open: (id: string) => void;
     [from, start] = useState(initial.from),
     [to, end] = useState(initial.to),
     [late, overdue] = useState(initial.late),
-    [board, toggle] = useState(initial.board)
+    [board, toggle] = useState(initial.board),
+    [expanded, expand] = useState(initial.expanded)
+  const filters = [stage, manager, source, from, to, late].filter(Boolean).length
   const range = usePeriod(w.data.company.timezone, from, to)
   function show(id: string) {
-    remember({ search, manager, stage, source, from, to, board, late }, id)
+    remember({ search, manager, stage, source, from, to, board, late, expanded }, id)
     open(id)
   }
   if (!q.data) return <Loading error={q.error} retry={q.refresh} />
@@ -193,20 +196,29 @@ function LeadList({ w, open, hash }: { w: Workplace; open: (id: string) => void;
   return (
     <section className="pf-stack">
       <div className="pf-card pf-stack">
-        <div className="pf-toolbar">
+        <div className="pf-lead-filters">
           <Field label="Поиск по номеру, имени или городу" value={search} on={set} type="search" />
-          <Select label="Этап" options={{ '': 'Все', ...stages }} value={stage} on={filter} />
-          <Select label="Источник" value={source} options={{ '': 'Все', ...sources }} on={via} />
-        </div>
-        <div className="pf-toolbar">
-          {range.fields(start, end)}
-          <Select label="Менеджер" options={{ '': 'Все', ...staff }} value={manager} on={assign} />
+          <button
+            className="pf-filter-toggle"
+            aria-expanded={expanded}
+            aria-controls="lead-filters"
+            onClick={() => expand(!expanded)}
+          >
+            {expanded ? 'Свернуть фильтры' : 'Фильтры'}
+            {filters ? ' · ' + filters : ''}
+          </button>
+          <div id="lead-filters">
+            <Select label="Этап" options={{ '': 'Все', ...stages }} value={stage} on={filter} />
+            <Select label="Источник" value={source} options={{ '': 'Все', ...sources }} on={via} />
+            {range.fields(start, end)}
+            <Select label="Менеджер" options={{ '': 'Все', ...staff }} value={manager} on={assign} />
+            <Check checked={late} on={overdue}>
+              Только просроченные действия
+            </Check>
+          </div>
         </div>
         {range.message}
-        <Check checked={late} on={overdue}>
-          Только просроченные действия
-        </Check>
-        <div className="pf-row between">
+        <div className="pf-row between pf-lead-actions">
           <div className="pf-segments">
             <button aria-pressed={!board} onClick={() => toggle(false)}>
               Таблица
@@ -215,7 +227,11 @@ function LeadList({ w, open, hash }: { w: Workplace; open: (id: string) => void;
               Воронка
             </button>
           </div>
-          {!range.error && <span>{rows.length} обращений</span>}
+          {!range.error && (
+            <span>
+              {rows.length} {applications(rows.length)}
+            </span>
+          )}
           <button onClick={q.refresh}>Обновить</button>
           {owner && (
             <button disabled={!rows.length} onClick={exportRows}>
@@ -253,7 +269,7 @@ function LeadList({ w, open, hash }: { w: Workplace; open: (id: string) => void;
           })}
         </div>
       ) : (
-        <div className="pf-list pf-card">
+        <div className="pf-list pf-card pf-lead-table">
           <table>
             <thead>
               <tr>
@@ -283,8 +299,14 @@ function LeadList({ w, open, hash }: { w: Workplace; open: (id: string) => void;
                     {stages[l.stage]}
                     <small>Версий · {l.versions}</small>
                   </td>
-                  <td>{staff[l.manager || ''] || 'Не назначен'}</td>
-                  <td className={l.late ? 'pf-red' : ''}>{date(l.next_at, zone)}</td>
+                  <td>
+                    <span className="pf-mobile-label">Менеджер</span>
+                    {staff[l.manager || ''] || 'Не назначен'}
+                  </td>
+                  <td className={l.late ? 'pf-red' : ''}>
+                    <span className="pf-mobile-label">Действие до</span>
+                    {date(l.next_at, zone)}
+                  </td>
                 </tr>
               ))}
             </tbody>

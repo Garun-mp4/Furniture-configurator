@@ -1,3 +1,83 @@
+.pf-lead-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 16px 10px;
+}
+#lead-filters {
+  display: contents;
+}
+.pf-lead-filters .pf-check {
+  grid-column: 1/-1;
+}
+.pf .pf-filter-toggle,
+.pf-mobile-label {
+  display: none;
+}
+@media (max-width: 700px) {
+  .pf-lead-filters {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .pf .pf-filter-toggle {
+    display: inline-flex;
+  }
+  .pf-filter-toggle[aria-expanded='false'] + #lead-filters {
+    display: none;
+  }
+  .pf .pf-lead-actions .pf-segments {
+    width: 100%;
+  }
+  .pf .pf-lead-actions .pf-segments button {
+    white-space: nowrap;
+  }
+  .pf-lead-actions span {
+    white-space: nowrap;
+  }
+  .pf .pf-lead-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .pf .pf-lead-table :is(table, tbody) {
+    display: block;
+  }
+  .pf .pf-lead-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .pf .pf-lead-table tr + tr {
+    border-top: 1px solid var(--line);
+    margin-top: 16px;
+    padding-top: 16px;
+  }
+  .pf .pf-lead-table td {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+  .pf .pf-lead-table td:nth-child(2) {
+    text-align: right;
+  }
+  .pf .pf-lead-table td .pf-link,
+  .pf .pf-lead-table td a {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .pf .pf-lead-table td a {
+    white-space: normal;
+  }
+  .pf-mobile-label {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+  }
+}
 .pf .pf-board {
   display: grid;
   grid-template-columns: repeat(7, minmax(214px, 1fr));
