@@ -157,7 +157,7 @@ export function SignIn({
               </button>
             </div>
           )}
-          <div className="pf-access-title" key={mode}>
+          <div className="pf-access-title">
             {confirm ? <h2>{heading}</h2> : <h1>{heading}</h1>}
             {register ? (
               <button className="pf-terms" type="button" onClick={() => openDocument('terms')}>

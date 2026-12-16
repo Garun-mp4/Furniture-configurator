@@ -134,6 +134,18 @@ try {
       await click('Регистрация')
       assert(p.url().includes('register=1'))
     }
+    if (name === 'operator' || name === 'login') {
+      const field = p.getByLabel('Электронная почта')
+      await field.pressSequentially('test@example.test')
+      await field.press('ArrowLeft')
+      await field.press('Backspace')
+      assert.equal(await field.inputValue(), 'test@example.tet')
+      assert(await field.evaluate((input) => document.activeElement === input))
+      await p.getByLabel('Пароль', { exact: true }).pressSequentially('sample-password')
+      if (name === 'operator') await p.getByLabel('Код из приложения').pressSequentially('123456')
+      assert.equal(await p.locator('.pf-access-title').count(), 1)
+      assert.equal(await p.locator('.pf-access h1').count(), 1)
+    }
     if (name === 'login') {
       const field = p.getByLabel('Электронная почта')
       await field.fill('incorrect')
