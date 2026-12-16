@@ -3,6 +3,7 @@ import { ChevronRight, Menu, X } from 'lucide-react'
 import { Brand, External, Plan } from './common'
 import type { Info } from './api'
 import './welcome.css'
+import { BusinessGuide } from './Guide'
 
 const finishes = [
   ['walnut', 'Орех', '#855339'],
@@ -78,6 +79,7 @@ export function Marketing({ info }: { info: Info }) {
             <a href="#features">Возможности</a>
             <a href="#pricing">Тариф</a>
           </div>
+          <BusinessGuide info={info} />
           <a href="/app">
             Войти в кабинет <ChevronRight />
           </a>

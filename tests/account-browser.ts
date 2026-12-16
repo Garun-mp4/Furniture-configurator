@@ -50,6 +50,8 @@ try {
   await login(m, staff.email, password)
   await button(m, 'Принять приглашение').click()
   await m.waitForURL(company + 'home')
+  await m.getByText('Шаг 1 из 4').waitFor()
+  await button(m, 'Пропустить').click()
   await m.goto(company + 'leads')
   await m.getByText('Нет заявок по этим условиям').waitFor()
   assert.equal(await m.getByRole('button', { name: /Скачать CSV/ }).count(), 0)

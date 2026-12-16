@@ -104,6 +104,8 @@ try {
   await m.setViewportSize({ width: 1280, height: 800 })
   await m.getByLabel('Текущая компания').selectOption(shop.id)
   await m.waitForURL('**company=' + shop.id + '&tab=home')
+  await m.getByText('Шаг 1 из 4').waitFor()
+  await m.getByRole('button', { name: 'Пропустить' }).click()
   const other = await f.client().call(shop.shop + '/submit', await saleReady(f, shop, '+79114441117'))
   const card = await shop.call(shop.path + '/leads/' + other.number)
   await shop.call(shop.path + '/leads/' + other.number, {

@@ -27,6 +27,7 @@ try {
   await page.getByLabel('Электронная почта').fill(a.email)
   await page.getByLabel('Пароль', { exact: true }).fill(secret)
   await click('Войти')
+  await click('Пропустить')
   await click('Дизайн сайта')
   await page.getByLabel('Заголовок секции').fill('Мебель для вашего дома')
   await page.getByLabel('Тип секции').selectOption('faq')

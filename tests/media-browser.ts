@@ -46,6 +46,7 @@ try {
   await field('Электронная почта').fill(a.email)
   await field('Пароль').fill(secret)
   await click('Войти')
+  await click('Пропустить')
   await click('Медиа и 3D')
   const example = await page.request.get(origin + '/forma-table.glb')
   assert.equal(example.status(), 200)

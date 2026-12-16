@@ -1,0 +1,121 @@
+.pf button.pf-learn {
+  color: var(--brand);
+  border: none;
+  background: transparent;
+  padding: 0 10px;
+}
+.pf button.pf-learn:hover {
+  background: var(--hover);
+}
+.pf .pf-global button.pf-learn {
+  color: white;
+  font-size: 12px;
+  min-width: 44px;
+}
+.pf .pf-global button.pf-learn:hover {
+  background: #333;
+}
+html:has(.pf-guide[open]) {
+  overflow: hidden;
+}
+.pf .pf-guide {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+  color: var(--ink);
+}
+.pf-guide::backdrop {
+  background: transparent;
+}
+.pf .pf-ring {
+  position: absolute;
+  border-radius: 14px;
+  outline: 2px solid white;
+  box-shadow:
+    0 0 0 4px #0071e3,
+    0 0 0 200vmax rgb(10 16 27 / 55%);
+}
+.pf .pf-tip {
+  position: absolute;
+  width: min(386px, 100% - 24px);
+  overflow: auto;
+  background: white;
+  padding: 10px 22px 22px;
+  border-radius: 20px;
+  box-shadow: 0 12px 42px #10182838;
+  font-size: 15px;
+}
+.pf-tip header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--brand);
+  font-size: 14px;
+}
+.pf .pf-tip .pf-link {
+  color: #54545a;
+  padding: 0;
+}
+.pf-tip progress {
+  appearance: none;
+  display: block;
+  border: 0;
+  width: 100%;
+  height: 4px;
+  accent-color: var(--brand);
+}
+.pf-tip progress::-webkit-progress-bar {
+  background: var(--hover);
+}
+.pf-tip progress::-webkit-progress-value {
+  background: var(--brand);
+}
+.pf .pf-tip h2 {
+  margin: 18px 0 8px;
+  font-size: 22px;
+}
+.pf .pf-tip p {
+  margin-bottom: 20px;
+}
+@media (max-width: 1020px) {
+  html:has(.pf-guide[open]) .pf .pf-side nav {
+    display: grid;
+    position: absolute;
+    top: 100%;
+    right: 12px;
+    width: min(280px, 100% - 24px);
+    background: white;
+    max-height: min(32dvh, 220px);
+    padding: 10px;
+    border-radius: 14px;
+  }
+}
+@media (max-width: 700px) {
+  .pf .pf-learn span {
+    display: none;
+  }
+  .pf button.pf-learn {
+    min-width: 44px;
+  }
+}
+@media (max-width: 420px), (max-height: 480px) {
+  .pf .pf-tip {
+    padding: 4px 16px 14px;
+    font-size: 14px;
+  }
+  .pf .pf-tip h2 {
+    margin: 12px 0 6px;
+    font-size: 19px;
+  }
+  .pf .pf-tip p {
+    margin-bottom: 12px;
+  }
+}

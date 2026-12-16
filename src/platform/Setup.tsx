@@ -555,6 +555,21 @@ export function Publish({ w, fix }: { w: Workplace; fix?: (text: string) => void
           )}
         </div>
       )}
+      {owner && data.company.published && w.info.local && data.counts?.total === 0 && (
+        <section className="pf-stack pf-card">
+          <h3>Отправьте первую тестовую заявку</h3>
+          <p>
+            Откройте форму покупателя, нажмите «Получить точный расчёт» и выберите зону. Возьмите
+            вымышленный номер, которого нет у команды. Запросите код и выполните в папке проекта{' '}
+            <code>npm.cmd run forma -- inbox</code>.
+          </p>
+          <p>
+            После подтверждения номера нажмите «Отправить проект» и откройте «Заявки» в кабинете.
+            Отправка займёт одно место в локальном тесте.
+          </p>
+          <External href={w.site + '/form'}>Открыть форму покупателя</External>
+        </section>
+      )}
       <details>
         <summary>История публикаций и доступ к предпросмотрам</summary>
         {data.history.map((h) => (

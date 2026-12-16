@@ -55,6 +55,7 @@ try {
   await client.getByLabel('Электронная почта').fill(a.email)
   await client.getByLabel('Пароль', { exact: true }).fill(secret)
   await click(client, 'Войти')
+  await click(client, 'Пропустить')
   await click(client, 'Услуги')
   await click(client, 'Заполнить бриф')
   await client

@@ -57,21 +57,69 @@ async function code(type: string) {
   assert(value)
   return value
 }
+async function tour(count: number) {
+  const dialog = page.getByRole('dialog', { name: 'Обучение' })
+  await dialog.waitFor()
+  await page.keyboard.press('ArrowRight')
+  await dialog.getByText('Шаг 2 из ' + count).waitFor()
+  await click('Назад')
+  for (let i = 1; i <= count; i++) {
+    await dialog.getByText(`Шаг ${i} из ${count}`).waitFor()
+    for (const [width, height] of [
+      [1440, 940],
+      [360, 740],
+      [740, 360],
+    ]) {
+      await page.setViewportSize({ width, height })
+      await page.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+      )
+      const ring = (await dialog.locator('.pf-ring').boundingBox())!
+      const tip = (await dialog.locator('.pf-tip').boundingBox())!
+      const detail = JSON.stringify({ count, i, width, ring, tip })
+      assert(ring.width > 10 && ring.y >= -5 && ring.y + ring.height <= height + 5, detail)
+      assert(
+        tip.x >= 0 && tip.y >= 0 && tip.x + tip.width <= width && tip.y + tip.height <= height,
+        detail,
+      )
+      assert(
+        ring.x + ring.width <= tip.x ||
+          tip.x + tip.width <= ring.x ||
+          ring.y + ring.height <= tip.y ||
+          tip.y + tip.height <= ring.y,
+        detail,
+      )
+      if (i === 1) await shot('guide-' + count + '-' + width)
+    }
+    await dialog.getByRole('button', { name: i === count ? 'Готово' : 'Далее' }).click()
+  }
+  await page.setViewportSize({ width: 1440, height: 940 })
+  await dialog.waitFor({ state: 'hidden' })
+  await click('Обучение')
+  await dialog.waitFor()
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'hidden' })
+}
 try {
   await page.goto(origin + '/business')
+  await tour(4)
+  await page.reload()
   await page.getByText('Создать витрину').waitFor()
   await shot('business')
   await page.getByText('Создать витрину').click()
+  await tour(2)
   const email = 'join@example.test'
   await fill('Электронная почта', email)
   await fill('Пароль', token())
   await page.getByLabel('Принимаю условия сервиса').check()
   await page.getByLabel('Согласен на обработку данных для регистрации').check()
   await click('Зарегистрироваться')
+  await tour(2)
   await fill('Название компании', 'Мастерская дерева')
   await page.getByPlaceholder('mebel').fill('master-test')
   await page.getByRole('checkbox').check()
   await click('Сохранить и продолжить')
+  await tour(8)
   await page.getByText('Как вас найдут покупатели').waitFor()
   await click('Подтвердить контакты')
   await click('Отправить письмо')
@@ -114,6 +162,12 @@ try {
   await shot('publish')
   await click('Опубликовать')
   await page.getByText('Перейти на сайт').waitFor()
+  const popup = page.waitForEvent('popup')
+  await page.getByText('Открыть форму покупателя').click()
+  const form = await popup
+  await form.waitForURL(origin + '/s/master-test/form')
+  await button('Получить точный расчёт', form).waitFor()
+  await form.close()
   await click('Обзор')
   await shot('office')
   await page.goto(origin + '/s/master-test')

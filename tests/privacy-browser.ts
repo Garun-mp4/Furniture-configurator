@@ -80,6 +80,7 @@ try {
   await business.getByLabel('Электронная почта').fill(a.email)
   await business.getByLabel('Пароль', { exact: true }).fill(secret)
   await click(business, 'Войти')
+  await click(business, 'Пропустить')
   await click(business, 'Мои данные')
   await business.getByLabel('Пароль для выгрузки').fill(secret)
   await download(business, 'Скачать выписку CSV')

@@ -45,6 +45,7 @@ import {
 import { SectionNav, Brand, Feedback, Loading, Select } from './common'
 import type { Draft } from './schema'
 import { download } from '../core/storage'
+import { OfficeGuide } from './Guide'
 
 const tabs: Record<string, [string, typeof House, string]> = {
   home: ['Обзор', House, 'oem'],
@@ -125,7 +126,7 @@ export function Office({ info }: { info: Info }) {
           Настройки сохраняются в черновике. Подтвердите контакты до публикации. Если вас пригласили в
           команду, примите приглашение в разделе аккаунта.
         </p>
-        <NewCompany info={info} />
+        <NewCompany info={info} invited={!!me.data.invites.length && !params.has('create')} />
         <Account profile={me.data} reload={me.refresh} info={info} />
       </div>
     )
@@ -323,7 +324,12 @@ function Workspace({
           {allowed
             .filter(([k]) => !!actions[k])
             .map(([k, [name, Icon]]) => (
-              <button key={k} aria-current={active === k ? 'page' : undefined} onClick={() => go(k)}>
+              <button
+                key={k}
+                data-section={k}
+                aria-current={active === k ? 'page' : undefined}
+                onClick={() => go(k)}
+              >
                 <Icon />
                 {name}
               </button>
@@ -354,6 +360,12 @@ function Workspace({
           </div>
           <div className="pf-row">
             <small role="status">{status}</small>
+            <OfficeGuide
+              key={data.role}
+              data={data}
+              info={info}
+              auto={active === 'home' || (active === 'setup' && !company.published)}
+            />
             {data.role === 'owner' && (
               <span className={'pf-badge' + (!data.access.edit ? ' warn' : '')}>
                 {data.access.label}

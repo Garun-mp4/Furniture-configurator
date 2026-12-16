@@ -73,6 +73,8 @@ try {
     ['/s/' + shop.slug, 'shop'],
   ]) {
     await p.goto(origin + path)
+    if (name === 'business' || name === 'register')
+      await p.getByRole('button', { name: 'Пропустить' }).click()
     await p.locator('h1,h2').first().waitFor()
     if (name === 'shop')
       await p.locator('.pf-shop-try strong').first().filter({ hasText: '₽' }).waitFor()
@@ -142,7 +144,9 @@ try {
   await p.getByLabel('Пароль', { exact: true }).fill(secret)
   await p.getByRole('button', { name: 'Войти', exact: true }).click()
   await p.locator('.pf-side').waitFor()
+  await p.getByRole('button', { name: 'Пропустить' }).click()
   await p.goto(origin + '/app?create=1')
+  await p.getByRole('button', { name: 'Пропустить' }).click()
   await p.getByText('Начало работы').waitFor()
   await inspect(p, 'start')
   f.tick()

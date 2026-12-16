@@ -31,6 +31,7 @@ import { uid } from '../core/model'
 import { Personal } from './Privacy'
 
 import './welcome.css'
+import { CompanyGuide, RegistrationGuide } from './Guide'
 
 export function SignIn({
   info,
@@ -111,6 +112,7 @@ export function SignIn({
         <header className="pf-global">
           <nav aria-label="Основное меню">
             <Brand />
+            {register && <RegistrationGuide info={info} />}
             {admin ? (
               <span>Управление платформой</span>
             ) : (
@@ -506,14 +508,14 @@ export function Account({
     </div>
   )
 }
-export function NewCompany({ info }: { info: Info }) {
+export function NewCompany({ info, invited }: { info: Info; invited: boolean }) {
   const [name, set] = useState(''),
     [slug, address] = useState(''),
     [accept, agree] = useState(false)
   const task = useAction()
   return (
     <form
-      className="pf-card pf-stack"
+      className="pf-card pf-stack pf-new-company"
       onSubmit={submit(() =>
         task.run(async () => {
           const r = await api<{ id: string }>('team/create', {
@@ -526,10 +528,14 @@ export function NewCompany({ info }: { info: Info }) {
         }),
       )}
     >
-      <h2>Новая компания</h2>
+      <div className="pf-row between">
+        <h2>Новая компания</h2>
+        <CompanyGuide auto={!invited} />
+      </div>
       <Field label="Название компании" required value={name} on={set} maxLength={90} />
       <Field
         label="Адрес витрины"
+        id="company-slug"
         required
         value={slug}
         on={(v) => address(v.toLowerCase())}
