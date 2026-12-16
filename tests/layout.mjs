@@ -152,7 +152,19 @@ try {
   await menu('Форма комнаты')
   await click('Нарисовать свою форму')
   await click('Начать от центра')
-  for (const v of [4000, 3000, 4000, 2980]) await field('Новая стена', v)
+  for (const v of [4000, 3000, 2000]) await field('Новая стена', v)
+  const input = p.getByLabel('Новая стена')
+  await input.fill('4000')
+  assert.match(await p.locator('.sketch-issue').innerText(), /Стена 4 пересекает стену 1/)
+  assert.ok(await button('Замкнуть').isDisabled())
+  await input.press('Enter')
+  assert.equal(await p.locator('.sketch-panel strong').innerText(), 'Стена 4')
+  await screenshot('sketch-exact-crossing')
+  await input.fill('2000')
+  assert.equal(await p.locator('.sketch-issue').count(), 0)
+  await click('Убрать точку')
+  assert.equal(await p.getByLabel('Направление', { exact: true }).inputValue(), '180')
+  for (const v of [4000, 2980]) await field('Новая стена', v)
   await click('Замкнуть')
   await screenshot('fix-gap')
   assert.ok(
@@ -167,6 +179,39 @@ try {
   await menu('Форма комнаты')
   await click('Нарисовать свою форму')
   const pt = await map(drawn)
+  for (const [x, z] of [
+    [-1200, -900],
+    [1200, -900],
+    [-1200, 900],
+    [1200, 900],
+  ])
+    await p.mouse.click(...pt(x, z))
+  assert.match(await p.locator('.sketch-issue').innerText(), /Стена 4 пересекает стену 2/)
+  assert.ok(await button('Замкнуть').isDisabled())
+  assert.match(await p.locator('.brand small').innerText(), /Контур не сохранён/)
+  await p.mouse.click(...pt(-1200, -900))
+  assert.equal(await p.locator('.sketch-panel strong').innerText(), 'Стена 4')
+  await screenshot('sketch-closure')
+  await click('Убрать точку')
+  assert.ok(await button('Замкнуть').isEnabled())
+  await click('Отмена')
+  await click('Нарисовать свою форму')
+  for (const [x, z] of [
+    [-1400, -800],
+    [1400, -800],
+    [1400, 1000],
+    [0, 1000],
+  ])
+    await p.mouse.click(...pt(x, z))
+  await p.mouse.move(...pt(0, -1300))
+  assert.match(await p.locator('.sketch-issue').innerText(), /Стена 4 пересекает стену 1/)
+  await screenshot('sketch-hover-crossing')
+  await p.mouse.click(...pt(0, -1300))
+  assert.equal(await p.locator('.sketch-panel strong').innerText(), 'Стена 4')
+  await p.mouse.move(...pt(0, 0))
+  assert.equal(await p.locator('.sketch-issue').count(), 0)
+  await click('Отмена')
+  await click('Нарисовать свою форму')
   for (const [x, z] of [
     [-1700, -1300],
     [900, -1300],
@@ -225,6 +270,21 @@ try {
   await click('Назад')
   await menu('Форма комнаты')
   await screenshot('mobile-presets')
+  await button('Нарисовать свою форму').tap()
+  await p.waitForTimeout(350)
+  const canvas = await p.locator('canvas').first().boundingBox()
+  const tap = (x, z) => p.touchscreen.tap(canvas.x + canvas.width * x, canvas.y + canvas.height * z)
+  await tap(0.22, 0.3)
+  await tap(0.78, 0.3)
+  await tap(0.78, 0.7)
+  await tap(0.5, 0.7)
+  await tap(0.5, 0.16)
+  assert.match(await p.locator('.sketch-issue').innerText(), /Стена 4 пересекает стену 1/)
+  await screenshot('mobile-sketch-crossing')
+  await tap(0.22, 0.7)
+  assert.equal(await p.locator('.sketch-issue').count(), 0)
+  assert.equal(await p.locator('.sketch-panel strong').innerText(), 'Стена 5')
+  await button('Отмена').tap()
   await click('С эркером')
   const m = (await read()).room
   assert.equal(m.vertices.length, 8)

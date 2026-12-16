@@ -1,6 +1,7 @@
 import { uid, type Point, type Room, type Obstacle, type Opening } from './model'
 import { action, commit, get, note, room, set, view, type Target, type Sketch } from './store'
 import { findPlace, invalidRoom, overlaps, problem, validOpening } from './placement'
+import { previewWall, sketchPreview } from './sketch'
 import {
   area,
   edges,
@@ -157,10 +158,14 @@ export function startSketch() {
   set({ sketch: { points: [], angle: 0, length: '' } })
   action('home')
 }
+function nextAngle(points: Point[]) {
+  return points.length < 2 ? 0 : wrap(degrees(diff(points.at(-1)!, points.at(-2)!)) + 90)
+}
 export function undoPoint() {
   const s = get().sketch
-  if (s)
-    set({ sketch: { ...s, points: s.points.slice(0, -1), close: false, hover: undefined, length: '' } })
+  if (!s) return
+  const points = s.points.slice(0, -1)
+  set({ sketch: { points, angle: nextAngle(points), length: '' } })
 }
 export function cursor(s: Sketch, p: Point, tol: number, magnet: boolean) {
   const { points } = s,
@@ -188,29 +193,17 @@ export function cursor(s: Sketch, p: Point, tol: number, magnet: boolean) {
 export function addPoint(p: Point) {
   const s = get().sketch
   if (!s || s.close) return
-  const last = s.points.at(-1)
-  if (last && dist(last, p) < 80) {
-    note('Минимальная длина стены — 80 мм.')
-    return
+  if (s.points.length) {
+    const { issue, closing } = previewWall(s.points, p)
+    if (issue) {
+      // Touch has no hover event. Keep the rejected wall visible until the next attempt.
+      set({ sketch: { ...s, hover: p } })
+      return
+    }
+    if (closing) return finishSketch()
   }
-  if (s.points.length >= 3 && dist(s.points[0], p) < 0.01) {
-    finishSketch()
-    return
-  }
-  if (s.points.length >= 80) {
-    note('Допускается до 80 углов.')
-    return
-  }
-  set({
-    sketch: {
-      ...s,
-      points: [...s.points, p],
-      hover: undefined,
-      angle: last ? wrap(degrees(diff(p, last)) + 90) : 0,
-      length: '',
-      close: false,
-    },
-  })
+  const points = [...s.points, p]
+  set({ sketch: { points, angle: nextAngle(points), length: '' } })
 }
 export function addExact() {
   const s = get().sketch
@@ -220,24 +213,26 @@ export function addExact() {
     addPoint(extent(get().p.room.vertices))
     return
   }
-  const length = Number(s.length)
-  if (!Number.isFinite(length) || length < 80 || length > 22000) {
+  if (!s.length) {
     note('Введите длину от 80 до 22 000 мм.')
     return
   }
-  addPoint(offset(last, direction(s.angle), length))
+  const { end, issue } = sketchPreview(s)
+  if (end && !issue) addPoint(end)
 }
 export function finishSketch(correct = false) {
   const s = get().sketch
   if (!s || s.points.length < 3) return
-  const pts = s.points.slice()
-  if (pts.length > 3 && dist(pts.at(-1)!, pts[0]) < 100) {
-    if (!correct) {
-      set({ sketch: { ...s, close: true } })
-      return
-    }
-    pts.pop()
+  const { points, issue } = previewWall(s.points, s.points[0])
+  if (issue) {
+    set({ sketch: { ...s, hover: s.points[0], length: '' } })
+    return
   }
+  if (points.length < s.points.length && !correct) {
+    set({ sketch: { ...s, close: true, hover: undefined, length: '' } })
+    return
+  }
+  const pts = points.slice()
   if (area(pts) < 0) pts.reverse()
   const c = extent(pts),
     base = get().p.room,
@@ -265,11 +260,13 @@ export function sketchKey(e: KeyboardEvent) {
     if (s.length) addExact()
     else if (s.hover) addPoint(s.hover)
     else finishSketch()
-  } else if (/^\d$/.test(e.key)) set({ sketch: { ...s, length: (s.length + e.key).slice(0, 5) } })
+  } else if (/^\d$/.test(e.key) && s.points.length && !s.close)
+    set({ sketch: { ...s, length: (s.length + e.key).slice(0, 5) } })
   else if (e.key.startsWith('Arrow'))
     set({
       sketch: {
         ...s,
+        hover: undefined,
         angle: (
           { ArrowUp: 270, ArrowRight: 0, ArrowDown: 90, ArrowLeft: 180 } as Record<string, number>
         )[e.key],

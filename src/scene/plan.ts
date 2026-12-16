@@ -2,8 +2,6 @@ import type { Point, Room } from '../core/model'
 import { doorSwing } from '../core/door'
 import { fmt } from '../core/model'
 import {
-  direction,
-  offset,
   at,
   degrees,
   diff,
@@ -13,16 +11,19 @@ import {
   extent,
   gap,
   inside,
+  segment,
   sqm,
   wrap,
 } from '../core/outline'
 import { blocks, footprint, hitBody } from '../core/placement'
 import { get, type Sketch } from '../core/store'
+import { sketchPreview } from '../core/sketch'
 
 type XY = [number, number]
 type Project = (p: Point) => XY
 type C = CanvasRenderingContext2D
 const blue = '#0066cc',
+  red = '#bb2638',
   ink = '#30333a'
 type Label = { x: number; y: number; width: number; id: string }
 let hitLabels: Label[] = []
@@ -51,25 +52,25 @@ function line(c: C, a: XY, b: XY, color: string, size: number) {
   c.lineWidth = size
   c.stroke()
 }
-function node(c: C, p: XY, selected = false, r = 6) {
+function node(c: C, p: XY, selected = false, r = 6, color = blue) {
   c.beginPath()
   c.arc(...p, r, 0, Math.PI * 2)
-  c.fillStyle = selected ? blue : '#fff'
+  c.fillStyle = selected ? color : '#fff'
   c.fill()
   c.lineWidth = 2
-  c.strokeStyle = selected ? 'white' : blue
+  c.strokeStyle = selected ? 'white' : color
   c.stroke()
 }
-function pill(c: C, text: string, x: number, y: number, active = false) {
+function pill(c: C, text: string, x: number, y: number, active = false, color = blue) {
   c.font = '600 12px Inter Variable, sans-serif'
   c.textAlign = 'center'
   c.textBaseline = 'middle'
   const width = c.measureText(text).width + 18
   c.beginPath()
   c.roundRect(x - width / 2, y - 13, width, 26, 10)
-  c.fillStyle = active ? blue : '#fffffff5'
+  c.fillStyle = active ? color : '#fffffff5'
   c.fill()
-  c.strokeStyle = active ? blue : '#d7dbe3'
+  c.strokeStyle = active ? color : '#d7dbe3'
   c.lineWidth = 1
   c.stroke()
   c.fillStyle = active ? 'white' : ink
@@ -209,13 +210,9 @@ export function renderSketch(c: C, w: number, h: number, s: Sketch, project: Pro
     for (let x = x0 % step; x < w; x += step) line(c, [x, 0], [x, h], '#dee2ea', 1)
     for (let y = y0 % step; y < h; y += step) line(c, [0, y], [w, y], '#dee2ea', 1)
   }
-  const pts = s.points,
-    last = pts.at(-1),
-    q = s.close
-      ? pts[0]
-      : last && +s.length > 0 && +s.length <= 22000
-        ? offset(last, direction(s.angle), +s.length)
-        : s.hover
+  const { points: pts, end: q, issue, closing } = sketchPreview(s)
+  const last = pts.at(-1),
+    color = issue ? red : blue
   if (pts.length > 1) {
     path(c, pts, project, false)
     c.fillStyle = '#0874ec12'
@@ -224,6 +221,8 @@ export function renderSketch(c: C, w: number, h: number, s: Sketch, project: Pro
     c.lineWidth = 6
     c.lineJoin = 'round'
     c.stroke()
+    for (const i of issue?.walls ?? [])
+      if (i < pts.length - 1) line(c, project(pts[i]), project(pts[i + 1]), red, 7)
   }
   if (last && q) {
     const end = project(q),
@@ -231,24 +230,39 @@ export function renderSketch(c: C, w: number, h: number, s: Sketch, project: Pro
     c.setLineDash([5, 4])
     if (pts.some((v) => Math.abs(v.z - q.z) < 0.1)) line(c, [0, end[1]], [w, end[1]], '#0071e387', 1)
     if (pts.some((v) => Math.abs(v.x - q.x) < 0.1)) line(c, [end[0], 0], [end[0], h], '#0071e387', 1)
-    line(c, start, end, blue, 3)
+    line(c, start, end, color, issue ? 4 : 3)
     c.setLineDash([])
     const angle = wrap(degrees(diff(q, last)))
     pill(
       c,
-      fmt(dist(q, last)) + ' мм · ' + Math.round(angle) + '°',
+      (issue ? '№' + pts.length + ' · ' : '') + fmt(dist(q, last)) + ' мм · ' + Math.round(angle) + '°',
       (end[0] + start[0]) / 2,
       (end[1] + start[1]) / 2 - 21,
       true,
+      color,
     )
-    node(c, end, true)
+    node(c, end, true, 6, color)
   }
+  const candidate = issue && last && q ? segment(last, q) : undefined
   pts.forEach((v, i) => {
     const a = project(v)
-    node(c, a, i === 0, i === 0 ? 9 : 5)
+    node(c, a, i === 0, i === 0 ? 9 : 5, i === 0 && closing ? color : blue)
     if (i) {
       const b = project(pts[i - 1])
-      if (dist2D(a, b) > 70) pill(c, fmt(dist(v, pts[i - 1])), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+      const conflict = issue?.walls.includes(i - 1)
+      if (dist2D(a, b) > 70) {
+        // Keep the crossing visible even if it falls in the middle of the dimension label.
+        const t =
+          conflict && candidate ? (gap(candidate, v) > gap(candidate, pts[i - 1]) ? 0.75 : 0.25) : 0.5
+        pill(
+          c,
+          conflict ? '№' + i : fmt(dist(v, pts[i - 1])),
+          b[0] + t * (a[0] - b[0]),
+          b[1] + t * (a[1] - b[1]),
+          conflict,
+          red,
+        )
+      }
     }
   })
   c.restore()

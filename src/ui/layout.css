@@ -17,6 +17,16 @@
   border-radius: 16px;
   text-align: center;
 }
+.stage .sketch-issue {
+  background: #fff4f4;
+  border: 1px solid #edb4bb;
+  color: #941c2c;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  padding: 8px 12px;
+  max-width: min(92%, 460px);
+}
 .room-menu {
   display: flex;
   flex-direction: column;

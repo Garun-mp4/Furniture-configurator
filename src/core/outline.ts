@@ -70,6 +70,40 @@ function intersect(a: Segment, b: Segment) {
   if (gap(a, b.a) < eps || gap(a, b.b) < eps || gap(b, a.a) < eps || gap(b, a.b) < eps) return true
   return depth(a, b.a) * depth(a, b.b) < 0 && depth(b, a.a) * depth(b, a.b) < 0
 }
+export type WallIssue = { message: string; walls: number[] }
+
+// Check one wall against its predecessors. Only the closing wall shares a
+// vertex with the first one, and even there doubling back is invalid.
+export function wallIssue(list: Segment[], i: number, closing: boolean): WallIssue | undefined {
+  const wall = list[i]
+  if (wall.length < 80 - eps)
+    return { message: `Стена ${i + 1} слишком короткая. Минимальная длина — 80 мм.`, walls: [i] }
+  const walls = [i]
+  let overlap = false
+  for (let j = 0; j < i; j++) {
+    if (j === i - 1 || (closing && j === 0)) {
+      if (dot(wall.u, list[j].u) >= -0.995) continue
+      overlap = true
+    } else if (!intersect(wall, list[j])) continue
+    walls.push(j)
+  }
+  if (walls.length === 1) return
+  const message =
+    walls.length > 2
+      ? `Стена ${i + 1} задевает несколько стен.`
+      : overlap
+        ? `Стены ${walls[1] + 1} и ${i + 1} накладываются друг на друга.`
+        : `Стена ${i + 1} пересекает стену ${walls[1] + 1}.`
+  return { message, walls }
+}
+export function sizeIssue(v: Point[], closed: boolean) {
+  const { w, d } = extent(v)
+  if (Math.max(w, d) > 15000 + eps) return 'Ширина и глубина комнаты не могут превышать 15 м.'
+  if (closed && Math.min(w, d) < 1500 - eps)
+    return 'Ширина и глубина комнаты должны быть не меньше 1,5 м.'
+  if (closed && Math.abs(area(v)) < 500000) return 'Площадь комнаты должна быть не меньше 0,5 м².'
+  return ''
+}
 export function invalidOutline(r: Room) {
   const v = r.vertices,
     b = extent(v)
@@ -78,19 +112,12 @@ export function invalidOutline(r: Room) {
   if (v.some((p) => ![p.x, p.z].every((n) => Number.isFinite(n) && Math.abs(n) <= 30000)))
     return 'Точка вне рабочего поля.'
   if (Math.abs(b.w - r.w) > eps || Math.abs(b.d - r.d) > eps) return 'Габариты не совпадают с контуром.'
-  if (Math.min(b.w, b.d) < 1500 - eps || Math.max(b.w, b.d) > 15000 + eps)
-    return 'Габариты комнаты должны быть от 1,5 до 15 м.'
   const list = edges(r)
   for (const e of list) {
-    if (e.length < 80 - eps) return 'Оставьте не менее 80 мм между соседними углами.'
-    if (dot(e.u, next(list, e.i + 1).u) < -0.995) return 'Соседние стены накладываются друг на друга.'
-    for (let j = e.i + 2; j < list.length; j++) {
-      if (!e.i && j === list.length - 1) continue
-      if (intersect(e, list[j])) return 'Стены пересекаются. Переместите угол.'
-    }
+    const issue = wallIssue(list, e.i, e.i === list.length - 1)
+    if (issue) return issue.message
   }
-  if (area(v) < 500000) return 'Проверьте контур и направление обхода стен.'
-  return ''
+  return sizeIssue(v, true) || (area(v) < 0 ? 'Проверьте направление обхода стен.' : '')
 }
 export function reshape(r: Room, vertices: Vertex[]) {
   const { w, d } = extent(vertices)

@@ -33,6 +33,7 @@ import {
   Calculator,
   Cuboid,
   GraduationCap,
+  PenLine,
   Settings2,
   House,
 } from 'lucide-react'
@@ -56,6 +57,7 @@ import {
   type Panel,
 } from './core/store'
 import { sketchKey, undoPoint } from './core/layout'
+import { sketchPreview } from './core/sketch'
 import { closed } from './scene/furniture'
 import { Left, Right } from './ui/Panels'
 
@@ -192,8 +194,17 @@ function Header() {
           <ChevronDown />
         </button>
         <small>
-          <CloudCheck />
-          {s.saved || 'Автосохранение'}
+          {s.sketch?.points.length ? (
+            <>
+              <PenLine />
+              Контур не сохранён
+            </>
+          ) : (
+            <>
+              <CloudCheck />
+              {s.saved || 'Автосохранение'}
+            </>
+          )}
         </small>
       </div>
       <div className="views" data-guide="view">
@@ -479,6 +490,16 @@ function CatalogActions() {
 }
 function App() {
   const s = useStore()
+  const unfinished = !!s.sketch?.points.length
+  useEffect(() => {
+    if (!unfinished) return
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = true
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [unfinished])
   useEffect(() => {
     const media = matchMedia('(max-width: 1000px)')
     const resize = () => {
@@ -525,6 +546,7 @@ function App() {
       </div>
     )
   const roomNote = s.mobile && !s.full && s.sheet && s.panel === 'Комната' && !s.id
+  const preview = s.sketch && sketchPreview(s.sketch)
   const right = s.mobile ? s.sheet : !s.compact,
     left = s.panel && (!s.mobile || !right)
   const menu =
@@ -550,10 +572,21 @@ function App() {
           <Scene />
           <Tools />
           <CatalogActions />
-          {!menu && (!roomNote || s.warning) && (s.warning || s.info) && (
-            <div className={'toast ' + (s.warning ? 'warning' : '')} role="status">
-              {s.warning || s.info}
+          {preview?.issue ? (
+            <div className="toast sketch-issue" role="status">
+              {preview.issue.message}
+              {preview.closing
+                ? ' Чтобы замкнуть контур, добавьте угол или уберите последнюю точку.'
+                : preview.issue.walls.length > 0 && ' Измените длину или направление.'}
             </div>
+          ) : (
+            !menu &&
+            (!roomNote || s.warning) &&
+            (s.warning || s.info) && (
+              <div className={'toast ' + (s.warning ? 'warning' : '')} role="status">
+                {s.warning || s.info}
+              </div>
+            )
           )}
         </div>
         {menu && <button className="phone-shade" aria-label="Закрыть меню" onClick={() => panel('')} />}

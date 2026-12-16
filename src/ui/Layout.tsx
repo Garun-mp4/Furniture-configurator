@@ -64,6 +64,7 @@ import {
   undoPoint,
 } from '../core/layout'
 import { get, note, room, set, useStore } from '../core/store'
+import { sketchPreview } from '../core/sketch'
 import { Field, Switch } from './controls'
 
 function Stats({ r }: { r: Room }) {
@@ -170,6 +171,7 @@ function SketchPanel() {
   if (!s) return null
   const v = s.points,
     n = v.length,
+    preview = sketchPreview(s),
     last = v.at(-1),
     c = extent(p.room.vertices)
   function adjust(patch: Partial<NonNullable<typeof s>>) {
@@ -226,11 +228,12 @@ function SketchPanel() {
                   <label className="number">
                     <input
                       aria-label="Новая стена"
+                      aria-invalid={!!s.length && !!preview.issue}
                       type="number"
-                      placeholder="мм"
+                      placeholder="—"
                       inputMode="numeric"
                       value={s.length}
-                      onChange={(e) => adjust({ length: e.target.value })}
+                      onChange={(e) => adjust({ length: e.target.value, hover: undefined })}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') addExact()
                       }}
@@ -247,11 +250,15 @@ function SketchPanel() {
                   v={s.angle}
                   on={(angle) => adjust({ angle, hover: undefined })}
                 />
-                <button className="wide" onClick={addExact}>
+                <button className="wide" onClick={addExact} disabled={!s.length || !!preview.issue}>
                   <Plus />
                   Провести стену
                 </button>
-                <small>0° вправо, 90° вниз. Можно ввести длину с клавиатуры и нажать Enter.</small>
+                <small>
+                  {s.length
+                    ? 'Перед замыканием проведите стену или очистите поле длины.'
+                    : '0° вправо, 90° вниз. Можно ввести длину с клавиатуры и нажать Enter.'}
+                </small>
               </>
             )}
             <Switch label="Привязка к углам" v={square} on={(square) => set({ square })} />
@@ -267,7 +274,11 @@ function SketchPanel() {
           <X />
           Отмена
         </button>
-        <button className="wide primary" disabled={n < 3} onClick={() => finishSketch(!!s.close)}>
+        <button
+          className="wide primary"
+          disabled={n < 3 || !!s.length || (preview.closing && !!preview.issue)}
+          onClick={() => finishSketch(!!s.close)}
+        >
           <Check />
           {s.close ? 'Исправить и замкнуть' : 'Замкнуть'}
         </button>

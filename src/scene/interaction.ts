@@ -272,7 +272,17 @@ export function interaction(
     }
     end()
   }
-  const events = { pointerdown: down, pointermove: motion, pointerup: up, pointercancel: up }
+  function leave(e: PointerEvent) {
+    const s = get().sketch
+    if (s?.hover && e.pointerType !== 'touch' && !press) set({ sketch: { ...s, hover: undefined } })
+  }
+  const events = {
+    pointerdown: down,
+    pointermove: motion,
+    pointerup: up,
+    pointercancel: up,
+    pointerleave: leave,
+  }
   for (const [name, fn] of Object.entries(events))
     canvas.addEventListener(name, fn as EventListener, true)
   return () => {
