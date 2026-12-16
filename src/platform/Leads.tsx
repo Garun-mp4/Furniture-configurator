@@ -45,6 +45,7 @@ type Activity = {
 }
 type Detail = Omit<Lead, 'late'> & {
   related: Pick<Lead, 'created' | 'stage' | 'id'>[]
+  detail: { sale?: number | null }
   marketing: boolean
   updated: number
   verified: number
@@ -376,6 +377,7 @@ function Editor({
   const base = w.path + '/leads/' + l.id
   const staff = managers(w),
     zone = w.data.company.timezone
+  const [sale, amount] = useState(String(l.detail?.sale || ''))
   const [stage, set] = useState(l.stage),
     [manager, assign] = useState(l.manager || ''),
     [next, plan] = useState(l.next_at ? localTime(l.next_at, zone) : ''),
@@ -457,6 +459,15 @@ function Editor({
               on={assign}
             />
           </div>
+          {stage === 'paid' && (
+            <Field
+              label="Сумма заказа, ₽"
+              type="number"
+              value={sale}
+              on={amount}
+              help="Укажите фактическую сумму в целых рублях. Она попадёт в аналитику отдельно от сметы."
+            />
+          )}
           {stage === 'declined' && <Field label="Причина отказа" value={refusal} on={reason} />}
           <Field label={'Следующее действие · ' + zone} type="datetime-local" value={next} on={plan} />
           <Text label="Заметка команды" value={note} on={write} maxLength={2500} />
@@ -467,6 +478,7 @@ function Editor({
               w.run(async () => {
                 await api(base, {
                   stage,
+                  sale: stage === 'paid' && sale ? Number(sale) : null,
                   manager: manager || null,
                   next: next ? utcTime(next, zone) : null,
                   note,

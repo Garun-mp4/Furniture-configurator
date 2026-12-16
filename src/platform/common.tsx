@@ -8,8 +8,76 @@ import {
   type FormEvent,
   type InputHTMLAttributes,
 } from 'react'
-import { X, Eye, EyeOff, Search, Menu, ArrowUpRight, CheckCircle2, AlertCircle } from 'lucide-react'
+import {
+  PanelLeftClose,
+  PanelLeftOpen,
+  X,
+  Eye,
+  EyeOff,
+  Search,
+  Menu,
+  ArrowUpRight,
+  CheckCircle2,
+  AlertCircle,
+} from 'lucide-react'
 import { message, money, type Policy } from './api'
+export function Sidebar({ children }: { children: ReactNode }) {
+  const key = 'forma:sidebar:compact'
+  const [compact, fold] = useState(() => {
+    try {
+      return localStorage.getItem(key) === '1'
+    } catch {
+      return false
+    }
+  })
+  const title = compact ? 'Развернуть меню' : 'Свернуть меню'
+  const [tip, hint] = useState<{ label: string; top: number }>()
+  function describe(el: EventTarget) {
+    const button = (el as HTMLElement).closest('button[aria-label]')
+    if (!compact || !button || button.classList.contains('pf-fold')) return hint(undefined)
+    const rect = button.getBoundingClientRect()
+    hint({ label: button.getAttribute('aria-label')!, top: rect.top + rect.height / 2 })
+  }
+  return (
+    <aside
+      className="pf-side"
+      data-compact={compact}
+      onPointerOver={(e) => describe(e.target)}
+      onFocus={(e) => describe(e.target)}
+      onPointerLeave={() => hint(undefined)}
+      onBlur={() => hint(undefined)}
+      onScrollCapture={() => hint(undefined)}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') hint(undefined)
+      }}
+    >
+      <div className="pf-side-head">
+        <Brand />
+        <button
+          className="pf-fold"
+          aria-label={title}
+          aria-expanded={!compact}
+          title={title}
+          onClick={() => {
+            fold(!compact)
+            hint(undefined)
+            try {
+              localStorage.setItem(key, compact ? '0' : '1')
+            } catch {}
+          }}
+        >
+          {compact ? <PanelLeftOpen /> : <PanelLeftClose />}
+        </button>
+      </div>
+      {children}
+      {compact && tip && (
+        <span aria-hidden="true" className="pf-side-tip" style={{ top: tip.top }}>
+          {tip.label}
+        </span>
+      )}
+    </aside>
+  )
+}
 export function SectionNav({
   active,
   label,

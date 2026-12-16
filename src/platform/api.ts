@@ -93,6 +93,7 @@ export type Dash = {
     revision: number
     review: string
     published: number | null
+    pageLive: boolean
     timezone: string
     theme: string
     paidUntil: number

@@ -35,9 +35,19 @@ export async function openShop(root: HTMLElement, slug?: string) {
     document.head.append(link)
   }
   const params = new URLSearchParams(location.search)
+  const embed = location.pathname.endsWith('/embed')
+  const widget = (embed || key) && params.get('widget')
+  if (widget) {
+    const layout = data.widgets?.find((w) => w.id === widget && w.enabled)
+    if (!layout) throw Error('Виджет отключён. Свяжитесь с компанией, чтобы получить ссылку на расчёт.')
+    s.widget = true
+    s.site = { ...data, blocks: layout.blocks }
+    if (!key) s.handoff = tracking(s).session
+    connectWidget(s)
+  }
   if (
     location.pathname.endsWith('/edit') ||
-    location.pathname.endsWith('/embed') ||
+    (embed && !widget) ||
     location.pathname.endsWith('/form') ||
     (key && params.has('edit'))
   ) {
@@ -46,7 +56,18 @@ export async function openShop(root: HTMLElement, slug?: string) {
     connectWidget(s)
     return
   }
-  if (!location.pathname.endsWith('/privacy')) track(s, 'visit')
+  if (s.widget && !key) {
+    const seen = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return
+      seen.disconnect()
+      track(
+        s,
+        'visit',
+        s.site.blocks.find((b) => b.kind === 'try')?.products[0] || s.site.products[0]?.id,
+      )
+    })
+    seen.observe(root)
+  } else if (!location.pathname.endsWith('/privacy')) track(s, 'visit')
   await import('./platform.css')
   await import('./shop.css')
   createRoot(root).render(<Shop store={s} />)
@@ -168,6 +189,39 @@ function Swatches({
   )
 }
 function Try({ s, p, b }: { s: Store; p: PublicProduct; b: Block }) {
+  const [id, choose] = useState(p.id)
+  const options = s.site.products.filter((v) => b.products.includes(v.id))
+  const current = options.find((v) => v.id === id) || p
+  return (
+    <TryProduct
+      key={current.id}
+      s={s}
+      p={current}
+      b={current === p ? b : { ...b, finish: undefined, width: 0, variant: undefined }}
+      chooser={
+        options.length > 1 && (
+          <Select
+            label="Модель"
+            value={current.id}
+            on={choose}
+            options={Object.fromEntries(options.map((v) => [v.id, v.name + ' · ' + v.sku]))}
+          />
+        )
+      }
+    />
+  )
+}
+function TryProduct({
+  s,
+  p,
+  b,
+  chooser,
+}: {
+  s: Store
+  p: PublicProduct
+  b: Block
+  chooser: React.ReactNode
+}) {
   const params = new URLSearchParams()
   if (b.finish) params.set('finish', b.finish)
   if (b.width) params.set('w', String(b.width))
@@ -196,13 +250,24 @@ function Try({ s, p, b }: { s: Store; p: PublicProduct; b: Block }) {
   const isStatic = item.asset || catalog[item.sku].fixed
   const variant = p.variants.find((v) => v.id === item.variant)
   return (
-    <div className="pf-shop-try" inert={s.design}>
+    <div
+      className="pf-shop-try"
+      inert={s.design}
+      onChangeCapture={() => track(s, 'interact', p.id)}
+      onPointerDownCapture={(e) => {
+        if ((e.target as Element).closest('canvas,button,input,select')) track(s, 'interact', p.id)
+      }}
+      onKeyDownCapture={(e) => {
+        if (e.key !== 'Tab') track(s, 'interact', p.id)
+      }}
+    >
       <div className="pf-stack">
         <div className="pf-kicker">
           {p.category} · {variant?.sku || p.sku}
         </div>
         {b.kind === 'hero' ? <h1>{b.title || p.name}</h1> : <h2>{b.title || p.name}</h2>}
         <p>{b.subtitle || p.description}</p>
+        {chooser}
         <b>
           {p.name} · <span>{[item.w, item.h, item.d].join(' × ')}&nbsp;мм</span>
         </b>
@@ -279,6 +344,9 @@ function Try({ s, p, b }: { s: Store; p: PublicProduct; b: Block }) {
     </div>
   )
 }
+function openOutsideWidget(s: Store) {
+  return s.widget && !s.design && !s.key ? { target: '_blank', rel: 'noopener noreferrer' } : {}
+}
 function Goods({ s, b }: { s: Store; b: Block }) {
   const [q, set] = useState(''),
     [category, choose] = useState('')
@@ -305,7 +373,7 @@ function Goods({ s, b }: { s: Store; b: Block }) {
       </div>
       <div className="pf-goods">
         {list.map((p) => (
-          <a href={editorUrl(s, p)} key={p.id} className="pf-good">
+          <a {...openOutsideWidget(s)} href={editorUrl(s, p)} key={p.id} className="pf-good">
             <img loading="lazy" src={photo(s, p)} alt={p.name} />
             <div>
               <small>
@@ -334,21 +402,30 @@ function Actions({ s, b, href }: { s: Store; b: Block; href: string }) {
       !x.hidden &&
       (x.kind === extra?.target || (extra?.target === 'catalog' && x.kind === 'categories')),
   )
+  const editor = b.link ? editorUrl(s) : href
+  function formUrl() {
+    const u = new URL(editor, location.href)
+    if (s.key) u.searchParams.set('simple', '1')
+    else u.pathname = s.base + '/form'
+    return u.pathname + u.search + u.hash
+  }
   const url =
     extra?.target === 'phone'
       ? 'tel:' + s.site.phone
       : extra?.target === 'form'
-        ? s.key
-          ? '/preview?edit=1&simple=1#' + s.key
-          : s.base + '/form'
+        ? formUrl()
         : extra?.target === 'editor'
-          ? editorUrl(s)
+          ? editor
           : '#' + (destination?.id || '')
   const direct = b.kind === 'hero' || b.kind === 'try'
   return (
     <>
       {!b.hideButton && (
-        <a className={'pf-btn ' + (b.outline ? 'pf-outline' : 'pf-primary')} href={href}>
+        <a
+          {...openOutsideWidget(s)}
+          className={'pf-btn ' + (b.outline ? 'pf-outline' : 'pf-primary')}
+          href={href}
+        >
           {direct && !b.link && <Box />}
           {b.button || s.site.cta}
           {!direct && <ArrowUpRight />}
@@ -358,6 +435,7 @@ function Actions({ s, b, href }: { s: Store; b: Block; href: string }) {
         <a
           className={'pf-btn ' + (b.outline ? 'pf-primary' : 'pf-outline')}
           href={url}
+          {...(['editor', 'form'].includes(extra.target) ? openOutsideWidget(s) : {})}
           onClick={
             destination
               ? (e) => {
@@ -521,7 +599,7 @@ function Part({ b, s }: { b: Block; s: Store }) {
                     <h3>{e.label}</h3>
                     <p>{e.description}</p>
                     {product && (
-                      <a href={editorUrl(s, product)}>
+                      <a {...openOutsideWidget(s)} href={editorUrl(s, product)}>
                         {product.name} <ArrowUpRight />
                       </a>
                     )}
@@ -564,6 +642,7 @@ function blockStyle(b: Block) {
 export function Shop({ store: s, canvas }: { store: Store; canvas?: CanvasControls }) {
   const site = s.site
   const [menu, toggle] = useState(false)
+  const fragment = !!s.widget
   const menuButton = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!menu) return
@@ -598,67 +677,78 @@ export function Shop({ store: s, canvas }: { store: Store; canvas?: CanvasContro
     '--paper': site.paper,
     fontFamily: site.font === 'Inter' ? 'Inter Variable, Arial, sans-serif' : site.font,
   } as CSSProperties
+  useEffect(() => {
+    const id = s.key && new URLSearchParams(location.search).get('section')
+    if (id) document.getElementById(id)?.scrollIntoView()
+  }, [s.key])
   const home = s.base || '/'
   return (
     <div
       className={
         'pf pf-shop ' + (canvas ? 'pf-canvas ' : '') + (site.theme === 'atelier' ? 'pf-atelier' : '')
       }
+      data-widget={fragment}
       style={style}
     >
-      {site.preview && !canvas && (
-        <div className="pf-preview">Предпросмотр · заявки и SMS отключены</div>
-      )}
-      <header
-        onClickCapture={
-          canvas
-            ? (e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                canvas.pick('brand')
-              }
-            : undefined
-        }
-      >
-        <div className="pf-row between">
-          <a className="pf-shop-brand" href={s.key ? '/preview#' + s.key : home}>
-            {site.logo && <img alt="" src={s.media(site.logo)} />}
-            {site.name}
-          </a>
-          <nav id="shop-menu" data-open={menu}>
-            {site.blocks
-              .filter((b) => b.menu && !b.hidden)
-              .map((b) => (
-                <a
-                  key={b.id}
-                  href={s.key ? '/preview#' + s.key : home + '#' + b.id}
-                  onClick={(e) => {
-                    toggle(false)
-                    if (s.key && !page && !policy) {
-                      e.preventDefault()
-                      document.getElementById(b.id)?.scrollIntoView()
-                    }
-                  }}
-                >
-                  {b.menu}
-                </a>
-              ))}
-          </nav>
-          <a className="pf-btn pf-primary" href={editorUrl(s)}>
-            {site.cta}
-          </a>
-          <button
-            ref={menuButton}
-            aria-controls="shop-menu"
-            className="pf-shop-menu"
-            aria-label={labels(s).menu}
-            aria-expanded={menu}
-            onClick={() => toggle(!menu)}
-          >
-            {menu ? <X /> : <Menu />}
-          </button>
+      {site.preview && !canvas && (window.self === window.top || site.examples) && (
+        <div className="pf-preview">
+          {site.examples
+            ? 'Пример каталога · товары и цены условные'
+            : 'Предпросмотр · заявки и SMS отключены'}
         </div>
-      </header>
+      )}
+      {!fragment && (
+        <header
+          onClickCapture={
+            canvas
+              ? (e) => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  canvas.pick('brand')
+                }
+              : undefined
+          }
+        >
+          <div className="pf-row between">
+            <a className="pf-shop-brand" href={s.key ? '/preview#' + s.key : home}>
+              {site.logo && <img alt="" src={s.media(site.logo)} />}
+              {site.name}
+            </a>
+            <nav id="shop-menu" data-open={menu}>
+              {site.blocks
+                .filter((b) => b.menu && !b.hidden)
+                .map((b) => (
+                  <a
+                    key={b.id}
+                    href={s.key ? '/preview?section=' + b.id + '#' + s.key : home + '#' + b.id}
+                    onClick={(e) => {
+                      toggle(false)
+                      if (s.key && !page && !policy) {
+                        e.preventDefault()
+                        document.getElementById(b.id)?.scrollIntoView()
+                      }
+                    }}
+                  >
+                    {b.menu}
+                  </a>
+                ))}
+            </nav>
+            <a className="pf-btn pf-primary" href={editorUrl(s)}>
+              {site.cta}
+            </a>
+            <button
+              ref={menuButton}
+              aria-controls="shop-menu"
+              className="pf-shop-menu"
+              aria-label={labels(s).menu}
+              aria-expanded={menu}
+              onClick={() => toggle(!menu)}
+            >
+              {menu ? <X /> : <Menu />}
+            </button>
+          </div>
+        </header>
+      )}
       <main>
         {policy || page ? (
           <section className="pf-stack pf-content-page">
@@ -700,7 +790,7 @@ export function Shop({ store: s, canvas }: { store: Store; canvas?: CanvasContro
                   b={b}
                 />
               )}
-              {canvas && site.blocks.length < 60 && (
+              {canvas && site.blocks.length < (s.widget ? 12 : 60) && (
                 <button
                   className="pf-insert"
                   aria-label={'Добавить после блока ' + (index + 1)}
@@ -713,34 +803,36 @@ export function Shop({ store: s, canvas }: { store: Store; canvas?: CanvasContro
           ))
         )}
       </main>
-      <footer
-        onClickCapture={
-          canvas
-            ? (e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                canvas.pick('brand')
-              }
-            : undefined
-        }
-      >
-        <div className="pf-row between">
-          <strong>{site.name}</strong>
-          <a href={'tel:' + site.phone}>{site.phone}</a>
-          <a href={s.key ? '/preview?page=privacy#' + s.key : s.base + '/privacy'}>
-            {labels(s).privacy}
-          </a>
-          {site.pages.map((page) => (
-            <a
-              href={s.key ? '/preview?page=' + page.id + '#' + s.key : s.base + '/page/' + page.id}
-              key={page.id}
-            >
-              {page.title}
+      {!fragment && (
+        <footer
+          onClickCapture={
+            canvas
+              ? (e) => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  canvas.pick('brand')
+                }
+              : undefined
+          }
+        >
+          <div className="pf-row between">
+            <strong>{site.name}</strong>
+            <a href={'tel:' + site.phone}>{site.phone}</a>
+            <a href={s.key ? '/preview?page=privacy#' + s.key : s.base + '/privacy'}>
+              {labels(s).privacy}
             </a>
-          ))}
-        </div>
-        {site.footer && <p>{site.footer}</p>}
-      </footer>
+            {site.pages.map((page) => (
+              <a
+                href={s.key ? '/preview?page=' + page.id + '#' + s.key : s.base + '/page/' + page.id}
+                key={page.id}
+              >
+                {page.title}
+              </a>
+            ))}
+          </div>
+          {site.footer && <p>{site.footer}</p>}
+        </footer>
+      )}
     </div>
   )
 }

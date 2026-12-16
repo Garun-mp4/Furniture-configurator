@@ -30,7 +30,22 @@ const id = z.string().regex(/^[A-Za-z0-9_-]{12,80}$/)
 const tracking = z.object({
   session: id,
   projectId: id,
-  source: z.enum(['direct', 'advert', 'manager', 'widget', 'search', 'social']).default('direct'),
+  source: z
+    .enum([
+      'direct',
+      'advert',
+      'manager',
+      'site',
+      'widget',
+      'link',
+      'iframe',
+      'button',
+      'salon',
+      'qr',
+      'search',
+      'social',
+    ])
+    .default('direct'),
   campaign: z
     .string()
     .regex(/^[\w-]{0,48}$/)
@@ -357,7 +372,7 @@ export function intakeRoutes(app: FastifyInstance, db: DB) {
     const { track, kind, product } = z
       .object({
         track: tracking,
-        kind: z.enum(['visit', 'editor', 'add', 'quote', 'save', 'form']),
+        kind: z.enum(['visit', 'interact', 'editor', 'add', 'quote', 'save', 'form']),
         product: z.string().max(64).default(''),
       })
       .parse(req.body)
@@ -556,6 +571,7 @@ export function leadRoutes(app: FastifyInstance, db: DB) {
     const { c, user, l } = detail(req)
     const d = z
       .object({
+        sale: z.int().positive().max(100000000).nullable().optional(),
         stage: z.enum(['new', 'contact', 'estimate', 'measure', 'contract', 'paid', 'declined']),
         refusal: z.string().trim().max(500).default(''),
         manager: idSchema.nullable(),
@@ -578,7 +594,12 @@ export function leadRoutes(app: FastifyInstance, db: DB) {
     db.tx(() => {
       ensure(
         db.run(
-          'UPDATE leads SET stage=?,manager=?,next_at=?,refusal=?,updated=? WHERE company=? AND id=? AND updated=?',
+          'UPDATE leads SET detail=?,stage=?,manager=?,next_at=?,refusal=?,updated=? WHERE company=? AND id=? AND updated=?',
+          json({
+            ...JSON.parse(l.detail),
+            sale:
+              d.stage === 'paid' ? (d.sale === undefined ? JSON.parse(l.detail).sale : d.sale) : null,
+          }),
           d.stage,
           d.manager,
           d.next,

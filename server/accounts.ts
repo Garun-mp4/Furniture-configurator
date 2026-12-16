@@ -21,7 +21,8 @@ import {
   operator,
   mask,
 } from './identity'
-import { startingSite, slugSchema, type Draft } from '../src/platform/schema'
+import { release } from './pricing'
+import { startingSite, launchSchema, slugSchema, type Draft } from '../src/platform/schema'
 import { access, checkIdentity, stopRenewal } from './access'
 import { primaryUrl } from './domains'
 import { validateSite } from './sites'
@@ -291,10 +292,11 @@ export function teamRoutes(app: FastifyInstance, db: DB) {
   app.post('/api/team/create', async (req) => {
     const s = session(db, req),
       u = db.user(s.user_id)
-    const { name, slug, policy } = z
+    const { name, slug, policy, launch } = z
       .object({
         name: z.string().trim().min(1).max(90),
         slug: slugSchema,
+        launch: launchSchema.optional(),
         policy: z.int(),
         accept: z.literal(true),
       })
@@ -317,7 +319,7 @@ export function teamRoutes(app: FastifyInstance, db: DB) {
           name,
           db.now,
           db.now,
-          json(startingSite(name, u.email)),
+          json(startingSite(name, u.email, launch)),
           policy,
           db.now,
         ).changes,
@@ -566,6 +568,7 @@ function companyDashboard(db: DB, req: FastifyRequest) {
       revision: c.revision,
       review: c.review,
       published: c.published,
+      pageLive: !!c.published && release(db, c).site.publishPage !== false,
       timezone: draft.timezone,
       theme: c.theme,
       paidUntil: c.paid_until,

@@ -3,7 +3,7 @@ import { isIP } from 'node:net'
 import { safeAddress } from './jobs'
 import { DB, Failure } from './db'
 import { minute } from './config'
-import type { Draft } from '../src/platform/schema'
+import { allBlocks, type Draft } from '../src/platform/schema'
 import type { Issue } from './sites'
 
 // Never follow a redirect with the first connection's authorization, DNS result or request headers.
@@ -52,7 +52,8 @@ export function obviousBadUrl(u: URL) {
   )
 }
 export async function verifyLinks(db: DB, company: string, draft: Draft, probe = inspectLink) {
-  const list = Array.from(new Set(draft.blocks.filter((b) => !b.hidden && b.link).map((b) => b.link)))
+  const blocks = allBlocks(draft)
+  const list = Array.from(new Set(blocks.filter((b) => !b.hidden && b.link).map((b) => b.link)))
   const errors: Issue[] = [],
     warnings: Issue[] = []
   if (list.length === 0) return { errors, warnings }
@@ -68,15 +69,16 @@ export async function verifyLinks(db: DB, company: string, draft: Draft, probe =
   const signal = AbortSignal.timeout(7500)
   async function check() {
     for (let url = list.pop(); url; url = list.pop()) {
-      const name = draft.blocks.find((b) => b.link === url)?.title || new URL(url).hostname
+      const name = blocks.find((b) => b.link === url)?.title || new URL(url).hostname
+      const tab = draft.blocks.some((b) => b.link === url) ? 'site' : 'domains'
       const result = signal.aborted
         ? 'unknown'
         : await probe(url, signal).catch((e) => (e instanceof Failure ? 'broken' : 'unknown'))
       if (result === 'broken')
-        errors.push({ tab: 'site', message: name + ' · ссылка недоступна, проверьте адрес кнопки.' })
+        errors.push({ tab, message: name + ' · ссылка недоступна, проверьте адрес кнопки.' })
       if (result === 'unknown')
         warnings.push({
-          tab: 'site',
+          tab,
           message: name + ' · сайт не подтвердил доступность ссылки. Откройте её вручную.',
         })
     }

@@ -12,7 +12,7 @@ import type { Draft, Product, Quote, QuoteLine, Showroom } from '../src/platform
 import { DB, ensure, decode, type Company } from './db'
 import { access } from './access'
 
-export type Snapshot = { site: Draft; models: Models; theme: string }
+export type Snapshot = { examples?: boolean; site: Draft; models: Models; theme: string }
 export function release(db: DB, c: Company, id = c.published) {
   ensure(id, 'Витрина не опубликована', 404)
   const data = db.value<string>('SELECT snapshot FROM releases WHERE id=? AND company=?', id, c.id)
@@ -96,6 +96,7 @@ export function publicSite(
     slug: c.slug,
     release: version,
     preview,
+    examples: (preview && s.examples) || undefined,
     products: products
       .filter((p) => p.status === 'available')
       .map((p) => {

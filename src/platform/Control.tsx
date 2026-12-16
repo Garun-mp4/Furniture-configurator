@@ -16,7 +16,7 @@ import type { summary } from '../../server/admin'
 import type { Zone } from './schema'
 import {
   SectionNav,
-  Brand,
+  Sidebar,
   Check,
   Feedback,
   Field,
@@ -180,13 +180,13 @@ export function Control({ info }: { info: Info }) {
   }
   return (
     <div className="pf-shell">
-      <aside className="pf-side">
-        <Brand />
+      <Sidebar>
         <span className="pf-badge">Управление</span>
         <SectionNav active={active} label="Управление платформой">
           {Object.entries(sections).map(([k, [name, Icon]]) => (
             <button
               key={k}
+              aria-label={name}
               aria-current={k === active ? 'page' : undefined}
               onClick={() => change(k as Tab)}
             >
@@ -208,7 +208,7 @@ export function Control({ info }: { info: Info }) {
           <LogOut />
           <span>Выйти</span>
         </button>
-      </aside>
+      </Sidebar>
       <main className="pf-main">
         <div className="pf-top pf-row between">
           <div>

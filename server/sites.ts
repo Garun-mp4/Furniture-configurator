@@ -3,6 +3,8 @@ import { obviousBadUrl, verifyLinks } from './links'
 import { access, checkIdentity } from './access'
 import {
   draftSchema,
+  allBlocks,
+  exampleProducts,
   contrast,
   type Draft,
   type ModelMeta,
@@ -26,7 +28,7 @@ import { z } from 'zod'
 
 export function activeAssets(site: Draft) {
   const media = new Set([site.icon, site.logo, site.cover])
-  for (const b of site.blocks)
+  for (const b of allBlocks(site))
     if (!b.hidden) {
       media.add(b.media)
       media.add(b.poster)
@@ -42,29 +44,36 @@ export function activeAssets(site: Draft) {
   return media
 }
 export function storefrontDraft(site: Draft): Draft {
-  const blocks = site.blocks
-    .filter((b) => !b.hidden)
-    .map((b) => ({
-      ...b,
-      entries: b.entries.filter((e) => e.label || e.image || e.product || e.description),
-    }))
-    .filter((b) => {
-      if (['faq', 'reviews', 'benefits', 'steps', 'gallery'].includes(b.kind))
-        return b.entries.length > 0
-      return !!(
-        b.title ||
-        b.subtitle ||
-        b.button ||
-        b.second?.label ||
-        b.media ||
-        b.entries.length ||
-        ['contacts', 'hero', 'catalog', 'categories', 'try', 'rooms', 'form', 'atelier'].includes(b.kind)
-      )
-    })
+  const visible = (items: Block[]) =>
+    items
+      .filter((b) => !b.hidden)
+      .map((b) => ({
+        ...b,
+        entries: b.entries.filter((e) => e.label || e.image || e.product || e.description),
+      }))
+      .filter((b) => {
+        if (['faq', 'reviews', 'benefits', 'steps', 'gallery'].includes(b.kind))
+          return b.entries.length > 0
+        return !!(
+          b.title ||
+          b.subtitle ||
+          b.button ||
+          b.second?.label ||
+          b.media ||
+          b.entries.length ||
+          ['contacts', 'hero', 'catalog', 'categories', 'try', 'rooms', 'form', 'atelier'].includes(
+            b.kind,
+          )
+        )
+      })
   return {
     ...site,
     notify: '',
-    blocks,
+    ...(site.publishPage === false
+      ? { pages: [], cover: '', description: '', title: '', footer: '', cta: site.cta || 'Открыть в 3D' }
+      : {}),
+    blocks: site.publishPage === false ? [] : visible(site.blocks),
+    widgets: site.widgets?.filter((w) => w.enabled).map((w) => ({ ...w, blocks: visible(w.blocks) })),
     products: site.products
       .filter((p) => p.status === 'available')
       .map((p) => ({ ...p, variants: p.variants.filter((v) => v.enabled) })),
@@ -166,7 +175,7 @@ export function validateSite(
   }
   if (site.products.length && !priced)
     problem('Хотя бы одному товару нужна рассчитанная цена', 'catalog')
-  if (!site.blocks.length) problem('Добавьте видимый блок', 'site')
+  if (site.publishPage !== false && !site.blocks.length) problem('Добавьте видимый блок', 'site')
   if (site.pages.some((p) => !p.title || !p.body || p.id === 'privacy'))
     problem('Укажите название и текст каждой страницы. Адрес privacy зарезервирован.', 'site')
   if (site.cta.length > 36 || Object.values(site.labels || {}).some((v) => v && v.length > 65))
@@ -174,111 +183,123 @@ export function validateSite(
   if (!site.cta) problem('Заполните подпись главной кнопки', 'site')
   if (contrast(site.paper, site.ink) < 4.5 || contrast(site.accent, '#ffffff') < 4.5)
     warnings.push({ tab: 'site', message: 'Малый контраст. Рекомендуется не меньше 4,5 к 1.' })
-  for (const b of site.blocks) {
-    const issue = (s: string) => problem((b.title || b.kind) + ' · ' + s, 'site')
-    if (b.kind === 'atelier' && c.theme !== 'atelier') issue('Авторская тема не назначена')
-    if (b.second) {
-      const { label, target } = b.second
-      if (!label) issue('Подпишите вторую кнопку или уберите её')
-      if (
-        (target === 'catalog' || target === 'contacts') &&
-        !site.blocks.some((x) => x.kind === target || (target === 'catalog' && x.kind === 'categories'))
-      )
-        issue(
-          target === 'catalog'
-            ? 'Для второй кнопки добавьте каталог или измените действие'
-            : 'Для второй кнопки добавьте контакты или измените действие',
+  for (const { blocks, widget } of [
+    { blocks: site.blocks, widget: '' },
+    ...(site.widgets || []).map((w) => ({ blocks: w.blocks, widget: w.name || 'Виджет' })),
+  ]) {
+    if (widget && !blocks.length)
+      problem(widget + ' · добавьте видимый блок или выключите виджет', 'domains')
+    for (const b of blocks) {
+      const issue = (s: string) =>
+        problem(
+          (widget ? widget + ' · ' : '') + (b.title || b.kind) + ' · ' + s,
+          widget ? 'domains' : 'site',
         )
-    }
-    if (b.button.length > 36 || (b.second?.label.length ?? 0) > 36 || b.menu.length > 20)
-      warnings.push({ message: 'Сократите подпись в блоке «' + b.title + '»', tab: 'site' })
-    for (const id of [...b.products, ...b.entries.map((x) => x.product).filter(Boolean)]) {
-      if (!site.products.some((p) => p.id === id)) issue('Товар недоступен. Выберите замену.')
-    }
-    if (![b.poster, ...b.entries.map((e) => e.image)].every(image))
-      issue('Постер и карточки должны быть изображениями')
-    if (b.media && (b.kind !== 'hero' || b.mode === 'photo') && !image(b.media))
-      issue('Выберите фотографию')
-    if (b.kind === 'hero' && b.mode === 'interactive' && b.media)
-      issue('Интерактивная модель добавляется через каталог')
-    if (b.kind === 'gallery' && b.entries.some((e) => !e.image || !e.product))
-      issue('Укажите фотографию и изделие для каждой работы')
-    if (['faq', 'reviews'].includes(b.kind) && b.entries.some((e) => !e.label || !e.description))
-      issue('Карточки должны содержать заголовок и текст')
-    if (b.kind === 'rooms' && b.entries.some((e) => !b.products.includes(e.product) || !b.media))
-      issue('Метки требуют фото и товара из состава комнаты')
-    const p = site.products.find((p) => p.id === b.products[0]) || site.products[0]
-    if (b.mode === 'video') {
-      if (
-        b.kind !== 'hero' ||
-        (b.frames.length &&
-          (b.frames[0].time !== 0 || p?.variants.find((v) => v.id === b.variant)?.finish))
-      )
-        issue('Первый кадр должен начинаться с нуля, у изделия нужен выбор отделки')
-      if (!b.media || !assets.some((a) => a.id === b.media && a.kind === 'video') || !b.poster)
-        issue('Добавьте видео и постер')
-      const video = assets.find((a) => a.id === b.media)
-      const seconds = video ? decode<{ duration: number }>(video.meta).duration : 0
-      if (
-        b.frames.some(
-          (f, i) =>
-            !p?.finishes.includes(f.finish) ||
-            f.time >= seconds ||
-            (i > 0 && f.time <= b.frames[i - 1].time),
+      if (widget && b.kind === 'rooms') issue('Выберите комнату при подключении полного редактора')
+      if (b.kind === 'atelier' && c.theme !== 'atelier') issue('Авторская тема не назначена')
+      if (b.second) {
+        const { label, target } = b.second
+        if (!label) issue('Подпишите вторую кнопку или уберите её')
+        if (
+          (target === 'catalog' || target === 'contacts') &&
+          !blocks.some((x) => x.kind === target || (target === 'catalog' && x.kind === 'categories'))
         )
-      )
-        issue('Проверьте порядок и время кадров, доступность отделок')
-    }
-    if (b.kind === 'rooms') {
-      if (!b.products.length) issue('Укажите состав комнаты')
-      else
-        try {
-          const items = b.products.map((id) =>
-            productItem(
-              site.products.find((o) => o.id === id)!,
-              models,
-            ),
+          issue(
+            target === 'catalog'
+              ? 'Для второй кнопки добавьте каталог или измените действие'
+              : 'Для второй кнопки добавьте контакты или измените действие',
           )
-          const room = roomWith({ company: c.id, release: 0 } as Showroom, items)
-          checkProject(room, c.id, site.products, models)
-        } catch {
-          issue('Проверьте состав и размещение мебели')
-        }
-    }
-    if (b.finish && !p?.finishes.includes(b.finish)) issue('Выберите доступную отделку')
-    if (b.variant && !p?.variants.some((v) => v.id === b.variant)) issue('Выберите доступный вариант')
-    if (b.width && p)
-      try {
-        const dim = dimension(p, 'w', b.variant)
-        if (
-          p.template === 'glb' ||
-          b.width < dim.min ||
-          b.width > dim.max ||
-          (b.width - dim.min) % dim.step !== 0
-        )
-          issue('Проверьте стартовую ширину')
-      } catch {
-        issue('Выберите доступный размер варианта')
       }
-    if (
-      b.kind === 'hero' &&
-      b.mode === 'video' &&
-      b.frames.length &&
-      p?.template === 'glb' &&
-      b.frames.some((f) => !p.slots.some((s) => s.finishes.includes(f.finish)))
-    )
-      issue('Для кадров нужны соответствующие материалы модели')
-    if (b.link) {
-      const u = new URL(b.link)
-      if (obviousBadUrl(u)) issue('Укажите публичный HTTPS-адрес')
-      if (u.host === db.cfg.url.host) {
-        const root = '/s/' + c.slug
-        const part = u.pathname.slice(root.length).replace(/\/$/, '')
+      if (b.button.length > 36 || (b.second?.label.length ?? 0) > 36 || b.menu.length > 20)
+        warnings.push({ message: 'Сократите подпись в блоке «' + b.title + '»', tab: 'site' })
+      for (const id of [...b.products, ...b.entries.map((x) => x.product).filter(Boolean)]) {
+        if (!site.products.some((p) => p.id === id)) issue('Товар недоступен. Выберите замену.')
+      }
+      if (![b.poster, ...b.entries.map((e) => e.image)].every(image))
+        issue('Постер и карточки должны быть изображениями')
+      if (b.media && (b.kind !== 'hero' || b.mode === 'photo') && !image(b.media))
+        issue('Выберите фотографию')
+      if (b.kind === 'hero' && b.mode === 'interactive' && b.media)
+        issue('Интерактивная модель добавляется через каталог')
+      if (b.kind === 'gallery' && b.entries.some((e) => !e.image || !e.product))
+        issue('Укажите фотографию и изделие для каждой работы')
+      if (['faq', 'reviews'].includes(b.kind) && b.entries.some((e) => !e.label || !e.description))
+        issue('Карточки должны содержать заголовок и текст')
+      if (b.kind === 'rooms' && b.entries.some((e) => !b.products.includes(e.product) || !b.media))
+        issue('Метки требуют фото и товара из состава комнаты')
+      const p = site.products.find((p) => p.id === b.products[0]) || site.products[0]
+      if (b.mode === 'video') {
         if (
-          !u.pathname.startsWith(root) ||
-          !['', '/edit', '/privacy', '/form', ...site.pages.map((p) => '/page/' + p.id)].includes(part)
+          b.kind !== 'hero' ||
+          (b.frames.length &&
+            (b.frames[0].time !== 0 || p?.variants.find((v) => v.id === b.variant)?.finish))
         )
-          issue('Проверьте ссылку на витрину')
+          issue('Первый кадр должен начинаться с нуля, у изделия нужен выбор отделки')
+        if (!b.media || !assets.some((a) => a.id === b.media && a.kind === 'video') || !b.poster)
+          issue('Добавьте видео и постер')
+        const video = assets.find((a) => a.id === b.media)
+        const seconds = video ? decode<{ duration: number }>(video.meta).duration : 0
+        if (
+          b.frames.some(
+            (f, i) =>
+              !p?.finishes.includes(f.finish) ||
+              f.time >= seconds ||
+              (i > 0 && f.time <= b.frames[i - 1].time),
+          )
+        )
+          issue('Проверьте порядок и время кадров, доступность отделок')
+      }
+      if (b.kind === 'rooms') {
+        if (!b.products.length) issue('Укажите состав комнаты')
+        else
+          try {
+            const items = b.products.map((id) =>
+              productItem(
+                site.products.find((o) => o.id === id)!,
+                models,
+              ),
+            )
+            const room = roomWith({ company: c.id, release: 0 } as Showroom, items)
+            checkProject(room, c.id, site.products, models)
+          } catch {
+            issue('Проверьте состав и размещение мебели')
+          }
+      }
+      if (b.finish && !p?.finishes.includes(b.finish)) issue('Выберите доступную отделку')
+      if (b.variant && !p?.variants.some((v) => v.id === b.variant)) issue('Выберите доступный вариант')
+      if (b.width && p)
+        try {
+          const dim = dimension(p, 'w', b.variant)
+          if (
+            p.template === 'glb' ||
+            b.width < dim.min ||
+            b.width > dim.max ||
+            (b.width - dim.min) % dim.step !== 0
+          )
+            issue('Проверьте стартовую ширину')
+        } catch {
+          issue('Выберите доступный размер варианта')
+        }
+      if (
+        b.kind === 'hero' &&
+        b.mode === 'video' &&
+        b.frames.length &&
+        p?.template === 'glb' &&
+        b.frames.some((f) => !p.slots.some((s) => s.finishes.includes(f.finish)))
+      )
+        issue('Для кадров нужны соответствующие материалы модели')
+      if (b.link) {
+        const u = new URL(b.link)
+        if (obviousBadUrl(u)) issue('Укажите публичный HTTPS-адрес')
+        if (u.host === db.cfg.url.host) {
+          const root = '/s/' + c.slug
+          const part = u.pathname.slice(root.length).replace(/\/$/, '')
+          if (
+            !u.pathname.startsWith(root) ||
+            !['', '/edit', '/privacy', '/form', ...site.pages.map((p) => '/page/' + p.id)].includes(part)
+          )
+            issue('Проверьте ссылку на витрину')
+        }
       }
     }
   }
@@ -327,10 +348,14 @@ export function saveDraft(db: DB, c: Company, user: string, draft: Draft, revisi
     new Set(draft.products.map((p) => p.id)).size === draft.products.length,
     'Повтор идентификатора изделия',
   )
-  ensure(new Set(draft.blocks.map((b) => b.id)).size === draft.blocks.length, 'Повтор блока')
+  ensure(new Set(allBlocks(draft).map((b) => b.id)).size === allBlocks(draft).length, 'Повтор блока')
+  ensure(
+    new Set(draft.widgets?.map((w) => w.id)).size === (draft.widgets?.length || 0),
+    'Повтор виджета',
+  )
   ensure(new Set(draft.pages.map((b) => b.id)).size === draft.pages.length, 'Повтор страницы')
   ensure(
-    draft.blocks.every((b) => b.kind !== 'atelier' || c.theme === 'atelier'),
+    allBlocks(draft).every((b) => b.kind !== 'atelier' || c.theme === 'atelier'),
     'Авторская секция недоступна',
     403,
   )
@@ -413,7 +438,8 @@ export function publish(
                 p.template === result.template &&
                 p.asset === (result.asset || ''),
             )
-          : c.revision >= order.base &&
+          : snapshot.site.publishPage !== false &&
+            c.revision >= order.base &&
             snapshot.theme === result.theme &&
             result.style &&
             json(storefrontDraft({ ...snapshot.site, ...result.style }).blocks) ===
@@ -567,11 +593,16 @@ export function siteRoutes(app: FastifyInstance, db: DB) {
     return db.tx(() => saveDraft(db, c, user.id, draft, revision))
   })
   app.post(path + '/site', async (req) => {
-    const { action, revision, source, days } = z
+    const { action, revision, source, days, previewTarget } = z
       .object({
         action: z.enum(['validate', 'preview', 'publish', 'rollback', 'unpublish', 'contacts']),
         revision: z.int(),
         source: z.int().optional(),
+        previewTarget: z
+          .string()
+          .max(80)
+          .regex(/^(?:site|editor|(?:widget|room)-[A-Za-z0-9_-]+)$/)
+          .optional(),
         days: z.int().min(1).max(14).default(3),
       })
       .parse(req.body)
@@ -605,10 +636,29 @@ export function siteRoutes(app: FastifyInstance, db: DB) {
     }
     if (action === 'publish' || action === 'rollback') db.tx(() => checkIdentity(db, c))
     const current = db.company(c.id)
-    const { errors, warnings, snapshot } = validateSite(db, current)
+    const view = action === 'preview' ? previewTarget : undefined
+    const examples = !!view && !draft.products.some((p) => p.status === 'available')
+    const room = view?.startsWith('room-')
+    const subset = view
+      ? {
+          ...draft,
+          publishPage: view === 'site' || room,
+          blocks: room
+            ? draft.blocks.filter((b) => b.kind === 'rooms' && !b.hidden && 'room-' + b.id === view)
+            : draft.blocks,
+          products: examples ? exampleProducts() : draft.products,
+          widgets: (draft.widgets || [])
+            .filter((w) => 'widget-' + w.id === view)
+            .map((w) => ({ ...w, enabled: true })),
+        }
+      : draft
+    if (view?.startsWith('widget-')) ensure(subset.widgets?.length, 'Виджет не найден', 404)
+    if (room) ensure(subset.blocks.length, 'Комната больше недоступна в черновике', 404)
+    const { errors, warnings, snapshot } = validateSite(db, current, subset)
+    if (examples) snapshot.examples = true
     if (action === 'validate' || action === 'publish' || action === 'rollback') {
       const toCheck = action === 'rollback' && source ? release(db, c, source).site : snapshot.site
-      if ((!errors.length || action === 'rollback') && toCheck.blocks.some((b) => b.link)) {
+      if ((!errors.length || action === 'rollback') && allBlocks(toCheck).some((b) => b.link)) {
         const external = await verifyLinks(db, c.id, toCheck)
         const latest = member(db, req, action === 'validate' ? ['owner', 'editor'] : ['owner']).c
         ensure(
@@ -632,7 +682,7 @@ export function siteRoutes(app: FastifyInstance, db: DB) {
     }
     if (action === 'validate') return { errors, warnings }
     if (action === 'preview') {
-      const technical = errors.filter((e) => ['site', 'media', 'catalog'].includes(e.tab))
+      const technical = errors.filter((e) => ['site', 'media', 'catalog', 'domains'].includes(e.tab))
       ensure(!technical.length, technical[0]?.message || 'Проверьте витрину', 422, technical)
       return link(db, c, 'preview', json(snapshot), days)
     }

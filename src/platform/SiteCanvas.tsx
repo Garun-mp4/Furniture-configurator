@@ -2,15 +2,12 @@ import { Component, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { createPortal } from 'react-dom'
 import { Shop } from './Shop'
 import { storefront } from './shopContext'
-import { starter, type Showroom } from './schema'
+import { exampleProducts, type Showroom } from './schema'
 import { useAssets } from './Uploads'
 import type { Designer } from './Site'
 import './shop.css'
 
-const samples = ['swing', 'desk', 'chest'].map((template) => ({
-  ...starter(template),
-  status: 'available' as const,
-}))
+const samples = exampleProducts()
 
 // A product can be incomplete while the owner edits its dimensions or replaces a model.
 class DraftBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -72,6 +69,7 @@ export function SiteCanvas({
   const store = {
     ...storefront(site),
     design: true,
+    widget: w.widget,
     media: (id: string, part = 'web') => (id ? '/api/' + w.path + '/media/' + id + '/' + part : ''),
   }
   useLayoutEffect(() => {

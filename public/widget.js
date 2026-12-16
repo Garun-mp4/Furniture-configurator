@@ -8,28 +8,42 @@
   const expand = box.querySelector('[data-expand]')
   const ping = () => frame.contentWindow?.postMessage({ type: 'forma:connect' }, origin)
   function receive(event) {
+    if (event.source !== frame.contentWindow || event.origin !== origin) return
     if (
-      event.source !== frame.contentWindow ||
-      event.origin !== origin ||
-      event.data?.type !== 'forma:ready'
-    )
+      event.data?.type === 'forma:height' &&
+      Number.isInteger(event.data.height) &&
+      event.data.height > 0
+    ) {
+      frame.style.height = Math.min(50000, event.data.height) + 'px'
+      const fallback = box.querySelector('[data-fallback]')
+      if (fallback) fallback.hidden = true
       return
+    }
+    if (event.data?.type !== 'forma:ready') return
     if (status) status.textContent = 'Конфигуратор подключён'
     if (expand && frame.requestFullscreen && document.fullscreenEnabled) expand.hidden = false
     clearInterval(timer)
+    clearTimeout(timeout)
+  }
+  let timer, timeout
+  function connect() {
+    clearTimeout(timeout)
+    clearInterval(timer)
+    timer = setInterval(ping, 800)
+    timeout = setTimeout(() => {
+      clearInterval(timer)
+      if (status && status.textContent === 'Подключение…')
+        status.textContent = 'Если редактор не открылся, перейдите по ссылке'
+    }, 20000)
+    ping()
   }
   window.addEventListener('message', receive)
-  frame.addEventListener('load', ping)
+  // Lazy frames may first load long after the host page.
+  frame.addEventListener('load', connect)
   expand?.addEventListener('click', () =>
     frame.requestFullscreen().catch(() => {
       if (status) status.textContent = 'Откройте редактор в отдельной вкладке'
     }),
   )
-  const timer = setInterval(ping, 800)
-  window.setTimeout(() => {
-    clearInterval(timer)
-    if (status && status.textContent === 'Подключение…')
-      status.textContent = 'Если редактор не открылся, перейдите по ссылке'
-  }, 20000)
-  ping()
+  connect()
 })()

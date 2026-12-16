@@ -9,7 +9,7 @@ export function Addresses({ w }: { w: Workplace }) {
     <section className="pf-card pf-stack pf-addresses">
       <div className="pf-row between">
         <h2>Ссылки для покупателей</h2>
-        <span className="pf-badge">{live ? 'Опубликовано' : 'Сайт пока закрыт'}</span>
+        <span className="pf-badge">{live ? 'Опубликовано' : 'До публикации'}</span>
       </div>
       <p>
         Адреса уже закреплены за вашей компанией. Покупать домен не нужно.{' '}
@@ -19,7 +19,7 @@ export function Addresses({ w }: { w: Workplace }) {
         <small>В локальном режиме после публикации ссылки откроются только на этом компьютере.</small>
       )}
       {[
-        ['Сайт компании', base],
+        ...((live ? c.pageLive : w.draft.publishPage !== false) ? [['Сайт компании', base]] : []),
         ['3D-конфигуратор', base + '/edit'],
       ].map(([title, url]) => (
         <div className="pf-row pf-address" key={url}>

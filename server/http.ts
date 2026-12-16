@@ -88,7 +88,12 @@ function appRoutes(app: FastifyInstance, db: DB, root: string) {
       'Раздел не найден',
       404,
     )
-    return html(res, c, release(db, c).site, path, path === '/embed')
+    const site = release(db, c).site
+    if (site.publishPage === false) {
+      if (!path) return res.redirect(siteOrigin(db, c) + '/edit')
+      ensure(!path.startsWith('/page/'), 'Раздел не найден', 404)
+    }
+    return html(res, c, site, path, path === '/embed')
   }
   app.get('/', async (req, res) =>
     req.storefront ? show(db.company(req.storefront), res, '') : res.sendFile('index.html'),
@@ -143,7 +148,9 @@ function appRoutes(app: FastifyInstance, db: DB, root: string) {
       const c = db.company(req.storefront)
       ensure(access(db, c).visible, 'Витрина не опубликована', 404)
       const base = siteOrigin(db, c)
-      urls.push(base + '/', ...release(db, c).site.pages.map((p) => base + '/page/' + p.id))
+      const site = release(db, c).site
+      if (site.publishPage !== false)
+        urls.push(base + '/', ...site.pages.map((p) => base + '/page/' + p.id))
     } else {
       urls.push(db.cfg.url.origin + '/business')
       for (const row of db.all(
@@ -151,8 +158,10 @@ function appRoutes(app: FastifyInstance, db: DB, root: string) {
       )) {
         const c = db.company(row.id)
         const base = siteOrigin(db, c)
-        if (base.startsWith(db.cfg.url.origin + '/s/'))
-          urls.push(base + '/', ...release(db, c).site.pages.map((p) => base + '/page/' + p.id))
+        if (!base.startsWith(db.cfg.url.origin + '/s/')) continue
+        const site = release(db, c).site
+        if (site.publishPage !== false)
+          urls.push(base + '/', ...site.pages.map((p) => base + '/page/' + p.id))
       }
     }
     return res
@@ -263,14 +272,12 @@ export async function server(db: DB, root = resolve('dist')) {
   app.setErrorHandler((e: Error & { statusCode?: number }, req, res) => {
     if (e instanceof z.ZodError) {
       const issue = e.issues[0]
-      return res
-        .status(422)
-        .send({
-          error: /[а-яё]/i.test(issue.message)
-            ? issue.message
-            : 'Проверьте поле «' + issue.path.join('.') + '»',
-          field: issue.path,
-        })
+      return res.status(422).send({
+        error: /[а-яё]/i.test(issue.message)
+          ? issue.message
+          : 'Проверьте поле «' + issue.path.join('.') + '»',
+        field: issue.path,
+      })
     }
     if (e instanceof Failure) return res.status(e.status).send({ error: e.message, details: e.details })
     if (e instanceof ProductError) return res.status(422).send({ error: e.message })

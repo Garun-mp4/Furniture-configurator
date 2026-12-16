@@ -6,6 +6,8 @@ import type { Showroom, PublicProduct, Quote } from './schema'
 
 export type Store = {
   design?: boolean
+  widget?: boolean
+  handoff?: string
   site: Showroom
   key?: string
   base: string
@@ -49,7 +51,14 @@ export function editorUrl(s: Store, p?: PublicProduct, item?: Item, room?: strin
     params.set('sections', String(item.sections.length))
   }
   if (s.key) params.set('edit', '1')
-  return s.base + (s.key ? '' : embed ? '/embed' : '/edit') + '?' + params + (s.key ? '#' + s.key : '')
+  if (s.handoff) params.set('via', 'widget')
+  return (
+    s.base +
+    (s.key ? '' : embed ? '/embed' : '/edit') +
+    '?' +
+    params +
+    (s.key ? '#' + s.key : s.handoff ? '#session-' + s.handoff : '')
+  )
 }
 export function picked(s: Store, p: PublicProduct, params: URLSearchParams) {
   const v = params.get('variant') || undefined

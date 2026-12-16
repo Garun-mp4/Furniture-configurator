@@ -323,6 +323,7 @@ export function domainData(db: DB, c: Company) {
       c.id,
     ),
     embeds: site?.embeds || [],
+    widgets: site?.widgets?.map((w) => ({ id: w.id, name: w.name })) || [],
     products: site?.products.map((p) => ({ id: p.id, name: p.name, sku: p.sku })) || [],
     rooms:
       site?.blocks.filter((b) => b.kind === 'rooms').map((b) => ({ id: b.id, title: b.title })) || [],

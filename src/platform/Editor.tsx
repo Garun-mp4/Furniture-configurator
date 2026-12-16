@@ -55,8 +55,11 @@ export async function openEditor(root: HTMLElement, s: Store, saved?: Saved) {
   const room = params.get('room')
   const project = saved?.project || (room ? roomProject(s, room) : blankProject(site))
   const validate = (p: Project) => checkProject(p, site.company, site.products, site.models, true)
+  // A showroom tablet must not offer a previous visitor's saved room to the next customer.
+  const salon = !saved && !site.preview && params.get('via') === 'salon' && params.get('tablet') === '1'
   const scope =
     site.company +
+    (salon ? ':salon:' + project.room.id : '') +
     (manager ? ':staff:' + manager.id : readonly ? ':view' : site.preview ? ':preview' : '')
   bindDrafts(scope, project, validate)
   await import('./platform.css')
@@ -300,7 +303,9 @@ function Simple({
       <main className="pf-main pf-stack pf-simple">
         <div className="pf-row between">
           <h1>{site.name}</h1>
-          {!stored && !site.preview && <a href={s.base || '/'}>К каталогу</a>}
+          {!stored && !site.preview && site.publishPage !== false && (
+            <a href={s.base || '/'}>К каталогу</a>
+          )}
         </div>
         <p>Расчёт без 3D · габариты указаны в миллиметрах.</p>
         <div className="pf-split">

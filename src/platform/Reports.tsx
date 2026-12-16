@@ -4,9 +4,19 @@ import { api, date, useQuery, type Workplace } from './api'
 import { labelAmount } from './schema'
 import { devices, jobs, labels, rejection, sources } from './reportUtils'
 import { Field, Loading, Metric, Select } from './common'
-type Group = { key: string; sessions: number; totals: Record<string, number> }
+type Group = {
+  sales?: number
+  orders?: number
+  priced?: number
+  key: string
+  sessions: number
+  totals: Record<string, number>
+}
 type Report = {
   sessions: number
+  sales: number
+  orders: number
+  priced: number
   contacts: number
   projects: number
   average: number | null
@@ -35,7 +45,7 @@ export function Reports({ w }: { w: Workplace }) {
   if (to) args.set('to', String(range.last))
   const q = useQuery<Report>(range.error ? '' : w.path + '/report?' + args)
   const data = q.data
-  const chart = (name: string, groups: Group[], names: Record<string, string>) => (
+  const chart = (name: string, groups: Group[], names: Record<string, string>, showSales = false) => (
     <section className="pf-card pf-stack" key={name}>
       <h3>{name}</h3>
       {!groups.length && <p>Нет наблюдений</p>}
@@ -46,9 +56,21 @@ export function Reports({ w }: { w: Workplace }) {
               <tr>
                 <th>Группа</th>
                 <th>Сессии</th>
+                {showSales && (
+                  <>
+                    <th>Показы</th>
+                    <th>Действия с 3D</th>
+                  </>
+                )}
                 <th>Открытия</th>
                 <th>Приняты</th>
                 <th>Отказы</th>
+                {showSales && (
+                  <>
+                    <th>Оплаты</th>
+                    <th>Сумма заказов</th>
+                  </>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -56,9 +78,21 @@ export function Reports({ w }: { w: Workplace }) {
                 <tr key={g.key}>
                   <td>{names[g.key] || g.key}</td>
                   <td>{g.sessions}</td>
+                  {showSales && (
+                    <>
+                      <td>{g.totals.visit || 0}</td>
+                      <td>{g.totals.interact || 0}</td>
+                    </>
+                  )}
                   <td>{g.totals.editor || 0}</td>
                   <td>{g.totals.accepted || 0}</td>
                   <td>{g.totals.refused || 0}</td>
+                  {showSales && (
+                    <>
+                      <td>{g.orders || 0}</td>
+                      <td>{g.priced ? labelAmount(g.sales || 0) : '—'}</td>
+                    </>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -100,6 +134,17 @@ export function Reports({ w }: { w: Workplace }) {
               value={data.average === null ? '—' : labelAmount(data.average)}
             />
           </div>
+          <section className="pf-card pf-stack">
+            <div className="pf-row between">
+              <h2>Оплаченные заказы · {data.orders}</h2>
+              <strong>{data.priced ? labelAmount(data.sales) : 'Суммы не указаны'}</strong>
+            </div>
+            <small>
+              Заявки за выбранный период, которые сейчас на этапе «Оплата». Менеджеры указали сумму для{' '}
+              {data.priced} из {data.orders} заказов. Показы и действия в 3D видны только на сайте Forma
+              и в 3D-виджете.
+            </small>
+          </section>
           <div className="pf-split">
             <section className="pf-card pf-stack">
               <h2>Путь посетителей</h2>
@@ -166,7 +211,7 @@ export function Reports({ w }: { w: Workplace }) {
             </section>
           </div>
           <div className="pf-split">
-            {chart('Источники', data.sources, sources)}
+            {chart('Источники', data.sources, sources, true)}
             {chart('Устройства', data.devices, devices)}
             {chart('Дни', data.dates, {})}
             {chart('Причины отказов', data.refusals, rejection)}

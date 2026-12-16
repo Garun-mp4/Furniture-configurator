@@ -42,7 +42,7 @@ import {
   type Profile,
   type Workplace,
 } from './api'
-import { SectionNav, Brand, Feedback, Loading, Select } from './common'
+import { Sidebar, SectionNav, Brand, Feedback, Loading, Select } from './common'
 import type { Draft } from './schema'
 import { download } from '../core/storage'
 import { OfficeGuide } from './Guide'
@@ -54,7 +54,7 @@ const tabs: Record<string, [string, typeof House, string]> = {
   catalog: ['Каталог и цены', Package, 'oe'],
   media: ['Медиа и 3D', Box, 'oe'],
   site: ['Дизайн сайта', Blocks, 'oe'],
-  domains: ['Домены и виджет', Globe, 'o'],
+  domains: ['Подключение', Globe, 'o'],
   leads: ['Заявки', Inbox, 'om'],
   analytics: ['Аналитика', ChartNoAxesCombined, 'om'],
   connections: ['Уведомления', Plug, 'o'],
@@ -83,7 +83,9 @@ export function Office({ info }: { info: Info }) {
             '',
             /^[a-f0-9]{32}$/.test(company) && Object.hasOwn(tabs, target)
               ? appUrl(company, target) + ref
-              : '/app',
+              : !company && Object.hasOwn(tabs, target)
+                ? '/app?tab=' + target
+                : '/app',
           )
           location.reload()
         }}
@@ -262,6 +264,18 @@ function Workspace({
   }
   if (!data) return <Loading error={error} retry={refresh} />
   const company = data.company
+  // Older servers strip widget layouts when they parse a new draft.
+  if (typeof company.pageLive !== 'boolean')
+    return (
+      <main className="pf-main pf-stack">
+        <Brand />
+        <h1>Сервер кабинета нужно обновить</h1>
+        <p>
+          Эта версия сервера не сохраняет настройки виджетов. Откройте кабинет на обновлённом сервере,
+          чтобы продолжить работу с черновиком.
+        </p>
+      </main>
+    )
   const allowed = Object.entries(tabs).filter(([, v]) => v[2].includes(data.role[0]))
   const active = allowed.some(([k]) => k === tab) ? tab : 'home'
   const w: Workplace = {
@@ -305,8 +319,7 @@ function Workspace({
   }
   return (
     <div className="pf-shell">
-      <aside className="pf-side">
-        <Brand />
+      <Sidebar>
         <Select
           label="Текущая компания"
           value={company.id}
@@ -327,6 +340,7 @@ function Workspace({
             .map(([k, [name, Icon]]) => (
               <button
                 key={k}
+                aria-label={name}
                 data-section={k}
                 aria-current={active === k ? 'page' : undefined}
                 onClick={() => go(k)}
@@ -350,7 +364,7 @@ function Workspace({
           <LogOut />
           <span>Выйти</span>
         </button>
-      </aside>
+      </Sidebar>
       <main className="pf-main">
         <div className="pf-top pf-row between">
           <div>

@@ -15,21 +15,27 @@ function remember(name: string, value: string) {
   return value
 }
 export function tracking(s: Store, projectId?: string) {
-  const prefix = 'forma:metrics:' + s.site.company + ':'
   const params = new URLSearchParams(location.search)
-  const src = params.get('via')
+  const src = params.get('via') || ''
   const campaign = params.get('utm_campaign') || ''
-  const source =
-    src === 'manager'
-      ? 'manager'
-      : location.pathname.endsWith('/embed')
-        ? 'widget'
-        : params.has('utm_source')
-          ? 'advert'
-          : src === 'social' || src === 'search'
-            ? src
-            : 'direct'
-  const session = remember(prefix + 'session', uid())
+  const embed = location.pathname.endsWith('/embed')
+  const via = embed
+    ? s.widget
+      ? 'widget'
+      : 'iframe'
+    : ['button', 'qr', 'salon', 'link', 'manager', 'search', 'social', 'widget', 'iframe'].includes(src)
+      ? src
+      : params.has('utm_source')
+        ? 'advert'
+        : null
+  const ref = via === 'advert' || via === 'search' || via === 'social' ? 'web' : via || 'web'
+  const prefix = 'forma:metrics:' + s.site.company + ':' + ref + ':'
+  const source = via || (/\/(edit|form)\/?$/.test(location.pathname) ? 'direct' : 'site')
+  const transfer =
+    via === 'widget' && !embed
+      ? location.hash.match(/^#session-([a-zA-Z0-9_-]{12,80})$/)?.[1]
+      : undefined
+  const session = transfer || remember(prefix + 'session', uid())
   const variant =
     activeMode.get(s) ??
     (s.site.experiment === 'split'
@@ -51,6 +57,7 @@ export function tracking(s: Store, projectId?: string) {
     variant,
   }
 }
+const interacted = new WeakMap<Store, Set<string>>()
 export function track(
   s: Store,
   kind: string,
@@ -59,6 +66,12 @@ export function track(
   mode?: 'form' | 'configurator',
 ) {
   if (mode) activeMode.set(s, mode)
-  if (s.site.preview) return
+  if (s.site.preview || s.design) return
+  if (kind === 'interact') {
+    const seen = interacted.get(s) || new Set<string>()
+    if (seen.has(product)) return
+    seen.add(product)
+    interacted.set(s, seen)
+  }
   void api(s.path + '/event', { track: tracking(s, projectId), kind, product }).catch(() => {})
 }

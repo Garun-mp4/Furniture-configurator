@@ -1,9 +1,11 @@
-import { useState } from 'react'
-import { ArrowRight, CheckCircle2, ExternalLink, Eye, Globe, Plus, Trash2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ArrowRight, CheckCircle2, ExternalLink, Globe, Plus, Trash2 } from 'lucide-react'
 import { api, date, money, type Workplace } from './api'
-import { Check, External, Field, Metric, Modal, Plan, Select, Text } from './common'
+import { Check, External, Field, Metric, Plan, Select, Text } from './common'
 import { zones, zoneSchema, type Zone } from './schema'
 import { uid } from '../core/model'
+import { channels, instructions } from './Channels'
+import { Preview } from './Preview'
 import { Addresses } from './Addresses'
 
 export function Home({ w }: { w: Workplace }) {
@@ -15,8 +17,8 @@ export function Home({ w }: { w: Workplace }) {
     <div className="pf-stack">
       <div className="pf-metrics pf-home">
         <Metric
-          name="Витрина"
-          value={c.published ? 'Опубликована' : 'Черновик'}
+          name={c.pageLive || w.draft.publishPage !== false ? 'Витрина' : 'Конфигуратор'}
+          value={c.published ? (c.pageLive ? 'Опубликована' : 'Опубликован') : 'Черновик'}
           hint={c.published ? 'Версия ' + c.published : 'Начните настройку'}
           click={sales && !owner ? undefined : () => w.go('setup')}
         />
@@ -152,7 +154,8 @@ export function Home({ w }: { w: Workplace }) {
       <div className="pf-split">
         <section className="pf-card pf-stack">
           <h2>Быстрые действия</h2>
-          {c.published && <External href={w.site}>Открыть витрину</External>}
+          {c.pageLive && <External href={w.site}>Открыть витрину</External>}
+          {owner && <button onClick={() => w.go('domains')}>Выбрать способ подключения</button>}
           {w.data.role !== 'manager' && (
             <>
               <button className="pf-primary" onClick={() => w.go('setup')}>
@@ -301,6 +304,15 @@ export function Setup({ w, initialStep = 0 }: { w: Workplace; initialStep?: numb
           </button>
         ))}
       </div>
+      {step === 0 && w.data.role === 'owner' && (
+        <div className="pf-install pf-stack">
+          <strong>Ваш способ запуска · {channels[d.launch || 'site'][1]}</strong>
+          <p>{instructions[d.launch || 'site']}</p>
+          <div>
+            <button onClick={() => w.go('domains')}>Все способы подключения</button>
+          </div>
+        </div>
+      )}
       {step === 0 && (
         <section className="pf-card pf-stack">
           <h2>Как вас найдут покупатели</h2>
@@ -386,14 +398,17 @@ export function Setup({ w, initialStep = 0 }: { w: Workplace; initialStep?: numb
       {step === 3 && (
         <>
           <section className="pf-card pf-stack">
-            <h2>Ассортимент и сайт</h2>
+            <h2>Каталог и подключение</h2>
             <p>
               Доступно товаров · {d.products.filter((p) => p.status === 'available').length}. Черновики и
               архив скрыты от покупателей.
             </p>
             <div className="pf-row">
               <button onClick={() => w.go('catalog')}>Настроить товары и цены</button>
-              <button onClick={() => w.go('site')}>Настроить сайт</button>
+              {d.publishPage !== false && <button onClick={() => w.go('site')}>Настроить сайт</button>}
+              {w.data.role === 'owner' && (
+                <button onClick={() => w.go('domains')}>Настроить подключение</button>
+              )}
             </div>
           </section>
           <Publish
@@ -421,13 +436,22 @@ export function Setup({ w, initialStep = 0 }: { w: Workplace; initialStep?: numb
     </div>
   )
 }
-export function Publish({ w, fix }: { w: Workplace; fix?: (text: string) => void }) {
-  const [preview, set] = useState(''),
-    [width, resize] = useState(390)
+export function Publish({
+  w,
+  fix,
+  compact = false,
+}: {
+  w: Workplace
+  fix?: (text: string) => void
+  compact?: boolean
+}) {
   const [issues, show] = useState<{ tab: string; message: string }[]>()
   const [warnings, warn] = useState<{ message: string }[]>([])
   const data = w.data,
     owner = data.role === 'owner'
+  useEffect(() => {
+    show(undefined)
+  }, [data.company.revision])
   const latest = issues ?? data.errors
   function request(action: string, source?: number) {
     if (
@@ -436,10 +460,15 @@ export function Publish({ w, fix }: { w: Workplace; fix?: (text: string) => void
         action === 'contacts'
           ? 'Опубликовать только новые контакты?'
           : action === 'unpublish'
-            ? 'Снять сайт с публикации? Все ссылки на витрину перестанут работать.'
+            ? 'Остановить все подключения? Сайт, виджеты и ссылки на конфигуратор перестанут работать.'
             : action === 'rollback'
               ? 'Вернуть версию ' + source + ' вместе с ценами? Заявки и доступ сохранятся.'
-              : 'Опубликовать текущую версию сайта и каталога для покупателей?',
+              : w.draft.publishPage === false
+                ? 'Опубликовать конфигуратор, каталог и включённые виджеты? ' +
+                  (data.company.pageLive
+                    ? 'Прежний сайт закроется. Его адрес откроет конфигуратор.'
+                    : 'Сайт останется в черновике.')
+                : 'Опубликовать сайт, каталог, конфигуратор и включённые виджеты?',
       )
     )
       return
@@ -448,7 +477,6 @@ export function Publish({ w, fix }: { w: Workplace; fix?: (text: string) => void
         const revision = await w.flush()
         const result = await api<{
           id?: number
-          url?: string
           errors?: typeof latest
           warnings?: typeof warnings
         }>(w.path + '/site', { revision, action, source })
@@ -456,29 +484,31 @@ export function Publish({ w, fix }: { w: Workplace; fix?: (text: string) => void
           show(result.errors)
           warn(result.warnings || [])
         }
-        if (result.url) {
-          set(result.url)
-          w.refresh()
-        }
-        if (!['validate', 'preview'].includes(action)) {
+        if (action !== 'validate') {
           show(undefined)
           w.refresh()
         }
       },
-      action === 'validate'
-        ? 'Проверка завершена'
-        : action === 'preview'
-          ? 'Приватная ссылка действует три дня'
-          : 'Состояние сайта обновлено',
+      action === 'validate' ? 'Проверка завершена' : 'Состояние сайта обновлено',
     )
   }
   return (
     <section className="pf-card pf-stack">
       <h2>Проверка перед публикацией</h2>
+      <Check
+        checked={w.draft.publishPage !== false}
+        on={(publishPage) => {
+          show(undefined)
+          w.edit({ publishPage })
+        }}
+      >
+        Публиковать сайт вместе с конфигуратором
+      </Check>
       <p>
-        Заявка подтверждает запрос расчёта конкретного проекта. Она не доказывает продажу, место
-        проживания и получение денег. {data.policy.quota} обращения от разных подтверждённых номеров
-        входят в тест. Автоматического списания нет.
+        {w.draft.publishPage === false
+          ? 'Сайт останется в черновике. Покупатели смогут открыть конфигуратор по ссылке или на вашем сайте.'
+          : 'Сайт и конфигуратор будут доступны по отдельным ссылкам.'}{' '}
+        Все способы подключения используют один каталог и общий лимит заявок.
       </p>
       {latest.length ? (
         latest.map(({ message, tab }, i) => (
@@ -500,10 +530,7 @@ export function Publish({ w, fix }: { w: Workplace; fix?: (text: string) => void
       ))}
       <div className="pf-row">
         <button onClick={() => request('validate')}>Проверить ещё раз</button>
-        <button data-lesson="preview" onClick={() => request('preview')}>
-          <Eye />
-          Предпросмотр
-        </button>
+        {!compact && <Preview w={w} target={w.draft.publishPage === false ? 'editor' : 'site'} />}
         {owner && (
           <button
             className="pf-primary"
@@ -516,38 +543,13 @@ export function Publish({ w, fix }: { w: Workplace; fix?: (text: string) => void
           </button>
         )}
       </div>
-      {preview && (
-        <Modal wide title="Предпросмотр" close={() => set('')}>
-          <div className="pf-stack">
-            <div className="pf-row">
-              <button onClick={() => resize(390)}>Телефон</button>
-              <button onClick={() => resize(1440)}>Компьютер</button>
-              <External href={preview}>Открыть</External>
-              <button
-                onClick={() => w.run(() => navigator.clipboard.writeText(preview), 'Ссылка скопирована')}
-              >
-                Скопировать ссылку
-              </button>
-            </div>
-            <p>
-              Ссылка для согласования действует 3 дня. Тестовые заявки не передаются менеджеру и не
-              меняют остаток.
-            </p>
-            <div style={{ overflow: 'auto' }}>
-              <iframe
-                title="Предпросмотр сайта"
-                src={preview}
-                width={width}
-                height="630"
-                style={{ border: '1px solid #dfe3e9', borderRadius: 12 }}
-              />
-            </div>
-          </div>
-        </Modal>
-      )}
       {data.company.published && (
         <div className="pf-row">
-          <External href={w.site}>Перейти на сайт</External>
+          {data.company.pageLive ? (
+            <External href={w.site}>Перейти на сайт</External>
+          ) : (
+            <External href={w.site + '/edit'}>Открыть конфигуратор</External>
+          )}
           {owner && (
             <>
               <button onClick={() => request('contacts')}>Обновить только контакты</button>
@@ -558,7 +560,7 @@ export function Publish({ w, fix }: { w: Workplace; fix?: (text: string) => void
           )}
         </div>
       )}
-      <Addresses w={w} />
+      {!compact && <Addresses w={w} />}
       {owner && data.company.published && w.info.local && data.counts?.total === 0 && (
         <section className="pf-stack pf-card">
           <h3>Отправьте первую тестовую заявку</h3>

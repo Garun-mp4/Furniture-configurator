@@ -44,12 +44,14 @@ import {
   type SectionKind,
   type ShopLabel,
 } from './schema'
+import { Preview } from './Preview'
 import { Publish } from './Setup'
 import './site.css'
 
 export type Designer = Pick<Workplace, 'path' | 'draft' | 'edit' | 'go'> & {
   theme: string
   canUpload?: boolean
+  widget?: boolean
 }
 export function Site({ w }: { w: Workplace }) {
   return (
@@ -59,13 +61,16 @@ export function Site({ w }: { w: Workplace }) {
           {w.data.company.theme === 'atelier' ? 'Atelier, индивидуальная тема. ' : ''}Нажмите на блок в
           макете, чтобы изменить его. Покупатели увидят правки после публикации.
         </p>
-        <button onClick={() => document.getElementById('publish')?.scrollIntoView()}>
-          К предпросмотру и публикации
-        </button>
+        <div className="pf-row">
+          <Preview w={w} target="site" />
+          <button onClick={() => document.getElementById('publish')?.scrollIntoView()}>
+            К публикации
+          </button>
+        </div>
       </div>
       <Design w={{ ...w, theme: w.data.company.theme, canUpload: w.data.access.upload }} />
       <div id="publish">
-        <Publish w={w} />
+        <Publish compact w={w} />
       </div>
     </>
   )
@@ -300,7 +305,7 @@ function Library({ w, close, add }: { w: Designer; close: () => void; add: (b: B
     <Modal title="Добавить блок" wide close={close}>
       <div className="pf-library">
         {(Object.keys(library) as SectionKind[])
-          .filter((k) => k !== 'atelier' || w.theme === 'atelier')
+          .filter((k) => (k !== 'atelier' || w.theme === 'atelier') && (!w.widget || k !== 'rooms'))
           .map((kind) => {
             const [Icon, description] = library[kind]
             return (
@@ -361,7 +366,7 @@ export function Design({ w }: { w: Designer }) {
       <div className="pf-studio-tools">
         <button
           className="pf-primary"
-          disabled={rows.length >= 60}
+          disabled={rows.length >= (w.widget ? 12 : 60)}
           onClick={() => insert(current ? i + 1 : 0)}
         >
           <Plus />
@@ -403,15 +408,17 @@ export function Design({ w }: { w: Designer }) {
           reveal={reveal}
         />
         <aside className="pf-inspector" hidden={wide} aria-label="Настройки сайта">
-          <div className="pf-segments pf-mode">
-            {Object.entries({ blocks: 'Блок', brand: 'Стиль сайта', pages: 'Страницы' }).map(
-              ([k, v]) => (
-                <button key={k} aria-pressed={mode === k} onClick={() => show(k)}>
-                  {v}
-                </button>
-              ),
-            )}
-          </div>
+          {!w.widget && (
+            <div className="pf-segments pf-mode">
+              {Object.entries({ blocks: 'Блок', brand: 'Стиль сайта', pages: 'Страницы' }).map(
+                ([k, v]) => (
+                  <button key={k} aria-pressed={mode === k} onClick={() => show(k)}>
+                    {v}
+                  </button>
+                ),
+              )}
+            </div>
+          )}
           {mode === 'blocks' && current && (
             <nav className="pf-jump" aria-label="Настройки блока">
               {[
@@ -419,7 +426,7 @@ export function Design({ w }: { w: Designer }) {
                 ['Вид', '.pf-appearance'],
                 ...(current.kind === 'hero' ? [['Фон', '[aria-label="Первый экран"]']] : []),
                 ['Кнопки', '.pf-actions-editor'],
-                ['Меню', '[aria-label="Ссылка в меню"]'],
+                ...(w.widget ? [] : [['Меню', '[aria-label="Ссылка в меню"]']]),
               ].map(([label, selector]) => (
                 <button
                   key={label}
@@ -464,7 +471,7 @@ export function Design({ w }: { w: Designer }) {
                   <button
                     title="Скопировать"
                     aria-label="Копировать блок"
-                    disabled={rows.length >= 60}
+                    disabled={rows.length >= (w.widget ? 12 : 60)}
                     onClick={() => create({ ...structuredClone(current), id: uid(), menu: '' }, i + 1)}
                   >
                     <Copy />
@@ -503,7 +510,7 @@ export function Design({ w }: { w: Designer }) {
         <Modal title="Блоки страницы" close={() => reorder(false)}>
           <div className="pf-stack pf-blocks">
             <button
-              disabled={rows.length >= 60}
+              disabled={rows.length >= (w.widget ? 12 : 60)}
               onClick={() => {
                 reorder(false)
                 insert(0)
@@ -538,7 +545,7 @@ export function Design({ w }: { w: Designer }) {
               </div>
             ))}
             <button
-              disabled={rows.length >= 60}
+              disabled={rows.length >= (w.widget ? 12 : 60)}
               onClick={() => {
                 reorder(false)
                 insert(rows.length)
@@ -811,13 +818,15 @@ function BlockSettings({ w, b, patch }: Settings) {
       )}
       {entries && <Entries w={w} b={b} patch={patch} />}
       <Buttons w={w} b={b} patch={patch} />
-      <Field
-        label="Ссылка в меню"
-        placeholder="Без пункта меню"
-        value={b.menu}
-        maxLength={160}
-        on={(menu) => patch({ menu })}
-      />
+      {!w.widget && (
+        <Field
+          label="Ссылка в меню"
+          placeholder="Без пункта меню"
+          value={b.menu}
+          maxLength={160}
+          on={(menu) => patch({ menu })}
+        />
+      )}
       {(b.menu.length > 20 || b.button.length > 36 || (b.second?.label.length ?? 0) > 36) && (
         <small>Длинная подпись может не поместиться на телефоне.</small>
       )}
@@ -861,6 +870,29 @@ function BlockSettings({ w, b, patch }: Settings) {
             ...available,
           }}
         />
+      )}
+      {(b.kind === 'try' || (hero && b.mode === 'interactive')) && products.length > 1 && (
+        <details>
+          <summary>Переключение моделей</summary>
+          <p>Покупатель сможет выбрать другую модель прямо в блоке.</p>
+          {products
+            .filter((p) => p.id !== first?.id)
+            .map((p) => (
+              <Check
+                key={p.id}
+                checked={b.products.includes(p.id)}
+                on={(v) =>
+                  patch({
+                    products: v
+                      ? [...(b.products.length ? b.products : [first.id]), p.id]
+                      : b.products.filter((id) => id !== p.id),
+                  })
+                }
+              >
+                {available[p.id]}
+              </Check>
+            ))}
+        </details>
       )}
       {interactive && (
         <>

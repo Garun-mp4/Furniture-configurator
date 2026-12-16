@@ -123,8 +123,15 @@ export function reports(app: FastifyInstance, db: DB) {
       }
     })
     const projects = db
-      .all<{ project: string; quote: string; contact_key: string; source: string; detail: string }>(
-        `SELECT p.project,p.quote,l.contact_key,l.source,l.detail FROM projects p JOIN leads l ON l.company=p.company AND l.id=p.lead WHERE p.company=? AND p.author='customer' AND p.created BETWEEN ? AND ? AND l.deleted IS NULL AND p.id=(SELECT id FROM projects WHERE company=p.company AND lead=p.lead AND author='customer' ORDER BY created,rowid LIMIT 1)`,
+      .all<{
+        project: string
+        quote: string
+        contact_key: string
+        source: string
+        detail: string
+        stage: string
+      }>(
+        `SELECT p.project,p.quote,l.contact_key,l.source,l.detail,l.stage FROM projects p JOIN leads l ON l.company=p.company AND l.id=p.lead WHERE p.company=? AND p.author='customer' AND p.created BETWEEN ? AND ? AND l.deleted IS NULL AND p.id=(SELECT id FROM projects WHERE company=p.company AND lead=p.lead AND author='customer' ORDER BY created,rowid LIMIT 1)`,
         c.id,
         from,
         to ?? db.now,
@@ -135,6 +142,13 @@ export function reports(app: FastifyInstance, db: DB) {
           (!device || JSON.parse(x.detail).device === device) &&
           (!product || decode<Project>(x.project).items.some((i) => i.product === product)),
       )
+    function orders(items: typeof projects) {
+      const paid = items.filter((x) => x.stage === 'paid')
+      const sales = paid
+        .map((x) => JSON.parse(x.detail).sale)
+        .filter((v): v is number => Number.isSafeInteger(v) && v > 0)
+      return { orders: paid.length, priced: sales.length, sales: sales.reduce((sum, v) => sum + v, 0) }
+    }
     const quotes = projects
       .map((p) => decode<Quote>(p.quote))
       .filter((q) => !q.partial && q.total !== null)
@@ -181,7 +195,14 @@ export function reports(app: FastifyInstance, db: DB) {
       materials,
       goods: [...goods.values()].sort((a, b) => b.count - a.count),
       variants,
-      sources: group((e) => e.source),
+      ...orders(projects),
+      sources: Array.from(
+        new Map([
+          ...projects.map((p) => [p.source, { key: p.source, sessions: 0, totals: {} }] as const),
+          ...group((e) => e.source).map((g) => [g.key, g] as const),
+        ]).values(),
+        (g) => ({ ...g, ...orders(projects.filter((p) => p.source === g.key)) }),
+      ),
       devices: group((e) => e.device),
       dates: group((e) => fmt.format(e.created)),
       refusals: group((e) => e.reason),

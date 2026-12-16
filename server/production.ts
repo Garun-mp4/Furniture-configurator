@@ -279,7 +279,12 @@ function makeResult(db: DB, c: Company, row: Row, data: Result) {
     draft.blocks[0].title = data.name
     draft.blocks[0].subtitle = 'Проверка модели · ' + product.sku
   }
-  const { snapshot, errors } = validateSite(db, { ...c, theme }, draft, row.id)
+  const { snapshot, errors } = validateSite(
+    db,
+    { ...c, theme },
+    { ...draft, publishPage: true, widgets: [] },
+    row.id,
+  )
   const failures = errors.filter(
     (e) =>
       ['media', 'catalog', 'site'].includes(e.tab) &&

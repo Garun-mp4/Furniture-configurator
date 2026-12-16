@@ -24,7 +24,13 @@ export function utcTime(value: string, zone: string) {
   return guess - delta
 }
 export const sources = {
-  direct: 'Прямая ссылка',
+  direct: 'Прямой вход',
+  site: 'Сайт компании',
+  link: 'Прямая ссылка',
+  button: 'Кнопка товара',
+  iframe: 'Редактор в iframe',
+  qr: 'QR-код',
+  salon: 'Салон',
   advert: 'Реклама',
   manager: 'Ссылка менеджера',
   widget: 'Виджет',
@@ -48,7 +54,8 @@ export const disputes = {
   technical: 'Техническая ошибка',
 }
 export const labels = {
-  visit: 'Визиты',
+  visit: 'Показы сайта или виджета',
+  interact: 'Взаимодействия с 3D-моделью',
   editor: 'Открытия редактора',
   add: 'Добавления',
   quote: 'Просмотры сметы',

@@ -291,7 +291,51 @@ export const defaultLabels = {
   form: 'Выбрать изделие',
 }
 export type ShopLabel = keyof typeof defaultLabels
+export function exampleProducts() {
+  return ['swing', 'desk', 'chest'].map((template, index) => ({
+    ...starter(template),
+    status: 'available' as const,
+    price: [48000, 18000, 24000][index],
+  }))
+}
+export const launchSchema = z.enum(['site', 'widget', 'button', 'iframe', 'link', 'salon'])
+export type Launch = z.infer<typeof launchSchema>
+const widgetSchema = z.object({
+  id: key,
+  name: text.max(80),
+  enabled: z.boolean(),
+  blocks: z.array(sectionSchema).max(12),
+})
+export type WidgetDesign = z.infer<typeof widgetSchema>
+export function newWidget(extended = false): WidgetDesign {
+  const model: Block = {
+    ...block('try'),
+    mode: 'interactive',
+    title: 'Примерьте мебель в 3D',
+    subtitle: 'Посмотрите со всех сторон, выберите отделку и проверьте стоимость.',
+    button: 'Настроить в 3D',
+  }
+  const steps = {
+    ...block('steps'),
+    title: 'Как заказать мебель',
+    entries: ['Подберите размер и цвет', 'Настройте наполнение в 3D', 'Отправьте проект на расчёт'].map(
+      (label) => ({ label, description: '', image: '', product: '', x: 50, y: 50 }),
+    ),
+  }
+  return {
+    id: uid(),
+    name: extended ? 'Модель и шаги заказа' : 'Интерактивная модель',
+    enabled: true,
+    blocks: extended ? [model, steps] : [model],
+  }
+}
+export function allBlocks(d: Draft) {
+  return [...d.blocks, ...(d.widgets || []).flatMap((w) => w.blocks)]
+}
 export const draftSchema = z.object({
+  launch: launchSchema.optional(),
+  publishPage: z.boolean().optional(),
+  widgets: z.array(widgetSchema).max(12).optional(),
   labels: z.partialRecord(z.enum(Object.keys(defaultLabels) as ShopLabel[]), text).optional(),
   name: text.max(90),
   phone: text.max(32),
@@ -344,8 +388,11 @@ export const draftSchema = z.object({
     .regex(/^(?:https:\/\/(?:t\.me\/[\w]{5,64}|wa\.me\/\d{10,15}))?$/),
 })
 export type Draft = z.infer<typeof draftSchema>
-export function startingSite(name: string, notify: string): Draft {
+export function startingSite(name: string, notify: string, launch: Launch = 'site'): Draft {
   return {
+    launch,
+    publishPage: launch === 'site',
+    widgets: launch === 'widget' ? [newWidget()] : [],
     name,
     phone: '',
     email: '',
@@ -421,6 +468,7 @@ export type Showroom = Omit<Draft, 'notify' | 'tariff' | 'products'> & {
   products: PublicProduct[]
   models: Record<string, ModelMeta>
   grant?: string
+  examples?: boolean
   release: number
   company: string
   slug: string

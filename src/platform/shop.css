@@ -619,3 +619,179 @@ html:has(.pf-canvas) {
 .pf-shop .pf-shop-hero .pf-stack {
   width: min(600px, 100%);
 }
+
+/* Widgets size to their contents, even when the host gives the frame a tall placeholder. */
+.pf-shop[data-widget='true'] {
+  min-height: 0;
+  display: flow-root;
+  background: var(--paper);
+}
+.pf-shop[data-widget='true'] main {
+  display: flow-root;
+}
+.pf-shop[data-widget='true'] main > section {
+  width: min(100%, 1440px);
+  margin: 0 auto;
+}
+.pf-shop[data-widget='true'] main > section + section {
+  margin-top: 24px;
+}
+.pf-shop[data-widget='true'] main > section:not([data-kind='hero'], [data-kind='try']) {
+  padding: clamp(20px, 4vw, 48px);
+}
+.pf-shop.pf-canvas[data-widget='true'] main {
+  padding: 32px 0;
+}
+.pf-shop .pf-shop-try h1 {
+  font-size: clamp(32px, 4vw, 62px);
+}
+.pf-shop .pf-shop-try h2 {
+  font-size: clamp(28px, 3.2vw, 48px);
+}
+.pf-shop .pf-shop-try :is(h1, h2) {
+  line-height: 1.04;
+  letter-spacing: -0.036em;
+}
+.pf-shop .pf-shop-try .pf-kicker {
+  font-size: 12px;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+}
+.pf-shop .pf-shop-try .pf-field input[type='range'] {
+  padding: 0;
+  min-height: 32px;
+}
+.pf-shop .pf-shop-try .pf-field {
+  gap: 4px;
+}
+.pf-shop .pf-shop-try .pf-field select {
+  color: #1d1d1f;
+}
+.pf-shop .pf-shop-try :is(button, .pf-btn) {
+  max-width: 100%;
+}
+.pf-shop .pf-turn .pf-row {
+  max-width: 100%;
+  width: max-content;
+  white-space: normal;
+}
+.pf-shop .pf-shop-try .pf-turn .pf-row {
+  gap: 6px;
+  justify-content: center;
+}
+.pf-shop .pf-turn button:first-child {
+  flex: none;
+}
+.pf-shop .pf-turn button {
+  box-shadow: 0 2px 6px #2133440a;
+}
+.pf-shop .pf-turn button:hover {
+  background: #fff;
+}
+.pf-shop .pf-good > img {
+  padding: 10px;
+}
+.pf-shop :is(header, main, footer) a {
+  overflow-wrap: anywhere;
+}
+.pf-shop .pf-shop-brand img {
+  flex: none;
+}
+.pf-shop header .pf-btn {
+  max-width: 36%;
+}
+.pf-shop .pf-shop-try .pf-swatch {
+  flex: none;
+}
+.pf-shop .pf-shop-try .pf-stack > .pf-row:has(.pf-btn) {
+  margin-top: 4px;
+}
+.pf-shop .pf-shop-try strong {
+  font-variant-numeric: tabular-nums;
+}
+.pf-shop section[data-kind='hero'] .pf-shop-try {
+  background: var(--section-bg, color-mix(in srgb, var(--paper) 93%, #876e50));
+}
+@media (min-width: 851px) {
+  .pf-shop header > div {
+    min-height: 66px;
+  }
+  .pf-shop .pf-shop-try {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+    gap: 4vw;
+  }
+  .pf-shop .pf-shop-try .pf-stack {
+    gap: clamp(12px, 1.12vw, 19px);
+  }
+  .pf-shop [data-kind='hero'] .pf-shop-try {
+    padding-block: clamp(36px, 3.4vw, 64px);
+  }
+  .pf-shop .pf-turn :is(canvas, img) {
+    height: calc(100% - 46px);
+  }
+  .pf-shop nav {
+    flex: 1;
+  }
+}
+@media (max-width: 850px) {
+  .pf-shop header > div.pf-row {
+    gap: 8px;
+  }
+  .pf-shop header a.pf-shop-brand {
+    font-size: 16px;
+    gap: 6px;
+    max-width: none;
+    flex: 1;
+  }
+  .pf-shop .pf-shop-try .pf-stack {
+    order: 1;
+  }
+  .pf-shop .pf-turn :is(canvas, img) {
+    height: calc(100% - 44px);
+  }
+  .pf-shop .pf-shop-try .pf-turn {
+    height: clamp(240px, 61vw, 355px);
+  }
+  .pf-shop .pf-shop-try .pf-stack {
+    gap: 12px;
+  }
+  .pf-shop .pf-shop-try p {
+    font-size: 15px;
+  }
+  .pf-shop .pf-shop-try .pf-kicker {
+    display: none;
+  }
+  .pf-shop [data-kind='hero'] .pf-shop-try {
+    padding: 18px 5vw 32px;
+  }
+  .pf-shop .pf-shop-try h1 {
+    font-size: clamp(27px, 6.6vw, 36px);
+  }
+  .pf-shop .pf-shop-try h2 {
+    font-size: clamp(25px, 6vw, 32px);
+  }
+  .pf-shop .pf-shop-try .pf-row:has(.pf-btn) {
+    gap: 10px;
+  }
+}
+@media (max-width: 420px) {
+  .pf-shop .pf-shop-try {
+    padding: 18px 14px;
+  }
+  .pf-shop .pf-shop-try .pf-stack > .pf-row:has(.pf-btn) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .pf-shop .pf-shop-try .pf-row:has(.pf-btn) strong {
+    text-align: center;
+  }
+  .pf-shop .pf-shop-try .pf-stack > .pf-row:has(.pf-btn) strong {
+    order: -1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:has(.pf-shop) {
+    scroll-behavior: auto;
+  }
+}

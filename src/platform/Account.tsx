@@ -1,3 +1,5 @@
+import { Channels, channels } from './Channels'
+import type { Launch } from './schema'
 import { useEffect, useState } from 'react'
 import { ArrowRight, Mail, ShieldCheck, Smartphone } from 'lucide-react'
 import {
@@ -509,6 +511,7 @@ export function Account({
   )
 }
 export function NewCompany({ info, invited }: { info: Info; invited: boolean }) {
+  const [launch, choose] = useState<Launch>('site')
   const [name, set] = useState(''),
     [slug, address] = useState(''),
     [accept, agree] = useState(false)
@@ -521,6 +524,7 @@ export function NewCompany({ info, invited }: { info: Info; invited: boolean }) 
           const r = await api<{ id: string }>('team/create', {
             name,
             slug,
+            launch,
             accept,
             policy: info.policy.id,
           })
@@ -532,6 +536,11 @@ export function NewCompany({ info, invited }: { info: Info; invited: boolean }) 
         <h2>Новая компания</h2>
         <CompanyGuide auto={!invited} />
       </div>
+      <h3>Как хотите начать?</h3>
+      <Channels value={launch} on={choose} />
+      <small>
+        {channels[launch][2]}. Позже можно подключить и остальные способы в рамках той же подписки.
+      </small>
       <Field label="Название компании" required value={name} on={set} maxLength={90} />
       <Field
         label="Адрес витрины"
@@ -546,9 +555,15 @@ export function NewCompany({ info, invited }: { info: Info; invited: boolean }) 
       />
       <div className="pf-address-sample">
         <strong>Домен покупать не нужно</strong>
-        <p>После публикации у вас будут две ссылки{info.local ? ' на этом компьютере' : ''}.</p>
-        <small>Сайт компании</small>
-        {info.origin}/s/{slug || 'mebel'}
+        <p>Ссылки заработают после публикации{info.local ? ' на этом компьютере' : ''}.</p>
+        {launch === 'site' ? (
+          <>
+            <small>Сайт компании</small>
+            {info.origin}/s/{slug || 'mebel'}
+          </>
+        ) : (
+          <small>Сайт останется в черновике. Его можно подключить позже.</small>
+        )}
         <small>3D-конфигуратор</small>
         {info.origin}/s/{slug || 'mebel'}/edit
       </div>

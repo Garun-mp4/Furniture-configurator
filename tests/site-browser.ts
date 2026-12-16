@@ -1,3 +1,4 @@
+import { embedOnHost } from './widget-fixture'
 import assert from 'node:assert/strict'
 import { processAsset } from '../server/assetWorker'
 import { testPhoto, testMovie } from './media-fixture'
@@ -104,11 +105,12 @@ try {
   assert.equal(result.blocks[0].mode, 'video')
   assert.equal(result.blocks[1].kind, 'faq')
   assert.equal(result.blocks[0].second?.target, 'catalog')
-  await click('Домены и виджет')
+  await click('Подключение')
   assert.equal(
     await page.locator('.pf-address a').last().getAttribute('href'),
     origin + '/s/' + a.slug + '/edit',
   )
+  await click('Редактор в iframe')
   const parent = 'https://embed.example.test'
   await page.getByLabel('Адрес сайта для встраивания').fill(parent)
   await click('Разрешить в черновике')
@@ -116,8 +118,8 @@ try {
   await click('К публикации')
   await click('Опубликовать')
   await page.getByText('Состояние сайта обновлено').waitFor()
-  await click('Домены и виджет')
-  await click('Виджет')
+  await click('Подключение')
+  await click('Редактор в iframe')
   await page.getByLabel('Что открыть').selectOption({ index: 1 })
   const html = await page.getByLabel('Фрагмент HTML').inputValue()
   await shot('domains')
@@ -129,35 +131,7 @@ try {
       .headers()
       ['content-security-policy'].includes(parent),
   )
-  const consumer = await browser.newPage({ viewport: { width: 1260, height: 860 } })
-  consumer.setDefaultTimeout(14000)
-  consumer.on('pageerror', (e) => errors.push(e.message))
-  consumer.on('requestfailed', (r) => console.log('Network', r.url(), r.failure()?.errorText))
-  // Route the production-shaped HTTPS origins in-process. Browsers block public-to-loopback frames.
-  const source = 'https://forma.example.test'
-  f.db.cfg.url = new URL(source)
-  await consumer.route(source + '/**', async (route) => {
-    const req = route.request(),
-      u = new URL(req.url())
-    const response = await f.app.inject({
-      method: req.method() as 'GET' | 'POST',
-      url: u.pathname + u.search,
-      headers: { ...req.headers(), host: u.host },
-      payload: req.postDataBuffer() ?? undefined,
-    })
-    await route.fulfill({
-      status: response.statusCode,
-      headers: Object.fromEntries(Object.entries(response.headers).map(([k, v]) => [k, String(v)])),
-      body: response.rawPayload,
-    })
-  })
-  await consumer.route(parent + '/**', (r) =>
-    r.fulfill({
-      contentType: 'text/html; charset=utf-8',
-      body: '<!doctype html><html lang="ru"><body>' + html.replaceAll(origin, source) + '</body></html>',
-    }),
-  )
-  await consumer.goto(parent + '/room')
+  const consumer = await embedOnHost(f, browser, errors, origin, parent, html)
   await consumer
     .getByText('Конфигуратор подключён')
     .waitFor()

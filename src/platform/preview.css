@@ -1,0 +1,114 @@
+.pf dialog.pf-modal.pf-viewer[open] {
+  margin: 0;
+  inset: 0;
+  max-width: none;
+  width: 100%;
+  max-height: none;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #e9edf3;
+  overflow: hidden;
+}
+.pf .pf-viewer-tools,
+.pf .pf-viewer-devices,
+.pf .pf-viewer-status {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  background: white;
+}
+.pf .pf-viewer-tools {
+  padding: 10px 16px;
+  box-shadow: 0 1px 5px #1f32431a;
+}
+.pf .pf-viewer-devices {
+  background: var(--wash);
+  padding: 3px;
+  border-radius: 12px;
+  margin: 0 auto;
+}
+.pf .pf-viewer-tools :is(button, a.pf-btn) {
+  font-size: 14px;
+  padding: 7px 12px;
+  min-height: 38px;
+  border-color: transparent;
+  color: var(--ink);
+  gap: 6px;
+  white-space: nowrap;
+}
+.pf .pf-viewer-tools button[aria-pressed='true'] {
+  background: white;
+  box-shadow: 0 1px 5px #0e23441c;
+  color: var(--brand);
+}
+.pf .pf-viewer-tools button:last-child:not([aria-pressed]) {
+  background: var(--wash);
+  border-radius: 50%;
+}
+.pf .pf-viewer-stage {
+  overflow: auto;
+  margin: 14px 14px 0;
+  overscroll-behavior: contain;
+}
+.pf .pf-viewer-stage > div {
+  margin-inline: auto;
+  border-radius: 10px;
+  overflow: clip;
+  background: white;
+}
+.pf .pf-viewer-stage iframe {
+  display: block;
+  border: 0;
+  max-width: none;
+  transform-origin: top left;
+}
+.pf .pf-viewer-status {
+  padding: 8px;
+  color: #465268;
+  font-size: 13px;
+  background: none;
+  gap: 14px;
+}
+.pf .pf-viewer-status b {
+  white-space: nowrap;
+}
+@media (max-width: 1100px) {
+  .pf .pf-viewer-tools span {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .pf .pf-viewer-tools strong {
+    display: none;
+  }
+  .pf .pf-viewer-tools {
+    padding: 5px 3px;
+    gap: 0;
+    justify-content: space-evenly;
+  }
+  .pf .pf-viewer-devices {
+    margin: 0;
+    gap: 0;
+  }
+  .pf .pf-viewer-tools :is(button, a.pf-btn) {
+    padding: 6px;
+    min-width: 36px;
+    font-size: 12px;
+  }
+  .pf .pf-viewer-stage {
+    margin: 0;
+  }
+  .pf .pf-viewer-stage > div {
+    border-radius: 0;
+  }
+  .pf .pf-viewer-status {
+    font-size: 11px;
+    padding: 5px;
+    line-height: 1.2;
+  }
+}
