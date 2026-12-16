@@ -266,38 +266,56 @@ html:has(.pf-shop) {
 .pf-shop .pf-goods {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
-  gap: 22px;
+  gap: 40px 24px;
 }
 .pf-shop .pf-good {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding-bottom: 18px;
-  border-bottom: 1px solid var(--line);
-  transition: transform 0.16s;
+  min-width: 0;
+  gap: 14px;
 }
-.pf-shop .pf-good:hover {
-  transform: translateY(-3px);
+.pf-shop .pf-good:is(:hover, :focus-visible) .pf-row span {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .pf-shop .pf-good > img {
   width: 100%;
-  aspect-ratio: 1.22;
+  aspect-ratio: 1.35;
   object-fit: contain;
-  background: var(--wash);
-  border-radius: 18px;
+  border-radius: 10px;
 }
 .pf-shop .pf-good > div {
-  display: grid;
-  gap: 7px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 5px;
+  min-width: 0;
+}
+.pf-shop .pf-good > div > span {
+  color: var(--muted);
+  font-size: 15px;
+}
+.pf-shop .pf-good .pf-row {
+  margin-top: auto;
+  padding-top: 6px;
+  gap: 6px 12px;
 }
 .pf-shop .pf-good .pf-row span {
   color: var(--brand);
+  font-size: 15px;
 }
 .pf-shop .pf-good strong {
-  font-size: 18px;
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
 }
-.pf-shop .pf-good > div > span:empty {
-  display: none;
+.pf-shop .pf-shelf-nav {
+  justify-content: flex-end;
+  gap: 8px;
+}
+.pf-shop .pf-shelf-nav button {
+  border-radius: 50%;
+  width: 44px;
+  padding: 0;
 }
 .pf-shop .pf-pins {
   position: relative;
@@ -316,10 +334,6 @@ html:has(.pf-shop) {
   transform: translate(-50%, -50%);
   border: 1px solid var(--line);
   min-height: 44px;
-}
-.pf-shop article {
-  padding: 18px 0;
-  border-top: 1px solid var(--line);
 }
 .pf-shop article small {
   font-size: 24px;
@@ -689,9 +703,6 @@ html:has(.pf-canvas) {
 .pf-shop .pf-turn button:hover {
   background: #fff;
 }
-.pf-shop .pf-good > img {
-  padding: 10px;
-}
 .pf-shop :is(header, main, footer) a {
   overflow-wrap: anywhere;
 }
@@ -978,15 +989,8 @@ html:has(.pf-canvas) {
   &[data-kind='reviews'] article h3 {
     font-size: 16px;
   }
-  &[data-kind='reviews']:not([data-layout='compact']) article {
-    background: var(--wash);
-    padding: clamp(20px, 3vw, 40px);
-    border: 0;
-    border-radius: 18px;
-  }
-  &[data-kind='gallery'] article {
-    border: 0;
-    padding: 0;
+  & .pf-grid {
+    gap: 32px;
   }
   &[data-kind='gallery'] article img {
     aspect-ratio: 1.4;
@@ -1087,11 +1091,7 @@ html:has(.pf-canvas) {
     gap: 20px;
   }
   &[data-kind='benefits'] article {
-    border: 0;
     counter-increment: benefit;
-    background: var(--wash);
-    padding: 28px;
-    border-radius: 16px;
   }
   &[data-kind='benefits'] .pf-grid {
     counter-reset: benefit;
@@ -1141,26 +1141,25 @@ html:has(.pf-canvas) {
   }
   & .pf-questions details {
     border: 0;
-    padding: 24px;
-    border-radius: 14px;
-    background: var(--wash);
+    padding: 10px 0;
+  }
+  & .pf-contacts {
+    gap: 28px;
   }
   & .pf-contacts > * {
-    flex: 1 1 240px;
-    min-height: 108px;
-    padding: 24px;
-    border-radius: 16px;
-    background: var(--wash);
+    flex: 1 1 205px;
+    flex-direction: column;
+    align-items: flex-start;
     font-size: clamp(18px, 1.6vw, 24px);
   }
-  & .pf-contacts a:hover {
-    background: var(--line);
+  & .pf-contacts svg {
+    width: 26px;
+    height: 26px;
+    color: var(--brand);
   }
   &[data-kind='reviews'] article:first-child {
     grid-column: 1/-1;
-    background: none;
-    border-left: 3px solid var(--brand);
-    border-radius: 0;
+    margin-bottom: 12px;
   }
   &[data-kind='reviews'] article:first-child blockquote {
     font-size: clamp(24px, 3.2vw, 48px);
@@ -1201,11 +1200,13 @@ html:has(.pf-canvas) {
     display: flex;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
-    padding: 6px 0 16px;
+    padding: 6px 0 12px;
+    scrollbar-width: thin;
   }
   &[data-kind='categories'] .pf-good {
-    flex: 0 0 clamp(235px, 28%, 360px);
+    flex: 0 0 clamp(235px, 37%, 540px);
     scroll-snap-align: start;
+    outline-offset: -2px;
   }
   & .pf-pins a,
   .pf-pin-list b {
@@ -1254,7 +1255,7 @@ html:has(.pf-canvas) {
     content: '✓';
     position: absolute;
     left: 0;
-    top: 16px;
+    top: 0;
     color: var(--brand);
     background: var(--wash);
     width: 30px;
@@ -1273,7 +1274,7 @@ html:has(.pf-canvas) {
   }
   & :is(.pf-grid, .pf-goods) {
     grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
+    gap: 22px;
   }
   &[data-kind='gallery'] article {
     padding-block: 14px;

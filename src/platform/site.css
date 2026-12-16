@@ -282,10 +282,9 @@
   gap: 9px;
 }
 .pf .pf-properties .pf-card:not(.pf-modal *) {
-  padding: 10px;
-  border: 1px solid var(--hairline);
-  box-shadow: none;
-  border-radius: 10px;
+  padding: 10px 0;
+  border-radius: 0;
+  background: transparent;
 }
 .pf
   .pf-fold-body
@@ -558,27 +557,32 @@
     gap: 4px;
   }
 }
-.pf .pf-library {
+.pf .pf-pattern-categories {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(196px, 100%), 1fr));
+  gap: 28px 24px;
+  padding: 8px 4px;
 }
-.pf .pf-library button {
+.pf .pf-pattern-categories button {
   flex-direction: column;
   align-items: flex-start;
-  padding: 18px;
-  text-align: left;
   justify-content: flex-start;
+  gap: 5px;
 }
-.pf .pf-library button:hover {
-  border-color: var(--brand);
-  background: var(--hover);
-}
-.pf .pf-library svg {
-  height: 32px;
-  width: 32px;
+.pf .pf-pattern-categories svg {
+  height: 26px;
+  width: 26px;
   color: var(--brand);
   margin-bottom: 5px;
+}
+.pf .pf-pattern-count {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  margin-left: 4px;
+}
+.pf .pf-patterns .pf-all-blocks {
+  color: var(--brand);
 }
 .pf .pf-blocks .pf-row {
   flex-wrap: nowrap;
@@ -642,12 +646,9 @@
   .pf .pf-properties textarea {
     font-size: 16px;
   }
-  .pf .pf-library {
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
-  .pf .pf-library button {
-    padding: 12px;
+  .pf .pf-pattern-categories {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 14px;
   }
 }
 .pf .pf-asset > button:first-child {
@@ -664,7 +665,7 @@
 .pf .pf-assets-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr));
-  gap: 10px;
+  gap: 18px 14px;
 }
 .pf .pf-assets-grid button {
   flex-direction: column;
@@ -733,12 +734,12 @@
   padding: 12px;
 }
 .pf .pf-picker .pf-assets-grid button {
-  padding: 6px;
+  padding: 0;
   font-size: 13px;
   position: relative;
 }
-.pf .pf-picker .pf-assets-grid button[aria-pressed='true'] {
-  border-color: var(--brand);
+.pf .pf-picker .pf-assets-grid button:is(:hover, [aria-pressed='true']) svg:last-child {
+  color: var(--brand);
 }
 .pf .pf-assets-grid button span {
   max-width: 100%;
@@ -973,10 +974,6 @@
   opacity: 0.65;
 }
 
-.pf .pf-library .pf-all-blocks {
-  background: var(--hover);
-  border-color: var(--brand);
-}
 .pf .pf-pattern-nav {
   display: flex;
   align-items: center;
@@ -991,7 +988,7 @@
   max-height: calc(90svh - 190px);
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 3px 8px 8px 3px;
+  padding: 6px 10px 10px 6px;
 }
 .pf .pf-pattern-scroll section + section {
   margin-top: 24px;
@@ -1003,33 +1000,17 @@
 }
 .pf .pf-choices {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(255px, 100%), 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
+  gap: 28px 22px;
 }
-.pf .pf-choices:has(:nth-child(4)) {
+.pf .pf-choices:has(> :nth-child(4)) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .pf .pf-choices button {
-  padding: 0 0 16px;
   flex-direction: column;
   align-items: stretch;
   justify-content: start;
-  gap: 6px;
-  overflow: hidden;
-  text-align: left;
-  background: white;
-  min-width: 0;
-}
-.pf .pf-choices button:hover,
-.pf .pf-choices button:focus-visible {
-  border-color: var(--brand);
-  box-shadow:
-    0 0 0 2px var(--hover),
-    0 6px 12px #16356112;
-}
-.pf .pf-choices strong,
-.pf .pf-choices small {
-  padding-inline: 16px;
+  gap: 5px;
 }
 .pf .pf-choices strong {
   display: flex;
@@ -1047,8 +1028,7 @@
   aspect-ratio: 112/60;
   overflow: hidden;
   position: relative;
-  background: var(--wash);
-  border-bottom: 1px solid var(--line);
+  border-radius: 10px;
   pointer-events: none;
 }
 .pf .pf-mini iframe {
@@ -1076,7 +1056,7 @@
   border: none;
 }
 @media (max-width: 640px) {
-  .pf .pf-choices:has(:nth-child(4)) {
+  .pf .pf-choices:has(> :nth-child(4)) {
     grid-template-columns: 1fr;
   }
   .pf .pf-pattern-nav small {
@@ -1086,25 +1066,4 @@
   .pf .pf-pattern-scroll {
     max-height: calc(90svh - 205px);
   }
-}
-
-.pf .pf-patterns .pf-library button {
-  position: relative;
-}
-.pf .pf-pattern-count {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  min-width: 24px;
-  padding: 3px 6px;
-  border-radius: 8px;
-  font-size: 12px;
-  line-height: 1.45;
-  text-align: center;
-  background: var(--wash);
-  color: var(--muted);
-}
-.pf .pf-patterns .pf-library button:hover .pf-pattern-count {
-  color: var(--brand);
-  background: white;
 }

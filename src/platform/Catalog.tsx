@@ -153,6 +153,16 @@ function Tariff({ w }: { w: Workplace }) {
   )
 }
 
+function ProductThumbnail({ product, path }: { product: Product; path: string }) {
+  const asset =
+    product.photo || (product.template === 'glb' && (product.variants[0]?.asset || product.asset))
+  if (!asset && product.template === 'glb') return <span />
+  const src = asset
+    ? '/api/' + path + '/media/' + asset + '/thumb'
+    : '/models/' + product.template + '.webp'
+  return <img loading="lazy" src={src} alt="" />
+}
+
 export function Catalog({ w }: { w: Workplace }) {
   const [id, choose] = useState<string>(() => history.state?.product || ''),
     [template, pick] = useState('swing'),
@@ -215,14 +225,21 @@ export function Catalog({ w }: { w: Workplace }) {
           </button>
           <button onClick={() => w.go('media')}>Загрузить GLB</button>
         </div>
-        <div className="pf-grid">
+        <div className="pf-grid pf-templates">
           {Object.entries(catalog)
             .slice(0, 4)
             .map(([key, v]) => (
-              <button key={key} disabled={!w.data.access.upload} onClick={() => add(starter(key))}>
-                <img width={64} height={64} alt="" src={'/models/' + key + '.webp'} />
-                {v.name}
-                <Plus />
+              <button
+                key={key}
+                className="pf-tile"
+                disabled={!w.data.access.upload}
+                onClick={() => add(starter(key))}
+              >
+                <img width={120} height={104} alt="" src={'/models/' + key + '.webp'} />
+                <strong>
+                  {v.name}
+                  <Plus />
+                </strong>
               </button>
             ))}
         </div>
@@ -242,12 +259,8 @@ export function Catalog({ w }: { w: Workplace }) {
         </div>
         {!list.length && <p>Здесь появятся подходящие товары. Измените фильтры или добавьте изделие.</p>}
         {list.map((p) => (
-          <div className="pf-item" key={p.id}>
-            {p.template === 'glb' ? (
-              p.asset && <img src={'/api/' + w.path + '/media/' + p.asset + '/thumb'} alt="" />
-            ) : (
-              <img src={'/models/' + p.template + '.webp'} alt="" />
-            )}
+          <div className="pf-item pf-product-row" key={p.id}>
+            <ProductThumbnail product={p} path={w.path} />
             <div>
               <b>{p.name || 'Без названия'}</b>
               <small>
@@ -262,8 +275,11 @@ export function Catalog({ w }: { w: Workplace }) {
               </span>
             </div>
             <div className="pf-row">
-              <button onClick={() => choose(p.id)}>Изменить</button>
+              <button className="pf-link" onClick={() => choose(p.id)}>
+                Изменить
+              </button>
               <button
+                className="pf-link"
                 aria-label={'Скопировать ' + p.name}
                 onClick={() =>
                   add({

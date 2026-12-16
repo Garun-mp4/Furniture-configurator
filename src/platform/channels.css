@@ -1,17 +1,15 @@
 .pf .pf-channels {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: 26px 22px;
 }
 .pf .pf-channels button {
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr);
   gap: 5px 8px;
-  padding: 15px;
   align-items: start;
   align-content: start;
   text-align: left;
-  border-radius: 14px;
   font-size: 16px;
   line-height: 1.35;
 }
@@ -26,11 +24,12 @@
   font-size: 13px;
   font-weight: 400;
 }
-.pf .pf-channels button[aria-pressed='true'] {
-  background: #edf5ff;
-  color: #074d9c;
-  box-shadow: inset 0 0 0 1px var(--brand);
-  border-color: var(--brand);
+.pf .pf-channels strong svg {
+  vertical-align: middle;
+  width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  stroke-width: 3;
 }
 .pf .pf-new-company .pf-channels {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -70,7 +69,6 @@
     display: flex;
     flex-direction: column;
     justify-content: start;
-    padding: 12px;
     font-size: 14px;
   }
   .pf .pf-channels small {
@@ -82,10 +80,7 @@
 }
 @media (max-width: 480px) {
   .pf .pf-channels {
-    gap: 7px;
-  }
-  .pf .pf-channels button {
-    padding: 10px;
+    gap: 18px 12px;
   }
   .pf .pf-channels small {
     display: none;

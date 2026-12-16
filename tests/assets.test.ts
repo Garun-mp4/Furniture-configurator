@@ -54,7 +54,13 @@ test('Двоичный GLB, три оси, нормализация, подтв�
   for (const part of ['poster', 'plan', 'thumb']) {
     const r = await media(f, a.path, id, part, a)
     assert.equal(r.statusCode, 200)
-    assert.equal((await sharp(r.rawPayload).metadata()).format, 'webp')
+    const image = sharp(r.rawPayload)
+    assert.equal((await image.metadata()).format, 'webp')
+    if (part !== 'plan') {
+      const alpha = (await image.stats()).channels[3]
+      assert.equal(alpha.min, 0)
+      assert.equal(alpha.max, 255)
+    }
   }
   const prod = readyProduct(id)
   a.draft.products.unshift(prod)

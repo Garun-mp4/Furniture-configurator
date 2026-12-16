@@ -69,7 +69,7 @@ const formats: Record<SectionKind, Layouts> = {
   },
   benefits: {
     classic: ['Три опоры', 'Короткие тезисы в ряд без лишнего декора.'],
-    feature: ['Акценты', 'Отдельные карточки с крупными номерами.'],
+    feature: ['Акценты', 'Крупные номера выделяют каждое преимущество.'],
     compact: ['Список с отметками', 'Компактные строки для длинного перечня услуг.'],
   },
   story: {
@@ -83,13 +83,13 @@ const formats: Record<SectionKind, Layouts> = {
     compact: ['Инструкция', 'Номер, действие и пояснение в одной строке.'],
   },
   reviews: {
-    classic: ['Цитаты', 'Несколько мнений на отдельных карточках.'],
+    classic: ['Цитаты', 'Отзывы покупателей в несколько колонок.'],
     feature: ['Главный отзыв', 'Первая цитата крупным шрифтом над остальными.'],
     compact: ['Письма', 'Имя автора слева, текст отзыва справа.'],
   },
   faq: {
     classic: ['Аккордеон', 'Покупатель раскрывает нужный ответ.'],
-    feature: ['Справочник', 'Два столбца раскрывающихся карточек для частых вопросов.'],
+    feature: ['Справочник', 'Вопросы в два столбца. Ответы открываются по нажатию.'],
     compact: ['Памятка', 'Ответы видны сразу. Удобно для коротких пояснений.'],
   },
   form: {
@@ -99,7 +99,7 @@ const formats: Record<SectionKind, Layouts> = {
   },
   contacts: {
     classic: ['Строка связи', 'Телефон, почта и адрес в одну строку.'],
-    feature: ['Каналы связи', 'Крупные отдельные карточки для каждого способа связи.'],
+    feature: ['Каналы связи', 'Телефон, почта и адрес с крупными значками.'],
     compact: ['Визитка', 'Заголовок рядом с контактами в столбик.'],
   },
   atelier: {
@@ -278,6 +278,7 @@ function Thumbnail({ kind, layout, model }: { kind: SectionKind; layout: Style; 
             for (const sheet of document.querySelectorAll('link[rel=stylesheet],style'))
               doc.head.append(sheet.cloneNode(true))
             doc.documentElement.style.overflow = 'hidden'
+            doc.body.style.background = demo.paper
             mount(doc.body)
           }}
         />
@@ -315,6 +316,11 @@ function Thumbnail({ kind, layout, model }: { kind: SectionKind; layout: Style; 
     </span>
   )
 }
+function variants(kind: SectionKind) {
+  return (Object.keys(formats[kind]) as Style[])
+    .map((layout) => ({ layout, model: false }))
+    .concat(kind === 'hero' ? [{ layout: 'classic', model: true }] : [])
+}
 export function Library({ w, close, add }: { w: Designer; close: () => void; add: (b: Block) => void }) {
   const [category, choose] = useState<SectionKind | 'all'>()
   const kinds = (Object.keys(library) as SectionKind[]).filter(
@@ -333,22 +339,28 @@ export function Library({ w, close, add }: { w: Designer; close: () => void; add
     <Modal title="Добавить блок" wide close={close}>
       <div ref={nav} className="pf-patterns">
         {!category ? (
-          <div className="pf-library">
+          <div className="pf-pattern-categories">
             <button
-              className="pf-all-blocks"
+              className="pf-tile pf-all-blocks"
               data-choice="all"
               aria-label="Все блоки"
               onClick={() => choose('all')}
             >
               <Layers />
-              <strong>Все блоки</strong>
-              <small>Макетов в библиотеке · {kinds.length * 3 + 1}</small>
+              <strong>
+                Все блоки{' '}
+                <span className="pf-pattern-count">
+                  {kinds.reduce((total, k) => total + variants(k).length, 0)}
+                </span>
+              </strong>
+              <small>Посмотреть все макеты</small>
             </button>
             {kinds.map((kind) => {
               const [Icon, detail] = library[kind]
               return (
                 <button
                   key={kind}
+                  className="pf-tile"
                   data-choice={kind}
                   aria-label={sectionLabels[kind]}
                   onClick={() => choose(kind)}
@@ -356,7 +368,7 @@ export function Library({ w, close, add }: { w: Designer; close: () => void; add
                   <Icon />
                   <strong>
                     {sectionLabels[kind]}{' '}
-                    <span className="pf-pattern-count">{kind === 'hero' ? 4 : 3}</span>
+                    <span className="pf-pattern-count">{variants(kind).length}</span>
                   </strong>
                   <small>{detail}</small>
                 </button>
@@ -383,28 +395,26 @@ export function Library({ w, close, add }: { w: Designer; close: () => void; add
                 <section key={kind}>
                   {category === 'all' && <h3>{sectionLabels[kind]}</h3>}
                   <div className="pf-choices">
-                    {(Object.keys(formats[kind]) as Style[])
-                      .map((layout) => ({ layout, model: false }))
-                      .concat(kind === 'hero' ? [{ layout: 'classic', model: true }] : [])
-                      .map(({ layout, model }) => {
-                        const [name, why] = model
-                          ? ['Живая модель', 'На первом экране можно вращать мебель и менять отделку.']
-                          : formats[kind][layout]
-                        return (
-                          <button
-                            key={model ? '3d' : layout}
-                            aria-label={'Добавить · ' + name}
-                            onClick={() => add(preset(kind, layout, model))}
-                          >
-                            <Thumbnail kind={kind} layout={layout} model={model} />
-                            <strong>
-                              {name}
-                              <Plus />
-                            </strong>
-                            <small>{why}</small>
-                          </button>
-                        )
-                      })}
+                    {variants(kind).map(({ layout, model }) => {
+                      const [name, why] = model
+                        ? ['Живая модель', 'На первом экране можно вращать мебель и менять отделку.']
+                        : formats[kind][layout]
+                      return (
+                        <button
+                          className="pf-tile"
+                          key={model ? '3d' : layout}
+                          aria-label={'Добавить · ' + name}
+                          onClick={() => add(preset(kind, layout, model))}
+                        >
+                          <Thumbnail kind={kind} layout={layout} model={model} />
+                          <strong>
+                            {name}
+                            <Plus />
+                          </strong>
+                          <small>{why}</small>
+                        </button>
+                      )
+                    })}
                   </div>
                 </section>
               ))}

@@ -1,4 +1,4 @@
-import { Blocks, CodeXml, Link2, MousePointerClick, PanelsTopLeft, Store } from 'lucide-react'
+import { Blocks, Check, CodeXml, Link2, MousePointerClick, PanelsTopLeft, Store } from 'lucide-react'
 import type { Launch } from './schema'
 import './channels.css'
 
@@ -30,13 +30,17 @@ export function Channels({ value, on }: { value: Launch; on: (v: Launch) => void
         return (
           <button
             type="button"
+            className="pf-tile"
             aria-label={title}
             aria-pressed={value === key}
             key={key}
             onClick={() => on(key)}
           >
             <Icon />
-            <strong>{title}</strong>
+            <strong>
+              {title}
+              {value === key && <Check aria-hidden />}
+            </strong>
             <small>{description}</small>
           </button>
         )

@@ -25,7 +25,54 @@ const shot = async (name: string) => {
     'Горизонтальная прокрутка ' + name,
   )
 }
+async function checkCards(selector: string) {
+  const elements = page.locator(selector)
+  await elements.first().waitFor()
+  assert(
+    await elements.evaluateAll((nodes) =>
+      nodes.every((node) => {
+        const css = getComputedStyle(node)
+        return (
+          css.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+          css.borderWidth === '0px' &&
+          css.boxShadow === 'none'
+        )
+      }),
+    ),
+    selector,
+  )
+}
 try {
+  const site = await a.site()
+  const catalog = site.blocks.find((b) => b.kind === 'catalog')!
+  await page.route(
+    '**/api/' + a.shop + '/site',
+    (route) =>
+      route.fulfill({
+        json: {
+          ...site,
+          blocks: [{ ...catalog, kind: 'categories', layout: 'compact' }],
+          products: [0, 1, 2].map((i) => ({
+            ...site.products[0],
+            id: 'item-' + i,
+            sku: 'TEST-' + i,
+            category: 'Раздел ' + i,
+          })),
+        },
+      }),
+    { times: 1 },
+  )
+  await page.setViewportSize({ width: 360, height: 740 })
+  await page.goto(origin + '/s/' + a.slug)
+  await checkCards('.pf-good, .pf-good img')
+  await click('Следующий товар')
+  await page.waitForFunction(() => document.querySelector('.pf-goods')!.scrollLeft > 0)
+  await click('Предыдущий товар')
+  await page.waitForFunction(() => document.querySelector('.pf-goods')!.scrollLeft === 0)
+  await click('Раздел 1')
+  assert.equal(await page.locator('.pf-good').count(), 1)
+  assert.equal(await page.locator('.pf-shelf-nav').count(), 0)
+  await page.setViewportSize({ width: 1440, height: 940 })
   await page.goto(origin + '/app')
   await page.getByLabel('Электронная почта').fill(a.email)
   await page.getByLabel('Пароль', { exact: true }).fill(secret)
@@ -37,7 +84,9 @@ try {
   await canvas.getByRole('heading', { name: 'Мебель для вашего дома' }).waitFor()
   await shot('inspector')
   await click('Добавить блок')
+  await checkCards('.pf-pattern-categories button')
   await click('Все блоки')
+  await checkCards('.pf-choices button')
   assert.equal(await page.locator('.pf-choices button').count(), 40)
   await click('Категории')
   await click('Первый экран')

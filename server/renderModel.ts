@@ -134,11 +134,8 @@ export async function renderModel(
     .toBuffer()
   const cast = Buffer.alloc(pixels.length)
   for (let i = 0; i < width * height; i++) cast[i * 4 + 3] = shadow[i]
-  return sharp({ create: { ...raw, background: '#f4f4f2' } })
-    .composite([
-      { input: cast, raw },
-      { input: pixels, raw },
-    ])
+  return sharp(cast, { raw })
+    .composite([{ input: pixels, raw }])
     .webp({ quality: 90 })
     .toBuffer()
 }

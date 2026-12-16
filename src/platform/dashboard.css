@@ -2,23 +2,11 @@
   width: 100%;
   line-height: 1.45;
 }
-.pf .pf-metric[data-alert='true'] {
-  border-color: #eac2a8;
-  background: #fffbf6;
+.pf .pf-headlines .pf-metric:first-child strong {
+  color: var(--brand);
 }
 .pf .pf-metric[data-alert='true'] strong {
   color: #ac4507;
-}
-.pf .pf-headlines .pf-metric:first-child {
-  background: #193963;
-  color: white;
-  border-color: #193963;
-}
-.pf .pf-headlines .pf-metric:first-child:hover {
-  background: #214b81;
-}
-.pf .pf-headlines .pf-metric:first-child :is(small, span) {
-  color: #e1edff;
 }
 .pf .pf-meter {
   display: block;
@@ -146,10 +134,7 @@
 @media (max-width: 500px) {
   .pf .pf-headlines {
     grid-template-columns: 1fr 1fr;
-    gap: 10px;
-  }
-  .pf .pf-headlines .pf-metric {
-    padding: 14px;
+    gap: 22px 14px;
   }
   .pf .pf-headlines .pf-metric strong {
     overflow-wrap: anywhere;

@@ -445,10 +445,20 @@ export function MediaLibrary({ w }: { w: Workplace }) {
           {list.map((a) => {
             const ready = a.state === 'ready'
             const review = a.kind === 'glb' && !a.confirmed
+            const openDetails = () => {
+              show(a.id)
+              choose('')
+            }
             return (
               <article className="pf-stack" key={a.id} data-new={uploaded === a.id || undefined}>
                 {ready ? (
-                  <img loading="lazy" src={link(a, 'thumb')} alt="" />
+                  <button
+                    className="pf-tile"
+                    aria-label={'Открыть файл ' + a.name}
+                    onClick={openDetails}
+                  >
+                    <img loading="lazy" src={link(a, 'thumb')} alt="" />
+                  </button>
                 ) : (
                   <div className="pf-doc">
                     <Images />
@@ -485,12 +495,7 @@ export function MediaLibrary({ w }: { w: Workplace }) {
                         Создать товар
                       </button>
                     )}
-                    <button
-                      onClick={() => {
-                        show(a.id)
-                        choose('')
-                      }}
-                    >
+                    <button className="pf-link" onClick={openDetails}>
                       Файл и связи
                     </button>
                   </div>

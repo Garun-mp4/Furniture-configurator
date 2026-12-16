@@ -385,6 +385,7 @@ export function AssetDialog({
                     {matches.map((a) => (
                       <button
                         key={a.id}
+                        className="pf-tile"
                         aria-pressed={value === a.id}
                         disabled={processing || q.busy || uploading}
                         onClick={() => show(a.id)}

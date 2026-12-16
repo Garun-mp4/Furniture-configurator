@@ -114,45 +114,34 @@ dialog::backdrop {
 .models a {
   display: flex;
   flex-direction: column;
-  border-radius: var(--radius);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .product-render {
-  width: 100%;
-  position: relative;
   display: grid;
   place-items: center;
   aspect-ratio: 1.2;
-  background: var(--fog);
-  border-radius: var(--radius);
   overflow: hidden;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 .product-render img {
-  width: 75%;
-  max-height: 100%;
-  height: auto;
-  mix-blend-mode: multiply;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  min-height: 0;
   transition: transform 0.4s var(--motion);
 }
-.product-render svg {
-  position: absolute;
-  right: 10px;
-  bottom: 10px;
-  background: white;
-  border-radius: 50%;
-  width: 32px;
-  height: 32px;
-  padding: 6px;
-  transition:
-    background 0.22s,
-    color 0.22s;
+.models strong svg {
+  width: 1em;
+  height: 1em;
+  color: var(--blue);
+  flex: none;
 }
-.models a:hover svg {
-  background: var(--blue);
-  color: white;
+.models a:is(:hover, :focus-visible) strong {
+  color: var(--blue);
 }
-.models a:hover img {
-  transform: scale(1.055);
+.models a:is(:hover, :focus-visible) img {
+  transform: scale(1.035);
 }
 .models small,
 .model-note {
@@ -160,6 +149,10 @@ dialog::backdrop {
   color: var(--gray);
 }
 .models strong {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
   font-weight: 600;
   letter-spacing: -0.03em;
   font-size: 18px;
@@ -309,15 +302,6 @@ dialog::backdrop {
   .product-render {
     margin-bottom: 10px;
     aspect-ratio: 1.02;
-  }
-  .product-render svg {
-    right: 6px;
-    bottom: 6px;
-    width: 28px;
-    height: 28px;
-  }
-  .product-render img {
-    width: 86%;
   }
   .models small {
     font-size: clamp(11px, 3vw, 14px);

@@ -222,9 +222,7 @@
   max-width: 980px;
   margin: auto;
   aspect-ratio: 16/9;
-  border-radius: 18px;
-  border: 1px solid var(--line);
-  background: var(--wash);
+  border-radius: 14px;
 }
 .pf .pf-price {
   background: var(--wash);

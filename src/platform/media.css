@@ -1,22 +1,22 @@
 .pf .pf-library {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 255px), 1fr));
-  gap: 20px;
+  gap: 32px 22px;
 }
 .pf .pf-library article {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: start;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: 18px;
+  min-width: 0;
   overflow-wrap: anywhere;
-  gap: 12px;
+  gap: 10px;
 }
-.pf .pf-library article[data-new] {
-  border-color: #86b4e5;
-  background: #f8fbff;
+.pf .pf-library article[data-new] b {
+  color: var(--brand);
+}
+.pf .pf-library .pf-tile:hover + div b {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.pf .pf-library .pf-row .pf-link {
+  padding-inline: 0;
 }
 .pf .pf-library article > .pf-row {
   margin-top: auto;
@@ -29,7 +29,6 @@
 .pf .pf-proof {
   width: 100%;
   height: 174px;
-  background: var(--wash);
   border-radius: 10px;
   display: grid;
   place-items: center;

@@ -77,7 +77,6 @@
 }
 .sk-box {
   background: white;
-  border: 1px solid #e6e9ef;
   border-radius: 18px;
   padding: 22px;
 }
@@ -88,7 +87,14 @@
   gap: 20px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+.sk-tiles > .sk-box {
+  padding: 0;
+  background: transparent;
+}
 .sk-tiles {
+  padding: 22px;
+  background: white;
+  border-radius: 18px;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
 }
 .sk-studio {

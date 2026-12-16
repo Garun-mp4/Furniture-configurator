@@ -10,13 +10,14 @@
 .collection button {
   text-align: left;
   min-width: 0;
-  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
 }
 .product-photo {
   position: relative;
   overflow: hidden;
   border-radius: var(--radius);
-  background: var(--fog);
   aspect-ratio: 0.91;
 }
 .product-photo img {
@@ -25,7 +26,6 @@
   object-fit: cover;
   transition: transform 0.68s var(--motion);
 }
-.product-photo span,
 .arrows button,
 .close,
 .tour-image span {
@@ -41,13 +41,18 @@
     background 0.25s,
     color 0.25s;
 }
-.product-photo span {
-  position: absolute;
-  bottom: 16px;
-  right: 16px;
+.collection strong svg {
+  color: var(--blue);
+  width: 1em;
+  height: 1em;
+  flex: none;
+  transition: transform 0.34s var(--motion);
 }
 .collection strong {
-  display: block;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
   font-size: clamp(18px, 1.55vw, 26px);
   font-weight: 600;
   letter-spacing: -0.036em;
@@ -57,9 +62,10 @@
   font-size: 15px;
   color: var(--gray);
 }
-.collection button:is(:hover, :focus-visible) .product-photo span {
-  background: var(--blue);
-  color: white;
+.collection button:is(:hover, :focus-visible) strong {
+  color: var(--blue);
+}
+.collection button:is(:hover, :focus-visible) strong svg {
   transform: rotate(90deg);
 }
 .collection button:is(:hover, :focus-visible) img {
@@ -665,17 +671,16 @@ details[open] svg {
   gap: 12px;
 }
 .chats a {
-  border-radius: var(--radius);
-  background: var(--fog);
   gap: 16px;
-  padding: 18px 22px;
+  padding: 10px 0;
 }
 .chats a > svg:last-child {
   margin-left: auto;
   width: 18px;
 }
-.chats a:hover {
-  background: #e8e8ed;
+.chats a:is(:hover, :focus-visible) strong {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .chats small {
   display: block;
@@ -690,12 +695,6 @@ details[open] svg {
 .bottom .chats {
   grid-template-columns: 1fr 1fr;
   width: min(42vw, 550px);
-}
-.bottom .chats a {
-  background: #ffffff15;
-}
-.bottom .chats a:hover {
-  background: #ffffff2b;
 }
 .bottom .chats small {
   color: #ccc;
@@ -730,7 +729,6 @@ details[open] svg {
     grid-template-columns: 50% 46%;
   }
   .bottom .chats a {
-    padding: 14px 16px;
     gap: 10px;
   }
   .bottom .chats {
@@ -817,12 +815,6 @@ details[open] svg {
   .product-photo {
     aspect-ratio: 0.93;
     border-radius: 15px;
-  }
-  .product-photo span {
-    width: 34px;
-    height: 34px;
-    right: 10px;
-    bottom: 10px;
   }
   .collection strong {
     font-size: clamp(15px, 4vw, 21px);
@@ -1006,7 +998,6 @@ details[open] svg {
   }
   .bottom .chats a {
     gap: 16px;
-    padding: 16px 20px;
   }
   .floor {
     gap: 12px;

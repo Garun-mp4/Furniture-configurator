@@ -1,6 +1,18 @@
 import { createRoot } from 'react-dom/client'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { ArrowUpRight, Box, Menu, Phone, Rotate3d, X } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  Box,
+  Mail,
+  MapPin,
+  Menu,
+  MessageCircle,
+  Phone,
+  Rotate3d,
+  X,
+} from 'lucide-react'
 import { api, message } from './api'
 import { Feedback, Field, Select } from './common'
 import {
@@ -348,9 +360,56 @@ function TryProduct({
 function openOutsideWidget(s: Store) {
   return s.widget && !s.design && !s.key ? { target: '_blank', rel: 'noopener noreferrer' } : {}
 }
+function ShelfControls({ row, count }: { row: React.RefObject<HTMLDivElement | null>; count: number }) {
+  const [edges, setEdges] = useState({ start: true, end: true })
+  useEffect(() => {
+    const el = row.current
+    if (!el) return
+    const update = () => {
+      const start = el.scrollLeft < 1
+      const end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1
+      setEdges((old) => (old.start === start && old.end === end ? old : { start, end }))
+    }
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    el.addEventListener('scroll', update)
+    update()
+    return () => {
+      observer.disconnect()
+      el.removeEventListener('scroll', update)
+    }
+  }, [row, count])
+  function move(direction: number) {
+    const el = row.current
+    if (!el || el.childElementCount < 2) return
+    const step =
+      el.children[1].getBoundingClientRect().left - el.children[0].getBoundingClientRect().left
+    el.scrollBy({
+      left: direction * step,
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    })
+  }
+  if (edges.start && edges.end) return null
+  return (
+    <div className="pf-row pf-shelf-nav">
+      <button
+        type="button"
+        aria-label="Предыдущий товар"
+        disabled={edges.start}
+        onClick={() => move(-1)}
+      >
+        <ArrowLeft />
+      </button>
+      <button type="button" aria-label="Следующий товар" disabled={edges.end} onClick={() => move(1)}>
+        <ArrowRight />
+      </button>
+    </div>
+  )
+}
 function Goods({ s, b }: { s: Store; b: Block }) {
   const [q, set] = useState(''),
     [category, choose] = useState('')
+  const row = useRef<HTMLDivElement>(null)
   const offers = s.site.products.filter((p) => !b.products.length || b.products.includes(p.id))
   const list = offers.filter(
     (p) =>
@@ -359,13 +418,11 @@ function Goods({ s, b }: { s: Store; b: Block }) {
   )
   const good = (p: PublicProduct) => (
     <a {...openOutsideWidget(s)} href={editorUrl(s, p)} key={p.id} className="pf-good">
-      <img loading="lazy" src={photo(s, p)} alt={p.name} />
+      <img loading="lazy" src={photo(s, p)} alt="" />
       <div>
-        <small>
-          {p.category} · {p.sku}
-        </small>
         <h3>{p.name}</h3>
-        <span>{p.description}</span>
+        {p.description && <span>{p.description}</span>}
+        {p.sku && <small>{p.sku}</small>}
         <div className="pf-row between">
           <strong>{labelAmount(p.base)}</strong>
           <span>
@@ -390,7 +447,7 @@ function Goods({ s, b }: { s: Store; b: Block }) {
         ))}
         {offers.length > 3 && <Field type="search" label={labels(s).search} value={q} on={set} />}
       </div>
-      <div className="pf-goods">
+      <div ref={row} className="pf-goods">
         {b.kind === 'categories' && b.layout === 'feature'
           ? Array.from(new Set(list.map((p) => p.category))).map((c) => (
               <div key={c} className="pf-department">
@@ -400,6 +457,9 @@ function Goods({ s, b }: { s: Store; b: Block }) {
             ))
           : list.map(good)}
       </div>
+      {b.kind === 'categories' && b.layout === 'compact' && list.length > 1 && (
+        <ShelfControls row={row} count={list.length} />
+      )}
       {!list.length && <p>{labels(s).nothing}</p>}
     </div>
   )
@@ -596,10 +656,19 @@ export function Part({ b, s }: { b: Block; s: Store }) {
           <a href={'tel:' + s.site.phone}>
             <Phone /> {s.site.phone}
           </a>
-          <a href={'mailto:' + s.site.email}>{s.site.email}</a>
-          {s.site.address && <span>{s.site.address}</span>}
+          <a href={'mailto:' + s.site.email}>
+            {b.layout === 'feature' && <Mail />}
+            {s.site.email}
+          </a>
+          {s.site.address && (
+            <span>
+              {b.layout === 'feature' && <MapPin />}
+              {s.site.address}
+            </span>
+          )}
           {s.site.chat && (
             <a href={s.site.chat} rel="noopener noreferrer" target="_blank">
+              {b.layout === 'feature' && <MessageCircle />}
               {labels(s).contact}
             </a>
           )}

@@ -57,11 +57,11 @@ export function Collections({ show }: { show: (i: number) => void }) {
                 width="628"
                 height="628"
               />
-              <span>
-                <Plus />
-              </span>
             </div>
-            <strong>{title}</strong>
+            <strong>
+              {title}
+              <Plus aria-hidden />
+            </strong>
             <small>{count(models.filter((m) => m.group === i).length)}</small>
           </button>
         ))}
@@ -135,10 +135,12 @@ export function Models({ category }: { category: number }) {
             >
               <div className="product-render">
                 <img src={'/models/' + m.id + '.webp'} width="300" height="300" alt="" />
-                <ArrowUpRight />
               </div>
+              <strong>
+                {m.name}
+                <ArrowUpRight aria-hidden />
+              </strong>
               <small>{m.fixed ? 'Готовая модель' : 'По вашим размерам'}</small>
-              <strong>{m.name}</strong>
               <small>{[m.w, m.h, m.d].join(' × ')} мм</small>
               {prices && <b>{prices[m.id].toLocaleString('ru-RU')} ₽</b>}
             </a>
