@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   ArrowDown,
   ArrowUp,
@@ -29,12 +29,20 @@ import {
   AlignLeft,
   AlignCenter,
   AlignRight,
+  Undo2,
+  Redo2,
+  ChevronDown,
+  PanelLeft,
+  PanelRight,
+  Video,
 } from 'lucide-react'
 import { finishes, uid, type Finish } from '../core/model'
 import { type Workplace } from './api'
 import { SiteCanvas } from './SiteCanvas'
 import { Field, Check, Select, Text, Modal } from './common'
-import { SiteAsset } from './SiteAsset'
+import { SiteAsset, AssetDialog } from './SiteAsset'
+import { InspectorColor } from './InspectorColor'
+import { useDesignHistory } from './useDesignHistory'
 import {
   block,
   contrast,
@@ -52,14 +60,15 @@ export type Designer = Pick<Workplace, 'path' | 'draft' | 'edit' | 'go'> & {
   theme: string
   canUpload?: boolean
   widget?: boolean
+  preview?: (data?: Partial<Designer['draft']>) => void
 }
 export function Site({ w }: { w: Workplace }) {
   return (
     <>
       <div className="pf-row between pf-design-note">
         <p>
-          {w.data.company.theme === 'atelier' ? 'Atelier, индивидуальная тема. ' : ''}Нажмите на блок в
-          макете, чтобы изменить его. Покупатели увидят правки после публикации.
+          {w.data.company.theme === 'atelier' ? 'Atelier, индивидуальная тема. ' : ''}Дважды нажмите на
+          текст, чтобы изменить его. Фото или видео можно перетащить на обложку.
         </p>
         <div className="pf-row">
           <Preview w={w} target="site" />
@@ -83,9 +92,8 @@ function move<T>(rows: T[], from: number, to: number) {
 function BrandFields({ w }: { w: Designer }) {
   const d = w.draft
   return (
-    <div className="pf-stack">
-      <div className="pf-card pf-stack">
-        <h2>Фирменный стиль</h2>
+    <>
+      <Group label="Шапка сайта" expanded>
         <div className="pf-split">
           <Field
             label="Название в шапке"
@@ -105,6 +113,8 @@ function BrandFields({ w }: { w: Designer }) {
             on={(icon) => w.edit({ icon })}
           />
         </div>
+      </Group>
+      <Group label="Шрифт и цвета" expanded>
         <div
           className="pf-style-sample"
           style={{
@@ -116,23 +126,22 @@ function BrandFields({ w }: { w: Designer }) {
           <strong>{d.name}</strong>
           <span style={{ background: d.accent, color: 'white' }}>{d.cta}</span>
         </div>
-        <div className="pf-toolbar">
-          <Select
-            label="Шрифт"
-            value={d.font}
-            on={(font) => w.edit({ font })}
-            options={{ Inter: 'Inter', Georgia: 'Georgia', Arial: 'Arial' }}
+        <Select
+          label="Шрифт"
+          value={d.font}
+          on={(font) => w.edit({ font })}
+          options={{ Inter: 'Inter', Georgia: 'Georgia', Arial: 'Arial' }}
+        />
+        {(['paper', 'ink', 'accent'] as const).map((k, i) => (
+          <InspectorColor
+            key={k}
+            label={['Фон', 'Текст', 'Кнопки'][i]}
+            value={d[k]}
+            draft={d}
+            preview={(v) => w.preview?.(v ? { [k]: v } : undefined)}
+            change={(v) => w.edit({ [k]: v })}
           />
-          {(['paper', 'ink', 'accent'] as const).map((k, i) => (
-            <Field
-              key={k}
-              label={['Фон', 'Текст', 'Кнопки'][i]}
-              type="color"
-              value={d[k]}
-              on={(v) => w.edit({ [k]: v })}
-            />
-          ))}
-        </div>
+        ))}
         <p>
           Контраст текста {contrast(d.paper, d.ink).toFixed(1)} к 1 · кнопок{' '}
           {contrast(d.accent, '#ffffff').toFixed(1)} к 1
@@ -142,10 +151,11 @@ function BrandFields({ w }: { w: Designer }) {
             Текст плохо читается. Подберите цвета с контрастом 4,5 к 1 или выше.
           </div>
         )}
+      </Group>
+      <Group label="Подвал">
         <Text label="Текст подвала" value={d.footer} on={(footer) => w.edit({ footer })} />
-      </div>
-      <details className="pf-card">
-        <summary>Подписи кнопок и подсказки</summary>
+      </Group>
+      <Group label="Подписи кнопок и подсказки">
         <div className="pf-grid">
           {(Object.keys(defaultLabels) as ShopLabel[]).map((k) => (
             <Field
@@ -158,16 +168,15 @@ function BrandFields({ w }: { w: Designer }) {
             />
           ))}
         </div>
-      </details>
-    </div>
+      </Group>
+    </>
   )
 }
 function Pages({ w }: { w: Designer }) {
   const d = w.draft
   return (
-    <div className="pf-stack">
-      <section className="pf-card pf-stack">
-        <h2>Поиск и соцсети</h2>
+    <>
+      <Group label="Поиск и соцсети" expanded>
         <Field
           label="Заголовок страницы"
           value={d.title}
@@ -192,9 +201,8 @@ function Pages({ w }: { w: Designer }) {
           В поиске доступны опубликованные страницы. Черновики, личные кабинеты и проекты закрыты от
           индексации.
         </p>
-      </section>
-      <div className="pf-card pf-stack">
-        <h2>Страницы в подвале</h2>
+      </Group>
+      <Group label="Страницы в подвале" hint={String(d.pages.length)} expanded>
         <p>
           Только текст, без скриптов и HTML. Политику и согласие покупателя можно изменить в настройках
           витрины.
@@ -248,8 +256,8 @@ function Pages({ w }: { w: Designer }) {
           <Plus />
           Добавить страницу
         </button>
-      </div>
-    </div>
+      </Group>
+    </>
   )
 }
 const library: Record<SectionKind, [typeof ImageIcon, string]> = {
@@ -321,7 +329,9 @@ function Library({ w, close, add }: { w: Designer; close: () => void; add: (b: B
   )
 }
 
-export function Design({ w }: { w: Designer }) {
+export function Design({ w: source }: { w: Designer }) {
+  const { w, sample, undo, redo } = useDesignHistory(source)
+  const [asset, request] = useState<{ id: string; kind: 'image' | 'video'; file?: File }>()
   const [mode, show] = useState('blocks')
   const rows = w.draft.blocks
   const [id, select] = useState(rows.find((b) => !b.hidden)?.id || rows[0]?.id)
@@ -335,6 +345,7 @@ export function Design({ w }: { w: Designer }) {
     rows.findIndex((b) => b.id === id),
   )
   const current = rows[i]
+  const target = rows.find((row) => row.id === asset?.id)
   const set = (blocks: Block[]) => w.edit({ blocks })
   const patch = (data: Partial<Block>) => set(rows.map((b) => (b === current ? { ...b, ...data } : b)))
   function focus(next: string) {
@@ -362,7 +373,22 @@ export function Design({ w }: { w: Designer }) {
     jump(rows[from].id)
   }
   return (
-    <div className="pf-studio" data-wide={wide}>
+    <div
+      className="pf-studio"
+      data-wide={wide}
+      onKeyDown={(e) => {
+        if (
+          !(e.ctrlKey || e.metaKey) ||
+          e.altKey ||
+          (e.target as HTMLElement).closest('input, textarea, select, dialog')
+        )
+          return
+        if (e.code !== 'KeyZ' && e.code !== 'KeyY') return
+        e.preventDefault()
+        if (e.shiftKey || e.code === 'KeyY') redo?.()
+        else undo?.()
+      }}
+    >
       <div className="pf-studio-tools">
         <button
           className="pf-primary"
@@ -376,6 +402,24 @@ export function Design({ w }: { w: Designer }) {
           <Layers />
           Блоки · {rows.length}
         </button>
+        <div className="pf-history">
+          <button
+            title="Отменить правку (Ctrl+Z)"
+            aria-label="Отменить правку"
+            disabled={!undo}
+            onClick={undo}
+          >
+            <Undo2 />
+          </button>
+          <button
+            title="Повторить правку (Ctrl+Shift+Z)"
+            aria-label="Повторить правку"
+            disabled={!redo}
+            onClick={redo}
+          >
+            <Redo2 />
+          </button>
+        </div>
         <div className="pf-devices">
           <button
             title="Компьютер"
@@ -400,7 +444,12 @@ export function Design({ w }: { w: Designer }) {
       </div>
       <div className="pf-stage">
         <SiteCanvas
-          w={w}
+          w={sample ? { ...w, draft: { ...w.draft, ...sample } } : w}
+          asset={(id, kind, file) => {
+            focus(id)
+            request({ id, kind, file })
+          }}
+          text={(id, data) => set(rows.map((row) => (row.id === id ? { ...row, ...data } : row)))}
           mobile={mobile}
           selected={mode === 'blocks' ? current?.id : ''}
           pick={focus}
@@ -419,31 +468,6 @@ export function Design({ w }: { w: Designer }) {
               )}
             </div>
           )}
-          {mode === 'blocks' && current && (
-            <nav className="pf-jump" aria-label="Настройки блока">
-              {[
-                ['Текст', '.pf-reorder'],
-                ['Вид', '.pf-appearance'],
-                ...(current.kind === 'hero' ? [['Фон', '[aria-label="Первый экран"]']] : []),
-                ['Кнопки', '.pf-actions-editor'],
-                ...(w.widget ? [] : [['Меню', '[aria-label="Ссылка в меню"]']]),
-              ].map(([label, selector]) => (
-                <button
-                  key={label}
-                  onClick={(e) => {
-                    const panel = e.currentTarget
-                      .closest('.pf-inspector')!
-                      .querySelector('.pf-properties')!
-                    const el = panel.querySelector(selector)!
-                    panel.scrollTop +=
-                      el.getBoundingClientRect().top - panel.getBoundingClientRect().top - 22
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </nav>
-          )}
           <div className="pf-properties" key={mode + current?.id}>
             {mode === 'brand' ? (
               <BrandFields w={w} />
@@ -452,6 +476,7 @@ export function Design({ w }: { w: Designer }) {
             ) : current ? (
               <>
                 <div className="pf-reorder">
+                  <h2>{sectionLabels[current.kind]}</h2>
                   <button
                     title="Выше"
                     aria-label="Поднять блок"
@@ -505,6 +530,29 @@ export function Design({ w }: { w: Designer }) {
           </div>
         </aside>
       </div>
+      {asset && target && (
+        <AssetDialog
+          w={w}
+          kind={asset.kind}
+          file={asset.file}
+          label={
+            asset.kind === 'video'
+              ? 'Видео на обложке'
+              : target.kind === 'hero'
+                ? 'Фото на обложке'
+                : 'Изображение'
+          }
+          value={asset.kind === 'image' && target.mode === 'video' ? target.poster : target.media}
+          close={() => request(undefined)}
+          on={(media) => {
+            const mode = asset.kind === 'video' ? 'video' : 'photo'
+            const next = target.kind === 'hero' ? switchMode(target, mode) : {}
+            if (media !== target.media || next.mode)
+              set(rows.map((row) => (row === target ? { ...row, ...next, media, frames: [] } : row)))
+            request(undefined)
+          }}
+        />
+      )}
       {at !== undefined && <Library w={w} close={() => insert(undefined)} add={(b) => create(b, at)} />}
       {order && (
         <Modal title="Блоки страницы" close={() => reorder(false)}>
@@ -562,39 +610,132 @@ export function Design({ w }: { w: Designer }) {
 }
 
 type Settings = { w: Designer; b: Block; patch: (v: Partial<Block>) => void }
-function Appearance({ w, b, patch }: Settings) {
-  const photo = b.kind === 'hero' && b.mode !== 'interactive'
-  const model = b.kind === 'try' || (b.kind === 'hero' && b.mode === 'interactive')
-  const d = w.draft
-  const bg = b.background || d.paper
-  const fg = b.foreground || (photo ? '#ffffff' : d.ink)
+function Group({
+  label,
+  hint,
+  expanded = false,
+  children,
+  className = '',
+}: {
+  label: string
+  hint?: ReactNode
+  expanded?: boolean
+  children: ReactNode
+  className?: string
+}) {
   return (
-    <div className="pf-stack pf-appearance">
-      <div className="pf-row pf-justify" role="group" aria-label="Выравнивание">
-        {(
-          [
-            ['left', 'Слева', AlignLeft],
-            ['center', 'По центру', AlignCenter],
-            ['right', 'Справа', AlignRight],
-          ] as const
-        ).map(([v, label, Icon]) => (
-          <button
-            key={v}
-            aria-pressed={(b.align || 'left') === v}
-            title={label}
-            aria-label={label}
-            onClick={() => patch({ align: v })}
-          >
-            <Icon />
-          </button>
-        ))}
+    <details className={'pf-fold ' + className} open={expanded}>
+      <summary
+        onClick={(e) => {
+          const group = e.currentTarget.parentElement as HTMLDetailsElement
+          requestAnimationFrame(() => {
+            const panel = group.closest('.pf-properties')
+            if (!panel || !group.open) return
+            const box = panel.getBoundingClientRect()
+            const { top, bottom } = group.getBoundingClientRect()
+            const sticky = panel.querySelector('.pf-reorder')?.clientHeight ?? 0
+            panel.scrollTop += Math.max(0, Math.min(bottom - box.bottom + 8, top - box.top - sticky))
+          })
+        }}
+      >
+        <ChevronDown />
+        {label}
+        {hint && <small>{hint}</small>}
+      </summary>
+      <div className="pf-fold-body">{children}</div>
+    </details>
+  )
+}
+
+function switchMode(b: Block, mode: Block['mode']): Partial<Block> {
+  if (b.mode === mode) return {}
+  return {
+    mode,
+    media: mode === 'photo' ? b.poster : '',
+    frames: [],
+    poster: mode === 'video' && b.mode === 'photo' ? b.media : '',
+    link: mode === 'interactive' ? '' : b.link,
+    foreground: b.mode === 'interactive' || mode === 'interactive' ? undefined : b.foreground,
+  }
+}
+function Layout({ w, b, patch }: Settings) {
+  const hero = b.kind === 'hero'
+  const video = hero && b.mode === 'video'
+  const model = b.kind === 'try' || (hero && b.mode === 'interactive')
+  const showMedia = hero ? !model : !['catalog', 'categories', 'try', 'faq'].includes(b.kind)
+  return (
+    <>
+      <div className="pf-prop-row">
+        <span>Выравнивание</span>
+        <div className="pf-control pf-justify" role="group" aria-label="Выравнивание текста">
+          {(
+            [
+              ['left', 'Слева', AlignLeft],
+              ['center', 'По центру', AlignCenter],
+              ['right', 'Справа', AlignRight],
+            ] as const
+          ).map(([v, label, Icon]) => (
+            <button
+              key={v}
+              aria-pressed={(b.align || 'left') === v}
+              title={label}
+              aria-label={label}
+              onClick={() => patch({ align: v })}
+            >
+              <Icon />
+            </button>
+          ))}
+        </div>
       </div>
-      {model && (
-        <Check checked={!!b.reverse} on={(reverse) => patch({ reverse })}>
-          Модель слева на компьютере
-        </Check>
+      {hero && (
+        <div className="pf-prop-row pf-hero-mode">
+          <span>Обложка</span>
+          <div className="pf-control" role="group" aria-label="Первый экран">
+            {(
+              [
+                ['interactive', '3D', Box],
+                ['photo', 'Фото', ImageIcon],
+                ['video', 'Видео', Video],
+              ] as const
+            ).map(([v, label, Icon]) => (
+              <button
+                key={v}
+                aria-pressed={b.mode === v}
+                onClick={() => {
+                  if (b.mode !== v) patch(switchMode(b, v))
+                }}
+              >
+                <Icon />
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
-      {!model && !photo && (
+      {model && (
+        <div className="pf-prop-row">
+          <span title="На экранах компьютеров">
+            Модель <Monitor />
+          </span>
+          <div className="pf-control" role="group" aria-label="Положение модели на компьютере">
+            <button
+              aria-pressed={!!b.reverse}
+              aria-label="Модель слева"
+              onClick={() => patch({ reverse: true })}
+            >
+              <PanelLeft /> Слева
+            </button>
+            <button
+              aria-pressed={!b.reverse}
+              aria-label="Модель справа"
+              onClick={() => patch({ reverse: false })}
+            >
+              <PanelRight /> Справа
+            </button>
+          </div>
+        </div>
+      )}
+      {!model && !hero && (
         <Select
           label="Оформление"
           value={b.look}
@@ -602,40 +743,105 @@ function Appearance({ w, b, patch }: Settings) {
           options={{ plain: 'На фоне страницы', accent: 'На подложке', split: 'Две колонки' }}
         />
       )}
-      <div className="pf-colors">
-        {!photo && (
-          <Field type="color" label="Фон блока" value={bg} on={(background) => patch({ background })} />
-        )}
-        <Field type="color" label="Текст" value={fg} on={(foreground) => patch({ foreground })} />
-        <Field
-          type="color"
-          label="Акцент"
-          value={b.accent || d.accent}
-          on={(accent) => patch({ accent })}
-        />
-      </div>
-      {photo && (
-        <Field
-          label="Затемнение фона, %"
-          type="range"
-          min={0}
-          max={90}
-          value={b.shade ?? 52}
-          on={(v) => patch({ shade: +v })}
+      {showMedia && (
+        <SiteAsset
+          w={w}
+          kind={video ? 'video' : 'image'}
+          label={video ? 'Видео MP4' : b.kind === 'rooms' ? 'Фото комнаты' : 'Изображение'}
+          value={b.media}
+          on={(media) => {
+            if (media !== b.media) patch({ media, ...(video ? { frames: [] } : {}) })
+          }}
         />
       )}
-      {((!photo && contrast(bg, fg) < 4.5) || contrast(b.accent || d.accent, '#ffffff') < 4.5) && (
-        <small className="pf-red">Текст и фон сливаются. Попробуйте более контрастные цвета.</small>
+      {video && (
+        <>
+          <SiteAsset
+            w={w}
+            kind="image"
+            label="Постер ролика"
+            value={b.poster}
+            on={(poster) => patch({ poster })}
+          />
+          {!b.poster && <small>Выберите фото для тех, у кого видео не запускается автоматически.</small>}
+        </>
       )}
-      <button
-        className="pf-link"
-        onClick={() =>
-          patch({ background: undefined, foreground: undefined, accent: undefined, shade: undefined })
-        }
-      >
-        Вернуть цвета сайта
-      </button>
-    </div>
+      {hero && !model && (
+        <label className="pf-shade">
+          Затемнение
+          <input
+            type="range"
+            min={0}
+            max={90}
+            aria-label="Затемнение фона, %"
+            value={b.shade ?? 52}
+            onChange={(e) => patch({ shade: +e.target.value })}
+          />
+          <output>{b.shade ?? 52}%</output>
+        </label>
+      )}
+    </>
+  )
+}
+function Colors({ w, b, patch }: Settings) {
+  const photo = b.kind === 'hero' && b.mode !== 'interactive'
+  const d = w.draft
+  // Match the default 93% paper tint applied to the hero and inset sections in shop.css.
+  const tint =
+    b.kind === 'hero'
+      ? '#876e50'
+      : b.kind === 'try' || b.look === 'accent'
+        ? b.foreground || d.ink
+        : undefined
+  const background = tint
+    ? '#' +
+      [1, 3, 5]
+        .map((i) =>
+          Math.round(
+            parseInt(d.paper.slice(i, i + 2), 16) * 0.93 + parseInt(tint.slice(i, i + 2), 16) * 0.07,
+          )
+            .toString(16)
+            .padStart(2, '0'),
+        )
+        .join('')
+    : d.paper
+  const values = {
+    background: b.background || background,
+    foreground: b.foreground || (photo ? '#ffffff' : d.ink),
+    accent: b.accent || d.accent,
+  }
+  const keys = ['background', 'foreground', 'accent'] as const
+  const custom = keys.some((k) => b[k] && !(photo && k === 'background'))
+  return (
+    <Group label="Цвета" className="pf-appearance" expanded hint={custom ? 'Свои' : 'По умолчанию'}>
+      {keys.map((k, i) =>
+        photo && k === 'background' ? null : (
+          <InspectorColor
+            key={k}
+            label={['Фон блока', 'Текст', 'Акцент'][i]}
+            draft={d}
+            value={values[k]}
+            change={(color) => patch({ [k]: color })}
+            preview={(color) =>
+              w.preview?.(
+                color
+                  ? { blocks: d.blocks.map((x) => (x === b ? { ...b, [k]: color } : x)) }
+                  : undefined,
+              )
+            }
+            reset={b[k] ? () => patch({ [k]: undefined }) : undefined}
+          />
+        ),
+      )}
+      {((!photo && contrast(values.background, values.foreground) < 4.5) ||
+        contrast(values.accent, '#ffffff') < 4.5) && (
+        <small className="pf-red">
+          {contrast(values.accent, '#ffffff') < 4.5
+            ? 'Белый текст кнопки плохо виден. Попробуйте более тёмный акцент.'
+            : 'Текст и фон сливаются. Попробуйте более контрастные цвета.'}
+        </small>
+      )}
+    </Group>
   )
 }
 function Buttons({ w, b, patch }: Settings) {
@@ -644,8 +850,11 @@ function Buttons({ w, b, patch }: Settings) {
   const visible = !b.hideButton && (automatic || !!b.button || b.hideButton === false)
   const extra = b.second
   return (
-    <div className="pf-stack pf-actions-editor">
-      <h3>{goods ? 'Карточка товара' : 'Кнопки'}</h3>
+    <Group
+      className="pf-actions-editor"
+      label={goods ? 'Карточка товара' : 'Кнопки'}
+      hint={goods ? 'Подпись' : visible ? (extra ? 'Две' : 'Одна') : 'Нет'}
+    >
       {!goods && (
         <Check
           checked={visible}
@@ -727,7 +936,10 @@ function Buttons({ w, b, patch }: Settings) {
           )}
         </>
       )}
-    </div>
+      {(b.button.length > 36 || (b.second?.label.length ?? 0) > 36) && (
+        <small>Проверьте длину подписей на телефоне.</small>
+      )}
+    </Group>
   )
 }
 
@@ -752,199 +964,189 @@ function BlockSettings({ w, b, patch }: Settings) {
   const all = b.products.length ? b.products[0] : ''
   const video = hero && b.mode === 'video'
   const product = all && !available[all] ? undefined : first
-  const showMedia =
-    (hero && b.mode !== 'interactive') ||
-    (!interactive && !many && b.kind !== 'faq') ||
-    b.kind === 'rooms'
   const updateProduct = (id: string) =>
     patch({ products: id ? [id] : [], width: 0, finish: undefined, variant: undefined, frames: [] })
   const variant = product?.variants.find((v) => v.id === b.variant)
-  const title = sectionLabels[b.kind]
   return (
-    <section className="pf-card pf-stack pf-block-settings">
-      <div className="pf-row between">
-        <h2>{title}</h2>
-        <Check checked={!b.hidden} on={(v) => patch({ hidden: !v })}>
-          Показывать
-        </Check>
+    <section className="pf-block-settings">
+      {b.hidden && (
+        <button className="pf-show-hidden" onClick={() => patch({ hidden: false })}>
+          <EyeOff /> Скрыт на сайте · Показать
+        </button>
+      )}
+      <div className="pf-fold-body">
+        <Field
+          label="Заголовок секции"
+          maxLength={160}
+          value={b.title}
+          on={(title) => patch({ title })}
+        />
+        <Text
+          label="Описание секции"
+          rows={2}
+          value={b.subtitle}
+          on={(subtitle) => patch({ subtitle })}
+        />
+        <Layout w={w} b={b} patch={patch} />
       </div>
-      <Field label="Заголовок секции" maxLength={160} value={b.title} on={(title) => patch({ title })} />
-      <Text label="Описание секции" value={b.subtitle} on={(subtitle) => patch({ subtitle })} />
-      <Appearance w={w} b={b} patch={patch} />
-      {hero && (
-        <Select
-          label="Первый экран"
-          value={b.mode}
-          options={{
-            photo: 'Фотография',
-            video: 'Видео с постером',
-            interactive: 'Интерактивное изделие',
-          }}
-          on={(mode) =>
-            patch({
-              mode,
-              media: mode === 'photo' ? b.poster : '',
-              frames: [],
-              poster: mode === 'video' ? b.media : '',
-              link: mode === 'interactive' ? '' : b.link,
-              foreground: undefined,
-            })
+      {entries && (
+        <Group
+          label={
+            b.kind === 'rooms'
+              ? 'Метки на фотографии'
+              : b.kind === 'faq'
+                ? 'Вопросы и ответы'
+                : 'Карточки секции'
           }
-        />
+          hint={String(b.entries.length)}
+          expanded
+        >
+          <Entries w={w} b={b} patch={patch} />
+        </Group>
       )}
-      {showMedia && (
-        <SiteAsset
-          w={w}
-          kind={video ? 'video' : 'image'}
-          label={video ? 'Видео MP4' : b.kind === 'rooms' ? 'Фото комнаты' : 'Изображение'}
-          value={b.media}
-          on={(media) => patch({ media })}
-        />
-      )}
-      {video && (
-        <SiteAsset
-          w={w}
-          kind="image"
-          label="Постер ролика"
-          value={b.poster}
-          on={(poster) => patch({ poster })}
-        />
-      )}
-      {video && (
-        <small>
-          Загрузите MP4 и выберите постер. Его увидят покупатели, у которых отключено
-          автовоспроизведение.
-        </small>
-      )}
-      {entries && <Entries w={w} b={b} patch={patch} />}
+      <Colors w={w} b={b} patch={patch} />
       <Buttons w={w} b={b} patch={patch} />
       {!w.widget && (
-        <Field
-          label="Ссылка в меню"
-          placeholder="Без пункта меню"
-          value={b.menu}
-          maxLength={160}
-          on={(menu) => patch({ menu })}
-        />
+        <Group label="Меню" hint={b.menu || 'Скрыто'}>
+          <Field
+            label="Ссылка в меню"
+            placeholder="Без пункта меню"
+            value={b.menu}
+            maxLength={160}
+            on={(menu) => patch({ menu })}
+            help="Оставьте поле пустым, чтобы убрать ссылку из шапки сайта."
+          />
+          {b.menu.length > 20 && <small>Длинная подпись может не поместиться на телефоне.</small>}
+        </Group>
       )}
-      {(b.menu.length > 20 || b.button.length > 36 || (b.second?.label.length ?? 0) > 36) && (
-        <small>Длинная подпись может не поместиться на телефоне.</small>
-      )}
-      {many ? (
-        <>
-          <h3>{b.kind === 'rooms' ? 'Состав комнаты' : 'Показывать изделия'}</h3>
-          <small>
-            {b.kind === 'rooms'
-              ? 'Товары будут расставлены с учётом их размеров. На фотографии можно расставить метки.'
-              : 'Пустой список включает весь доступный каталог.'}
-          </small>
-          {b.products
-            .filter((id) => !available[id])
-            .map((id) => (
-              <button key={id} onClick={() => patch({ products: b.products.filter((p) => p !== id) })}>
-                Убрать недоступный товар {id.slice(0, 8)}
-              </button>
-            ))}
-          <div className="pf-stack">
-            {products.map((p) => (
-              <Check
-                key={p.id}
-                checked={b.products.includes(p.id)}
-                on={(v) =>
-                  patch({ products: v ? [...b.products, p.id] : b.products.filter((id) => id !== p.id) })
-                }
-              >
-                {available[p.id]}
-              </Check>
-            ))}
-          </div>
-        </>
-      ) : (
-        <Select
-          label="Основное изделие"
-          value={all}
-          on={updateProduct}
-          options={{
-            '': 'Первый доступный товар',
-            ...(all && !available[all] ? { [all]: 'Недоступен · выберите замену' } : {}),
-            ...available,
-          }}
-        />
-      )}
-      {(b.kind === 'try' || (hero && b.mode === 'interactive')) && products.length > 1 && (
-        <details>
-          <summary>Переключение моделей</summary>
-          <p>Покупатель сможет выбрать другую модель прямо в блоке.</p>
-          {products
-            .filter((p) => p.id !== first?.id)
-            .map((p) => (
-              <Check
-                key={p.id}
-                checked={b.products.includes(p.id)}
-                on={(v) =>
-                  patch({
-                    products: v
-                      ? [...(b.products.length ? b.products : [first.id]), p.id]
-                      : b.products.filter((id) => id !== p.id),
-                  })
-                }
-              >
-                {available[p.id]}
-              </Check>
-            ))}
-        </details>
-      )}
-      {interactive && (
-        <>
-          <div className="pf-row">
-            <button onClick={() => w.go('catalog')}>Выбрать конструкцию</button>
-            <button onClick={() => w.go('media')}>Загрузить GLB</button>
-          </div>
-          {product && (
-            <div className="pf-grid">
-              {product.variants.length > 0 && (
-                <Select
-                  label="Стартовый вариант"
-                  value={b.variant || ''}
-                  options={{
-                    '': 'По умолчанию',
-                    ...Object.fromEntries(
-                      product.variants
-                        .filter((v) => v.enabled)
-                        .map((v) => [v.id, v.sku + ' · ' + v.name]),
-                    ),
-                  }}
-                  on={(variant) => patch({ variant: variant || undefined, finish: undefined, width: 0 })}
-                />
-              )}
-              {!variant?.finish && (!video || !b.frames.length) && (
-                <Select<string>
-                  label="Стартовая отделка"
-                  value={b.finish || ''}
-                  on={(f) => patch({ finish: f ? (f as Finish) : undefined })}
-                  options={{ '': 'Как в каталоге', ...finishesList }}
-                />
-              )}
-              {!variant?.w && product.template !== 'glb' && product.w.max > product.w.min && (
-                <Field
-                  type="number"
-                  label="Ширина на старте, мм"
-                  min={product.w.min}
-                  max={product.w.max}
-                  step={product.w.step}
-                  value={b.width || ''}
-                  placeholder={String(product.w.value)}
-                  on={(v) => patch({ width: +v })}
-                  help={product.w.min + '–' + product.w.max + ' · шаг ' + product.w.step}
-                />
-              )}
+      <Group
+        label={many ? (b.kind === 'rooms' ? 'Состав комнаты' : 'Товары') : 'Изделие'}
+        hint={
+          many
+            ? b.products.length
+              ? String(b.products.length)
+              : 'Весь каталог'
+            : product?.name || 'Выбрать'
+        }
+      >
+        {many ? (
+          <>
+            <small>
+              {b.kind === 'rooms'
+                ? 'Товары будут расставлены с учётом их размеров. На фотографии можно расставить метки.'
+                : 'Пустой список включает весь доступный каталог.'}
+            </small>
+            {b.products
+              .filter((id) => !available[id])
+              .map((id) => (
+                <button key={id} onClick={() => patch({ products: b.products.filter((p) => p !== id) })}>
+                  Убрать недоступный товар {id.slice(0, 8)}
+                </button>
+              ))}
+            <div className="pf-stack">
+              {products.map((p) => (
+                <Check
+                  key={p.id}
+                  checked={b.products.includes(p.id)}
+                  on={(v) =>
+                    patch({
+                      products: v ? [...b.products, p.id] : b.products.filter((id) => id !== p.id),
+                    })
+                  }
+                >
+                  {available[p.id]}
+                </Check>
+              ))}
             </div>
-          )}
-        </>
-      )}
+          </>
+        ) : (
+          <Select
+            label="Основное изделие"
+            value={all}
+            on={updateProduct}
+            options={{
+              '': 'Первый доступный товар',
+              ...(all && !available[all] ? { [all]: 'Недоступен · выберите замену' } : {}),
+              ...available,
+            }}
+          />
+        )}
+        {(b.kind === 'try' || (hero && b.mode === 'interactive')) && products.length > 1 && (
+          <details>
+            <summary>Переключение моделей</summary>
+            <p>Покупатель сможет выбрать другую модель прямо в блоке.</p>
+            {products
+              .filter((p) => p.id !== first?.id)
+              .map((p) => (
+                <Check
+                  key={p.id}
+                  checked={b.products.includes(p.id)}
+                  on={(v) =>
+                    patch({
+                      products: v
+                        ? [...(b.products.length ? b.products : [first.id]), p.id]
+                        : b.products.filter((id) => id !== p.id),
+                    })
+                  }
+                >
+                  {available[p.id]}
+                </Check>
+              ))}
+          </details>
+        )}
+        {interactive && (
+          <>
+            <div className="pf-row">
+              <button onClick={() => w.go('catalog')}>Выбрать конструкцию</button>
+              <button onClick={() => w.go('media')}>Загрузить GLB</button>
+            </div>
+            {product && (
+              <div className="pf-grid">
+                {product.variants.length > 0 && (
+                  <Select
+                    label="Стартовый вариант"
+                    value={b.variant || ''}
+                    options={{
+                      '': 'По умолчанию',
+                      ...Object.fromEntries(
+                        product.variants
+                          .filter((v) => v.enabled)
+                          .map((v) => [v.id, v.sku + ' · ' + v.name]),
+                      ),
+                    }}
+                    on={(variant) =>
+                      patch({ variant: variant || undefined, finish: undefined, width: 0 })
+                    }
+                  />
+                )}
+                {!variant?.finish && (!video || !b.frames.length) && (
+                  <Select<string>
+                    label="Стартовая отделка"
+                    value={b.finish || ''}
+                    on={(f) => patch({ finish: f ? (f as Finish) : undefined })}
+                    options={{ '': 'Как в каталоге', ...finishesList }}
+                  />
+                )}
+                {!variant?.w && product.template !== 'glb' && product.w.max > product.w.min && (
+                  <Field
+                    type="number"
+                    label="Ширина на старте, мм"
+                    min={product.w.min}
+                    max={product.w.max}
+                    step={product.w.step}
+                    value={b.width || ''}
+                    placeholder={String(product.w.value)}
+                    on={(v) => patch({ width: +v })}
+                    help={product.w.min + '–' + product.w.max + ' · шаг ' + product.w.step}
+                  />
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </Group>
       {video && first && (
-        <>
-          <h3>Отделки в ролике</h3>
+        <Group label="Отделки в ролике" hint={String(b.frames.length)}>
           <p>
             Оставьте пустым для обычного ролика. Для демонстрации материалов укажите время каждого
             перехода по возрастанию. Первый кадр начинается с нуля.
@@ -1005,7 +1207,7 @@ function BlockSettings({ w, b, patch }: Settings) {
             <Plus />
             Добавить кадр
           </button>
-        </>
+        </Group>
       )}
     </section>
   )
@@ -1020,7 +1222,6 @@ function Entries({ w, b, patch }: Settings) {
   const [active, pick] = useState(0)
   return (
     <>
-      <h3>{room ? 'Метки на фотографии' : b.kind === 'faq' ? 'Вопросы и ответы' : 'Карточки секции'}</h3>
       {room && b.media && (
         <>
           <p>
@@ -1029,7 +1230,7 @@ function Entries({ w, b, patch }: Settings) {
           <div
             className="pf-marker-map"
             onClick={(e) => {
-              if (e.target !== e.currentTarget.querySelector('img')) return
+              if (active < 0 || e.target !== e.currentTarget.querySelector('img')) return
               const rect = e.currentTarget.getBoundingClientRect()
               patch({
                 entries: b.entries.map((r, i) =>
@@ -1062,86 +1263,91 @@ function Entries({ w, b, patch }: Settings) {
         const edit = (delta: Partial<typeof entry>) =>
           patch({ entries: b.entries.map((r, j) => (j === i ? { ...entry, ...delta } : r)) })
         return (
-          <div className="pf-card pf-stack" key={i}>
-            <div className="pf-row between">
-              {room ? (
-                <button aria-pressed={active === i} onClick={() => pick(i)}>
-                  Метка {i + 1}
-                </button>
-              ) : (
-                <b>№ {i + 1}</b>
-              )}
-              <div className="pf-row">
-                <button
-                  aria-label="Поднять карточку"
-                  disabled={!i}
-                  onClick={() => patch({ entries: move(b.entries, i, i - 1) })}
-                >
-                  <ArrowUp />
-                </button>
-                <button
-                  aria-label="Удалить карточку"
-                  onClick={() => {
-                    patch({ entries: b.entries.filter((r) => r !== entry) })
-                    pick(0)
-                  }}
-                >
-                  <Trash2 />
-                </button>
-              </div>
+          <div className="pf-card pf-entry" key={i}>
+            <div className="pf-row">
+              <button aria-expanded={active === i} onClick={() => pick(active === i ? -1 : i)}>
+                <ChevronDown />
+                <span>
+                  {room ? 'Метка ' : ''}
+                  {i + 1} · {entry.label || (room ? 'Выберите товар' : 'Без названия')}
+                </span>
+              </button>
+              <button
+                aria-label="Поднять карточку"
+                disabled={!i}
+                onClick={() => {
+                  patch({ entries: move(b.entries, i, i - 1) })
+                  pick(i - 1)
+                }}
+              >
+                <ArrowUp />
+              </button>
+              <button
+                aria-label="Удалить карточку"
+                onClick={() => {
+                  patch({ entries: b.entries.filter((r) => r !== entry) })
+                  pick(0)
+                }}
+              >
+                <Trash2 />
+              </button>
             </div>
-            <Field
-              label={b.kind === 'faq' ? 'Вопрос' : b.kind === 'reviews' ? 'Автор' : 'Подпись'}
-              value={entry.label}
-              maxLength={160}
-              on={(label) => edit({ label })}
-            />
-            {room ? (
-              <div className="pf-split">
-                {(['x', 'y'] as const).map((axis) => (
-                  <Field
-                    type="number"
-                    key={axis}
-                    min={0}
-                    max={100}
-                    label={axis === 'x' ? 'Слева, %' : 'Сверху, %'}
-                    value={entry[axis]}
-                    on={(v) => edit({ [axis]: +v })}
-                  />
-                ))}
-              </div>
-            ) : (
-              <Text
-                label={b.kind === 'faq' ? 'Ответ' : 'Текст карточки'}
-                rows={2}
-                value={entry.description}
-                on={(description) => edit({ description })}
-              />
-            )}
-            {b.kind !== 'faq' && (
-              <>
-                {!room && (
-                  <SiteAsset
-                    w={w}
-                    kind="image"
-                    label="Фотография карточки"
-                    value={entry.image}
-                    on={(image) => edit({ image })}
+            {active === i && (
+              <div className="pf-stack">
+                <Field
+                  label={b.kind === 'faq' ? 'Вопрос' : b.kind === 'reviews' ? 'Автор' : 'Подпись'}
+                  value={entry.label}
+                  maxLength={160}
+                  on={(label) => edit({ label })}
+                />
+                {room ? (
+                  <div className="pf-split">
+                    {(['x', 'y'] as const).map((axis) => (
+                      <Field
+                        type="number"
+                        key={axis}
+                        min={0}
+                        max={100}
+                        label={axis === 'x' ? 'Слева, %' : 'Сверху, %'}
+                        value={entry[axis]}
+                        on={(v) => edit({ [axis]: +v })}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <Text
+                    label={b.kind === 'faq' ? 'Ответ' : 'Текст карточки'}
+                    rows={2}
+                    value={entry.description}
+                    on={(description) => edit({ description })}
                   />
                 )}
-                <Select
-                  label="Связанный товар"
-                  value={entry.product}
-                  on={(product) => edit({ product })}
-                  options={{
-                    '': 'Не выбрано',
-                    ...(entry.product && !options[entry.product]
-                      ? { [entry.product]: 'Недоступен' }
-                      : {}),
-                    ...options,
-                  }}
-                />
-              </>
+                {b.kind !== 'faq' && (
+                  <>
+                    {!room && (
+                      <SiteAsset
+                        w={w}
+                        kind="image"
+                        label="Фотография карточки"
+                        value={entry.image}
+                        on={(image) => edit({ image })}
+                      />
+                    )}
+                    <Select
+                      label="Связанный товар"
+                      value={entry.product}
+                      on={(product) => edit({ product })}
+                      options={{
+                        '': 'Не выбрано',
+                        ...(entry.product && !options[entry.product]
+                          ? { [entry.product]: 'Недоступен' }
+                          : {}),
+                        ...options,
+                      }}
+                    />
+                  </>
+                )}
+              </div>
             )}
           </div>
         )

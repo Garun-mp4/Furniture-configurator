@@ -2,9 +2,10 @@ import { Component, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { createPortal } from 'react-dom'
 import { Shop } from './Shop'
 import { storefront } from './shopContext'
-import { exampleProducts, type Showroom } from './schema'
+import { exampleProducts, sectionLabels, type Block, type Showroom } from './schema'
 import { useAssets } from './Uploads'
 import type { Designer } from './Site'
+import { ImagePlus, Video, Pencil } from 'lucide-react'
 import './shop.css'
 
 const samples = exampleProducts()
@@ -34,7 +35,9 @@ export function SiteCanvas({
   pick,
   insert,
   reveal,
-}: {
+  asset,
+  text,
+}: OverlayActions & {
   w: Designer
   mobile: boolean
   selected: string
@@ -82,12 +85,13 @@ export function SiteCanvas({
       el.style.width = width + 'px'
       el.style.height = box.clientHeight / scale + 'px'
       el.style.transform = 'scale(' + scale + ')'
+      body?.style.setProperty('--editor-zoom', String(Math.min(mobile ? 1 : 1.75, 1 / scale)))
     }
     const observer = new ResizeObserver(size)
     observer.observe(box)
     size()
     return () => observer.disconnect()
-  }, [mobile])
+  }, [mobile, body])
   useLayoutEffect(() => {
     if (!body || !reveal) return
     const target = body.ownerDocument.getElementById(selected)
@@ -118,7 +122,24 @@ export function SiteCanvas({
         {body &&
           createPortal(
             <DraftBoundary key={resetKey}>
-              <Shop store={store} canvas={{ selected, pick, insert }} />
+              <Shop
+                store={store}
+                canvas={{
+                  selected,
+                  pick,
+                  insert,
+                  overlay: (block, index) => (
+                    <CanvasOverlay
+                      block={block}
+                      index={index}
+                      selected={block.id === selected}
+                      pick={pick}
+                      asset={asset}
+                      text={text}
+                    />
+                  ),
+                }}
+              />
             </DraftBoundary>,
             body,
           )}
@@ -129,5 +150,168 @@ export function SiteCanvas({
           : 'В макете показаны примеры. Добавьте свои товары в «Каталог и цены».'}
       </small>
     </div>
+  )
+}
+
+type OverlayActions = {
+  asset: (id: string, kind: 'image' | 'video', file?: File) => void
+  text: (id: string, data: Partial<Pick<Block, 'title' | 'subtitle'>>) => void
+}
+function CanvasOverlay({
+  block: b,
+  index,
+  selected,
+  pick,
+  asset,
+  text,
+}: OverlayActions & {
+  block: Block
+  index: number
+  selected: boolean
+  pick: (id: string) => void
+}) {
+  const button = useRef<HTMLButtonElement>(null)
+  const field = useRef<HTMLTextAreaElement>(null)
+  const [editing, edit] = useState<'title' | 'subtitle'>()
+  const [drag, highlight] = useState(false)
+  const hero = b.kind === 'hero'
+  const media = !b.hidden && !['catalog', 'categories', 'try', 'faq'].includes(b.kind)
+  function find(key: 'title' | 'subtitle') {
+    const section = button.current!.parentElement!
+    return section.querySelector<HTMLElement>(key === 'title' ? 'h1,h2' : '.pf-stack > p')
+  }
+  useLayoutEffect(() => {
+    if (!editing) return
+    const input = field.current!
+    const section = button.current!.parentElement!
+    const label = find(editing)
+    function position() {
+      const r = section.getBoundingClientRect()
+      const rect = label?.getBoundingClientRect()
+      if (label && rect && rect.width) {
+        const css = label.ownerDocument.defaultView!.getComputedStyle(label)
+        Object.assign(input.style, {
+          top: rect.top - r.top + 'px',
+          left: rect.left - r.left + 'px',
+          width: rect.width + 'px',
+          font: css.font,
+          letterSpacing: css.letterSpacing,
+          lineHeight: css.lineHeight,
+          textAlign: css.textAlign,
+          minHeight: rect.height + 'px',
+        })
+      }
+    }
+    const observer = new ResizeObserver(position)
+    observer.observe(section)
+    position()
+    input.focus()
+    input.select()
+    return () => observer.disconnect()
+  }, [editing])
+  return (
+    <>
+      <button
+        ref={button}
+        className="pf-pick-block"
+        data-drag={drag}
+        aria-label={'Изменить блок ' + (index + 1) + ' · ' + sectionLabels[b.kind]}
+        title={b.hidden ? undefined : 'Дважды нажмите на заголовок или описание, чтобы изменить текст'}
+        onClick={() => pick(b.id)}
+        onDoubleClick={(e) => {
+          if (b.hidden) return
+          for (const key of ['title', 'subtitle'] as const) {
+            const rect = find(key)?.getBoundingClientRect()
+            if (
+              rect &&
+              e.clientY >= rect.top &&
+              e.clientY <= rect.bottom &&
+              e.clientX >= rect.left &&
+              e.clientX <= rect.right
+            ) {
+              edit(key)
+              break
+            }
+          }
+        }}
+        onDragOver={(e) => {
+          e.preventDefault()
+          if (media && e.dataTransfer.types.includes('Files')) highlight(true)
+        }}
+        onDragLeave={() => highlight(false)}
+        onDrop={(e) => {
+          e.preventDefault()
+          highlight(false)
+          const file = e.dataTransfer.files[0]
+          if (media && file) asset(b.id, hero && /\.mp4$/i.test(file.name) ? 'video' : 'image', file)
+        }}
+      >
+        <span>
+          {index + 1} · {sectionLabels[b.kind]}
+          {b.hidden ? ' · скрыт' : ''}
+        </span>
+        {drag && <b>{hero ? 'Добавить фото или видео на обложку' : 'Добавить изображение'}</b>}
+      </button>
+      {selected && !b.hidden && !editing && (
+        <div className="pf-on-canvas">
+          <button
+            aria-label="Изменить заголовок на макете"
+            title="Изменить заголовок"
+            onClick={() => edit('title')}
+          >
+            <Pencil />
+          </button>
+          {media && (
+            <button
+              aria-label={hero ? 'Фото на обложке' : 'Изображение блока'}
+              title="Выбрать или перетащить изображение"
+              onClick={() => asset(b.id, 'image')}
+            >
+              <ImagePlus />
+              {hero ? 'Фото' : 'Изображение'}
+            </button>
+          )}
+          {hero && (
+            <button
+              aria-label="Видео на обложке"
+              title="Выбрать видео MP4"
+              onClick={() => asset(b.id, 'video')}
+            >
+              <Video />
+              Видео
+            </button>
+          )}
+        </div>
+      )}
+      {editing && (
+        <textarea
+          ref={field}
+          rows={1}
+          className="pf-inline-copy"
+          aria-label={editing === 'title' ? 'Заголовок на макете' : 'Описание на макете'}
+          maxLength={editing === 'title' ? 160 : 5000}
+          defaultValue={b[editing]}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.currentTarget.value = b[editing]
+              e.currentTarget.blur()
+            }
+            if (
+              e.key === 'Enter' &&
+              (editing === 'title' || !e.shiftKey) &&
+              !e.nativeEvent.isComposing
+            ) {
+              e.preventDefault()
+              e.currentTarget.blur()
+            }
+          }}
+          onBlur={(e) => {
+            const value = e.target.value.trim()
+            if (value !== b[editing]) text(b.id, { [editing]: value })
+            edit(undefined)
+          }}
+        />
+      )}
+    </>
   )
 }

@@ -16,8 +16,32 @@ const stages: Record<string, string> = {
   failed: 'Ошибка обработки',
   cancelled: 'Отменено',
 }
-const mb = (n: number) => (n / MiB).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' МиБ'
+const mb = (n: number) =>
+  n < 1024
+    ? n + ' Б'
+    : n < MiB
+      ? Math.ceil(n / 1024) + ' КиБ'
+      : (n / MiB).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' МиБ'
 const pending = (a: Asset) => ['queued', 'working'].includes(a.state)
+function fileProblem(file: File, only?: 'image' | 'video', previous?: Asset) {
+  const ext = file.name.split('.').at(-1)?.toLowerCase()
+  const kind =
+    ext === 'mp4'
+      ? 'video'
+      : ext === 'glb'
+        ? 'glb'
+        : ext && ['png', 'jpg', 'jpeg', 'webp'].includes(ext)
+          ? 'image'
+          : null
+  if (only && only !== kind)
+    return only === 'image' ? 'Выберите PNG, JPEG или WebP.' : 'Выберите видео MP4.'
+  if (!kind)
+    return 'Экспортируйте OBJ, FBX или SKP в самодостаточный GLB 2.0 или закажите помощь в разделе «Услуги».'
+  if (previous && previous.kind !== kind) return 'Новая версия должна быть того же типа.'
+  if (file.size > limits[kind] * MiB) return 'Файл превышает лимит ' + limits[kind] + ' МиБ.'
+  if (!file.size) return 'Файл пуст.'
+  return ''
+}
 export function Upload({
   path,
   previous,
@@ -25,6 +49,7 @@ export function Upload({
   cancel,
   enabled = true,
   only,
+  initialFile,
 }: {
   path: string
   previous?: Asset
@@ -32,9 +57,10 @@ export function Upload({
   cancel: () => void
   enabled?: boolean
   only?: 'image' | 'video'
+  initialFile?: File
 }) {
   const [rights, accept] = useState(false),
-    [file, choose] = useState<File>(),
+    [file, choose] = useState<File | undefined>(initialFile),
     [error, fail] = useState('')
   const [loaded, set] = useState<number>()
   const request = useRef<XMLHttpRequest | null>(null)
@@ -45,26 +71,24 @@ export function Upload({
     },
     [],
   )
+  const [drag, highlight] = useState(false)
+  const [url, show] = useState('')
+  const problem = file ? fileProblem(file, only, previous) : ''
+  useEffect(() => {
+    if (!only || !file || problem) return
+    const src = URL.createObjectURL(file)
+    show(src)
+    return () => URL.revokeObjectURL(src)
+  }, [only, file, problem])
+  function pick(f?: File) {
+    if (!f || loaded !== undefined || !enabled) return
+    choose(f)
+    accept(false)
+    fail('')
+  }
   function submit() {
     if (!file || !rights || !enabled) return
-    const ext = file.name.split('.').at(-1)?.toLowerCase()
-    const kind =
-      ext === 'mp4'
-        ? 'video'
-        : ext === 'glb'
-          ? 'glb'
-          : ext && ['png', 'jpg', 'jpeg', 'webp'].includes(ext)
-            ? 'image'
-            : null
-    if (only && only !== kind)
-      return fail(only === 'image' ? 'Выберите PNG, JPEG или WebP.' : 'Выберите видео MP4.')
-    if (!kind)
-      return fail(
-        'Экспортируйте OBJ, FBX или SKP в самодостаточный GLB 2.0 или закажите помощь в разделе «Услуги».',
-      )
-    if (previous && previous.kind !== kind) return fail('Новая версия должна быть того же типа.')
-    if (file.size > limits[kind] * MiB) return fail('Файл превышает лимит ' + limits[kind] + ' МиБ.')
-    if (!file.size) return fail('Файл пуст.')
+    if (problem) return fail(problem)
     const x = new XMLHttpRequest()
     request.current = x
     fail('')
@@ -105,11 +129,47 @@ export function Upload({
   return (
     <section className="pf-card pf-stack">
       {only ? (
-        <p>
-          {only === 'image'
-            ? 'PNG, JPEG или WebP до 10 МиБ.'
-            : 'MP4 с H.264 до 30 МиБ и 60 секунд. Звук будет удалён.'}
-        </p>
+        <label
+          className="pf-drop"
+          data-drag={drag}
+          onDragOver={(e) => {
+            e.preventDefault()
+            highlight(true)
+          }}
+          onDragLeave={() => highlight(false)}
+          onDrop={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            highlight(false)
+            pick(e.dataTransfer.files[0])
+          }}
+        >
+          <input
+            type="file"
+            ref={input}
+            aria-label="Файл с устройства"
+            disabled={loaded !== undefined || !enabled}
+            accept={only === 'image' ? '.png,.jpeg,.jpg,.webp' : '.mp4'}
+            onChange={(e) => pick(e.target.files?.[0])}
+          />
+          {url && file && !problem ? (
+            only === 'image' ? (
+              <img src={url} alt="Предпросмотр файла" />
+            ) : (
+              <video src={url} muted playsInline preload="metadata" />
+            )
+          ) : (
+            <FileUp />
+          )}
+          <b>
+            {file ? file.name + ' · ' + mb(file.size) : 'Перетащите файл или выберите на устройстве'}
+          </b>
+          <small>
+            {only === 'image'
+              ? 'PNG, JPEG или WebP до 10 МиБ'
+              : 'MP4 с H.264 до 30 МиБ и 60 секунд. Звук будет удалён.'}
+          </small>
+        </label>
       ) : (
         <>
           <h2>{previous ? 'Новая версия · ' + previous.name : 'Добавить файл'}</h2>
@@ -137,49 +197,46 @@ export function Upload({
           </details>
         </>
       )}
-      <label className="pf-field">
-        <span>Файл с устройства</span>
-        <input
-          ref={input}
-          type="file"
-          accept={
-            only === 'image'
-              ? '.png,.jpeg,.jpg,.webp'
-              : only === 'video'
-                ? '.mp4'
-                : '.glb,.png,.jpeg,.jpg,.webp,.mp4'
-          }
-          disabled={loaded !== undefined || !enabled}
-          onChange={(e) => {
-            choose(e.target.files?.[0])
-            accept(false)
-            fail('')
-          }}
-        />
-      </label>
-      {file && (
+      {!only && (
+        <label className="pf-field">
+          <span>Файл с устройства</span>
+          <input
+            ref={input}
+            type="file"
+            accept=".glb,.png,.jpeg,.jpg,.webp,.mp4"
+            disabled={loaded !== undefined || !enabled}
+            onChange={(e) => pick(e.target.files?.[0])}
+          />
+        </label>
+      )}
+      {!only && file && (
         <small>
           {file.name} · {mb(file.size)}
         </small>
       )}
-      <Check disabled={!enabled || loaded !== undefined} checked={rights} on={accept}>
-        Подтверждаю права на использование и размещение этого файла.
-      </Check>
-      {loaded === undefined ? (
-        <div className="pf-row">
-          <button className="pf-primary" disabled={!file || !rights || !enabled} onClick={submit}>
-            <FileUp />
-            {error ? 'Повторить загрузку' : 'Загрузить файл'}
-          </button>
-          {previous && <button onClick={cancel}>Отменить замену</button>}
-        </div>
-      ) : (
-        <div className="pf-row" role="status">
-          <progress value={loaded} max="100" />
-          Загрузка {loaded}%<button onClick={() => request.current?.abort()}>Отменить</button>
-        </div>
+      {only && problem && <Feedback error={problem} />}
+      {(!only || (file && !problem)) && (
+        <>
+          <Check disabled={!enabled || loaded !== undefined} checked={rights} on={accept}>
+            Подтверждаю права на использование и размещение этого файла.
+          </Check>
+          {loaded === undefined ? (
+            <div className="pf-row">
+              <button className="pf-primary" disabled={!file || !rights || !enabled} onClick={submit}>
+                <FileUp />
+                {error ? 'Повторить загрузку' : only ? 'Загрузить и применить' : 'Загрузить файл'}
+              </button>
+              {previous && <button onClick={cancel}>Отменить замену</button>}
+            </div>
+          ) : (
+            <div className="pf-row" role="status">
+              <progress value={loaded} max="100" />
+              Загрузка {loaded}%<button onClick={() => request.current?.abort()}>Отменить</button>
+            </div>
+          )}
+          <Feedback error={error} />
+        </>
       )}
-      <Feedback error={error} />
     </section>
   )
 }

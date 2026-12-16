@@ -98,6 +98,7 @@ try {
   const prod = d.products.find((p) => p.sku === 'S-1400')!
   assert.equal(prod.slots[0].index, 0)
   await click('Дизайн сайта')
+  await page.locator('.pf-fold > summary').filter({ hasText: 'Изделие' }).click()
   await page.getByLabel('Основное изделие').selectOption(prod.id)
   await click('Опубликовать')
   await page.getByText('Состояние сайта обновлено').waitFor()

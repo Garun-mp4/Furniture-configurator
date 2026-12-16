@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ArrowUpRight, Box, Menu, Phone, Rotate3d, X } from 'lucide-react'
 import { api, message } from './api'
 import { Feedback, Field, Select } from './common'
@@ -623,6 +623,7 @@ function Part({ b, s }: { b: Block; s: Store }) {
 type CanvasControls = {
   selected: string
   pick: (id: string) => void
+  overlay: (b: Block, index: number) => ReactNode
   insert: (position: number) => void
 }
 function blockStyle(b: Block) {
@@ -769,18 +770,7 @@ export function Shop({ store: s, canvas }: { store: Store; canvas?: CanvasContro
               style={blockStyle(b)}
               data-active={canvas && canvas.selected === b.id}
             >
-              {canvas && (
-                <button
-                  className="pf-pick-block"
-                  aria-label={'Изменить блок ' + (index + 1) + ' · ' + sectionLabels[b.kind]}
-                  onClick={() => canvas.pick(b.id)}
-                >
-                  <span>
-                    {index + 1} · {sectionLabels[b.kind]}
-                    {b.hidden ? ' · скрыт' : ''}
-                  </span>
-                </button>
-              )}
+              {canvas?.overlay(b, index)}
               {canvas && b.hidden ? (
                 <div className="pf-concealed">{b.title || sectionLabels[b.kind]} · скрыт</div>
               ) : (

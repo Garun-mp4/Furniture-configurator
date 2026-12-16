@@ -361,6 +361,7 @@ function WidgetBuilder({
         </button>
       </div>
       <Design
+        key={widget.id}
         w={{
           ...w,
           theme: w.data.company.theme,

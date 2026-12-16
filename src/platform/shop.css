@@ -795,3 +795,120 @@ html:has(.pf-canvas) {
     scroll-behavior: auto;
   }
 }
+
+.pf-canvas .pf-on-canvas {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  gap: 2px;
+  color: #182330;
+  background: white;
+  border-radius: 10px;
+  box-shadow:
+    0 2px 12px #11264120,
+    0 0 0 1px #11264112;
+  font-family: var(--text);
+  letter-spacing: normal;
+}
+.pf-canvas .pf-on-canvas button {
+  min-height: 32px;
+  font-size: 14px;
+  gap: 6px;
+  padding: 4px 9px;
+  border: 0;
+  border-radius: 7px;
+  color: inherit;
+  background: transparent;
+}
+.pf-canvas .pf-on-canvas button:hover {
+  background: #e8f3ff;
+  color: #0066c5;
+}
+.pf-canvas .pf-on-canvas button svg {
+  width: 16px;
+  height: 16px;
+}
+.pf-canvas main > section:not([data-kind='hero']) .pf-on-canvas {
+  top: auto;
+  bottom: calc(100% + 5px);
+}
+.pf-canvas .pf-pick-block > * {
+  pointer-events: none;
+}
+.pf-canvas main button.pf-pick-block[data-drag='true'] {
+  z-index: 4;
+  box-shadow: inset 0 0 0 4px #0066cc;
+  background: #0066cc22;
+  color: white;
+}
+.pf-canvas .pf-pick-block b {
+  background: #0066cc;
+  border-radius: 12px;
+  padding: 14px;
+  font: 500 17px var(--text);
+}
+.pf-canvas textarea.pf-inline-copy {
+  z-index: 4;
+  position: absolute;
+  top: 0;
+  left: 2%;
+  width: 96%;
+  max-height: 60vh;
+  padding: 0;
+  border: 0;
+  resize: none;
+  field-sizing: content;
+  outline: 2px solid #0066cc;
+  background: white;
+  color: #1b2633;
+  border-radius: 1px;
+  box-shadow:
+    0 0 0 4px white,
+    0 8px 24px #0001;
+}
+@media (max-width: 640px) {
+  .pf-canvas .pf-on-canvas {
+    top: 4px;
+    right: 5px;
+  }
+  .pf-canvas .pf-on-canvas button {
+    font-size: 12px;
+    padding: 4px 6px;
+    gap: 4px;
+    min-height: 30px;
+  }
+  .pf-canvas .pf-on-canvas button svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.pf-canvas .pf-on-canvas {
+  transform: scale(var(--editor-zoom, 1));
+  transform-origin: top right;
+}
+.pf-canvas main > section:not([data-kind='hero']) .pf-on-canvas {
+  transform-origin: bottom right;
+}
+.pf-canvas main > section:has(.pf-on-canvas) {
+  z-index: 1;
+}
+.pf-canvas [data-kind='hero'] .pf-shop-try {
+  padding-top: max(3.4vw, calc(46px * var(--editor-zoom, 1)));
+}
+.pf-canvas .pf-pick-block span {
+  font-family: var(--text);
+  max-width: 48%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 640px) {
+  .pf-canvas section[data-kind='hero'] .pf-pick-block span {
+    max-width: 40%;
+  }
+}

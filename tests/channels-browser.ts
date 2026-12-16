@@ -82,6 +82,7 @@ try {
   await click('3D-виджет')
   await click('Модель и шаги заказа')
   await page.getByLabel('Заголовок секции').fill('Шкаф в вашу прихожую')
+  await page.locator('.pf-fold > summary').filter({ hasText: 'Изделие' }).click()
   await page.getByText('Переключение моделей').click()
   await page.getByLabel(/ST-2/).check()
   await page.locator('.pf-studio').scrollIntoViewIfNeeded()
@@ -134,11 +135,15 @@ try {
     const f = document.querySelector('iframe')!
     return f.clientHeight > 750
   })
-  assert(
-    await child
-      .locator('html')
-      .evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight + 1),
-  )
+  // The host applies the height sent by the widget asynchronously after reflow.
+  const [compact] = consumer.mainFrame().childFrames()
+  await compact.evaluate(() => document.fonts.ready.then(() => true))
+  await compact.waitForFunction(() => {
+    const el = document.documentElement
+    return (
+      el.clientWidth <= 360 && el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight + 1
+    )
+  })
   await consumer.screenshot({ path: root + '/compact-widget-360.png', fullPage: true })
   const popup = consumer.context().waitForEvent('page')
   await child.getByRole('link', { name: 'Настроить в 3D' }).click()

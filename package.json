@@ -33,6 +33,7 @@
     "otpauth": "^9.6.0",
     "qrcode.react": "^4.2.0",
     "react": "^19.2.0",
+    "react-colorful": "^5.9.0",
     "react-dom": "^19.2.0",
     "sharp": "^0.35.6",
     "three": "^0.185.0",

@@ -6,14 +6,14 @@
   flex-wrap: wrap;
   border: 1px solid var(--line);
   border-radius: 12px;
-  padding: 28px;
+  padding: 16px;
 }
 .pf .pf-style-sample strong {
-  font-size: 30px;
+  font-size: 21px;
 }
 .pf .pf-style-sample span {
   border-radius: 28px;
-  padding: 12px 24px;
+  padding: 8px 14px;
 }
 .pf .pf-marker-map {
   position: relative;
@@ -142,68 +142,421 @@
   padding: 5px 6px;
   font-size: 13px;
 }
+.pf .pf-inspector {
+  --control: #f3f4f6;
+  --hairline: #e6e8ed;
+  --secondary: #596372;
+  font-size: 13px;
+}
+.pf .pf-inspector .pf-mode {
+  margin: 10px 12px;
+  padding: 3px;
+  border-radius: 10px;
+}
+.pf .pf-inspector .pf-mode button {
+  font-size: 13px;
+  min-height: 32px;
+  border-radius: 8px;
+  font-weight: 500;
+}
 .pf .pf-properties {
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  padding: 10px 16px 28px;
+  scrollbar-color: #cdd2db transparent;
+  border-top: 1px solid var(--hairline);
+  padding-bottom: 20px;
+  scroll-padding: 50px 0 16px;
+  container-type: inline-size;
 }
-.pf .pf-properties .pf-card {
-  border: none;
-  box-shadow: none;
-  border-radius: 0;
-  padding: 6px 0;
+.pf .pf-properties .pf-reorder {
+  padding: 7px 10px 7px 14px;
+  flex-wrap: nowrap;
+  gap: 1px;
+  position: sticky;
+  background: white;
+  top: 0;
+  z-index: 2;
+  border-bottom: 1px solid var(--hairline);
+}
+.pf .pf-reorder h2 {
+  flex: 1;
+  font-size: 14px;
+  letter-spacing: -0.02em;
+  line-height: 1.26;
+}
+.pf .pf-history {
+  display: flex;
+  gap: 2px;
+  border-left: 1px solid var(--line);
+  margin-left: 5px;
+  padding-left: 9px;
+}
+.pf :is(.pf-history, .pf-reorder, .pf-color-row) > button {
+  min-height: 30px;
+  width: 30px;
+  padding: 0;
+  border: 0;
+  color: #3e4855;
+  border-radius: 6px;
+  flex: none;
+}
+.pf :is(.pf-history, .pf-reorder, .pf-color-row) > button:hover {
+  color: var(--brand);
+  background: var(--hover);
+}
+.pf .pf-reorder button.pf-danger:hover {
+  color: #c52a38;
+  background: #fff0f2;
+}
+.pf .pf-history button {
+  width: 36px;
+  min-height: 36px;
+}
+.pf .pf-reorder button:disabled,
+.pf .pf-history button:disabled {
+  opacity: 0.32;
+}
+.pf .pf-inspector svg {
+  width: 16px;
+  height: 16px;
 }
 .pf .pf-properties .pf-stack {
-  gap: 14px;
-}
-.pf .pf-properties :is(h2, h3) {
-  font-size: 18px;
+  gap: 10px;
 }
 .pf .pf-properties :is(.pf-split, .pf-grid) {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
 }
 .pf .pf-properties .pf-toolbar > .pf-field {
-  flex: 1 1 140px;
+  flex: 1 1 124px;
   min-width: 0;
 }
-.pf .pf-properties :is(p, button, select, textarea, input, label) {
-  font-size: 14px;
+.pf .pf-fold-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px 14px;
 }
-.pf .pf-properties .pf-reorder {
-  justify-content: space-between;
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 8px;
-  margin-bottom: 10px;
+.pf .pf-properties .pf-fold {
+  border-top: 1px solid var(--hairline);
 }
-.pf .pf-appearance,
-.pf .pf-actions-editor {
-  padding-block: 12px;
-  border-block: 1px solid var(--line);
+.pf .pf-properties > .pf-fold:first-child {
+  border-top: 0;
 }
-.pf .pf-properties .pf-justify {
+.pf .pf-properties .pf-fold > summary {
+  justify-content: flex-start;
+  gap: 7px;
+  padding: 0 14px;
+  min-height: 41px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.pf .pf-fold > summary:hover {
+  background: #f8f9fb;
+}
+.pf .pf-fold > summary:after {
+  display: none;
+}
+.pf .pf-fold > summary svg {
+  width: 14px;
+  height: 14px;
+  color: var(--secondary);
+  stroke-width: 2;
+}
+.pf .pf-fold:not([open]) > summary svg {
+  transform: rotate(-90deg);
+}
+.pf .pf-fold > summary small {
+  margin-left: auto;
+  max-width: 48%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 400;
+}
+.pf .pf-fold > .pf-fold-body {
+  padding-top: 2px;
+  gap: 9px;
+}
+.pf .pf-properties .pf-card:not(.pf-modal *) {
+  padding: 10px;
+  border: 1px solid var(--hairline);
+  box-shadow: none;
+  border-radius: 10px;
+}
+.pf
+  .pf-fold-body
+  :is(.pf-field > label, .pf-field > span, .pf-check, .pf-prop-row, .pf-color-row, .pf-shade, p, small) {
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1.42;
+}
+.pf .pf-properties small {
+  font-size: 12px;
+}
+.pf .pf-fold-body small.pf-red {
+  color: #992e23;
+}
+.pf .pf-fold-body .pf-field {
   gap: 4px;
 }
-.pf .pf-justify button {
-  flex: 1;
+.pf .pf-fold-body :is(input:not([type='checkbox'], [type='radio'], [type='file']), textarea, select),
+.pf .pf-hex {
+  font-size: 13px;
+  padding: 7px 9px;
+  min-height: 34px;
+  background: var(--control);
+  border: 1px solid transparent;
+  border-radius: 7px;
+  line-height: 1.4;
 }
-.pf .pf-colors {
-  display: flex;
+.pf .pf-fold-body textarea {
+  resize: vertical;
+  field-sizing: content;
+  max-height: 175px;
+  min-height: 54px;
+}
+.pf .pf-fold-body :is(input, textarea, select):hover,
+.pf .pf-hex:hover {
+  border-color: #d1d6de;
+}
+.pf .pf-fold-body :is(input:not([type='range']), textarea, select):focus,
+.pf .pf-hex:focus-within {
+  outline: 0;
+  box-shadow: 0 0 0 1px var(--brand);
+  border-color: var(--brand);
+  background: white;
+}
+.pf .pf-fold-body .pf-check {
+  color: var(--ink);
+  font-size: 13px;
   gap: 8px;
+  align-items: center;
 }
-.pf .pf-colors input[type='color'],
-.pf .pf-properties input[type='color'] {
+.pf .pf-fold-body .pf-check input {
+  width: 16px;
+  height: 16px;
+}
+.pf .pf-fold-body button {
+  min-height: 34px;
+  border-radius: 7px;
+  padding: 6px 9px;
+  font-size: 13px;
+}
+.pf .pf-block-settings button.pf-show-hidden {
   width: 100%;
-  padding: 3px;
-  cursor: pointer;
-  min-height: 36px;
+  border: 0;
+  border-radius: 0;
+  background: #fff4db;
+  color: #744909;
 }
-.pf .pf-appearance button.pf-link {
+.pf .pf-prop-row {
+  display: grid;
+  grid-template-columns: minmax(94px, 1fr) minmax(0, 1.9fr);
+  align-items: center;
+  gap: 6px;
+}
+.pf .pf-prop-row > span svg {
+  width: 13px;
+  height: 13px;
+  margin-left: 3px;
+}
+.pf .pf-control {
+  display: flex;
+  padding: 3px;
+  gap: 2px;
+  background: var(--control);
+  border-radius: 8px;
+}
+.pf .pf-control button {
+  flex: 1 1 0;
+  gap: 5px;
   min-height: 28px;
+  padding: 2px;
+  border-radius: 6px;
+  color: #434c59;
+  font-size: 12px;
+  border: 0;
+  background: transparent;
+}
+.pf .pf-control button:hover {
+  background: #e5e9ef;
+}
+.pf .pf-control button[aria-pressed='true'] {
+  background: white;
+  color: #005fcc;
+  box-shadow:
+    0 1px 3px #16233420,
+    0 0 0 1px #16233408;
+  font-weight: 550;
+}
+.pf .pf-hero-mode button svg {
+  width: 14px;
+  height: 14px;
+}
+.pf .pf-color-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(112px, 1.25fr) 30px;
+  gap: 6px;
+  align-items: center;
+}
+.pf .pf-color-row > button {
+  background: transparent;
   padding: 0;
-  justify-content: flex-start;
+}
+.pf .pf-color-row > button svg {
+  width: 14px;
+  height: 14px;
+}
+.pf .pf-hex {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 7px;
+}
+.pf .pf-hex button,
+.pf .pf-chips button,
+.pf .pf-color-edit > :is(button:first-child, span) {
+  min-height: 22px;
+  height: 22px;
+  width: 22px;
+  padding: 0;
+  flex: none;
+  border-radius: 5px;
+  border: 1px solid #0002;
+}
+.pf .pf-hex button:hover,
+.pf .pf-chips button:hover,
+.pf .pf-chips button[aria-pressed='true'] {
+  outline: 2px solid #06c;
+  outline-offset: 1px;
+}
+.pf .pf-properties .pf-hex input:not([type='checkbox']) {
+  flex: 1;
+  min-height: 0;
+  border: none;
+  padding: 0;
+  background: transparent;
+  outline: 0;
+  box-shadow: none;
+  font:
+    500 13px/1.35 ui-monospace,
+    Consolas,
+    monospace;
+  letter-spacing: 0.025em;
+}
+.pf .pf-hex small,
+.pf .pf-color-edit small {
+  flex-basis: 100%;
+}
+.pf .pf-shade {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pf .pf-shade input[type='range']:not([type='checkbox']) {
+  flex: 1;
+  padding: 0;
+  background: transparent;
+  accent-color: var(--brand);
+}
+.pf .pf-shade output {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  min-width: 34px;
+  text-align: right;
+}
+.pf .pf-palette {
+  position: fixed;
+  margin: 0;
+  padding: 14px;
+  width: min(278px, calc(100vw - 20px));
+  max-height: calc(100dvh - 20px);
+  overflow: auto;
+  border: 1px solid #dfe3eb;
+  border-radius: 15px;
+  box-shadow:
+    0 12px 50px #12243624,
+    0 2px 6px #12243617;
+  background: white;
+  color: var(--ink);
+  font-size: 13px;
+}
+.pf .pf-palette[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pf .pf-palette::backdrop {
+  background: transparent;
+}
+.pf .pf-palette .react-colorful {
+  width: 100%;
+  height: 182px;
+  flex-shrink: 0;
+  gap: 13px;
+}
+.pf .pf-palette .react-colorful__saturation {
+  border-radius: 7px;
+  border: 0;
+}
+.pf .pf-palette .react-colorful__hue {
+  height: 13px;
+  border-radius: 8px;
+}
+.pf .pf-palette .react-colorful__pointer {
+  width: 17px;
+  height: 17px;
+}
+.pf .pf-palette > .pf-row:first-child button,
+.pf .pf-color-edit > button:last-child {
+  width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+}
+.pf .pf-color-edit {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.pf .pf-color-edit > :is(button:first-child, span) {
+  min-height: 30px;
+  width: 30px;
+}
+.pf .pf-palette .pf-color-edit input:not([type='checkbox']) {
+  flex: 1;
+  font-family: Consolas, monospace;
+  letter-spacing: 0.04em;
+}
+.pf .pf-chips {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 9px;
+}
+.pf .pf-chips button {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+@container (max-width:338px) {
+  .pf .pf-hero-mode button svg {
+    display: none;
+  }
+}
+@container (max-width:293px) {
+  .pf .pf-reorder button {
+    width: 27px;
+  }
+  .pf .pf-prop-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
 }
 .pf .pf-library {
   display: grid;
@@ -266,7 +619,7 @@
   }
   .pf .pf-inspector .pf-properties {
     height: clamp(300px, 46dvh, 620px);
-    padding: 8px 12px 18px;
+    padding: 0 0 18px;
     overscroll-behavior: auto;
   }
   .pf .pf-studio-tools {
@@ -324,22 +677,153 @@
   object-fit: cover;
   border-radius: 6px;
 }
-.pf .pf-properties .pf-modal .pf-card {
-  padding: 16px;
-  background: var(--wash);
+
+.pf .pf-picker {
+  gap: 14px;
 }
-.pf .pf-jump {
-  display: flex;
-  gap: 2px;
-  justify-content: space-between;
-  padding: 4px 12px;
-  border-bottom: 1px solid var(--line);
-}
-.pf .pf-jump button {
-  font-size: 13px;
-  flex: auto;
-  padding: 4px 3px;
-  color: var(--brand);
-  min-height: 34px;
+.pf .pf-picker > .pf-card {
   border: 0;
+  box-shadow: none;
+  padding: 0;
+  gap: 12px;
+}
+.pf .pf-picker .pf-drop {
+  position: relative;
+  display: grid;
+  place-items: center;
+  gap: 6px;
+  cursor: pointer;
+  text-align: center;
+  padding: 22px 14px;
+  border: 1px dashed #90b4d6;
+  background: #f6faff;
+  border-radius: 12px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.pf .pf-drop > svg {
+  color: var(--brand);
+  width: 26px;
+  height: 26px;
+  margin-bottom: 6px;
+}
+.pf .pf-drop :is(img, video) {
+  max-height: 160px;
+  max-width: 100%;
+  border-radius: 8px;
+}
+.pf .pf-picker .pf-drop input[type='file'] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  height: 100%;
+  cursor: pointer;
+}
+.pf .pf-picker .pf-drop:is(:focus-within, :hover, [data-drag='true']),
+.pf .pf-asset[data-drag='true'] > button:first-child {
+  outline: 2px solid var(--brand);
+  background: var(--hover);
+}
+.pf .pf-picker .pf-processing {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  text-align: center;
+  font-size: 14px;
+  padding: 12px;
+}
+.pf .pf-picker .pf-assets-grid button {
+  padding: 6px;
+  font-size: 13px;
+  position: relative;
+}
+.pf .pf-picker .pf-assets-grid button[aria-pressed='true'] {
+  border-color: var(--brand);
+}
+.pf .pf-assets-grid button span {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pf .pf-assets-grid svg {
+  position: absolute;
+  right: 9px;
+  top: 9px;
+  border-radius: 100%;
+  background: var(--brand);
+  color: white;
+  padding: 2px;
+}
+.pf .pf-asset {
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+.pf .pf-asset > button:first-child {
+  border: 1px dashed #c7cfd8;
+  padding: 8px 10px;
+  gap: 12px;
+  line-height: 1.35;
+}
+.pf .pf-asset > button:first-child > svg {
+  width: 23px;
+  height: 23px;
+  color: var(--brand);
+}
+.pf .pf-asset > button:first-child small {
+  display: block;
+  color: var(--brand);
+  margin-top: 2px;
+}
+.pf .pf-asset > button:nth-child(2) {
+  border: none;
+  padding: 5px;
+}
+.pf .pf-asset > button > * {
+  pointer-events: none;
+}
+@media (max-width: 760px) {
+  .pf .pf-studio .pf-history {
+    padding: 0;
+    margin: 0;
+    border: none;
+  }
+  .pf .pf-studio .pf-history button {
+    width: 32px;
+  }
+  .pf .pf-fold-body .pf-control button {
+    min-height: 34px;
+  }
+  .pf .pf-properties .pf-fold-body :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+    font-size: 16px;
+  }
+}
+
+.pf .pf-properties .pf-entry {
+  padding: 6px;
+}
+.pf .pf-entry > .pf-row {
+  gap: 2px;
+  flex-wrap: nowrap;
+}
+.pf .pf-entry > .pf-row button {
+  padding: 6px;
+  border: 0;
+}
+.pf .pf-entry > .pf-row button:first-child {
+  flex: 1;
+  justify-content: start;
+  gap: 6px;
+  text-align: left;
+}
+.pf .pf-entry > .pf-row span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pf .pf-entry button[aria-expanded='false'] svg {
+  transform: rotate(-90deg);
+}
+.pf .pf-entry > .pf-stack {
+  padding: 8px 4px 4px;
 }
