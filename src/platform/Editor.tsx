@@ -53,7 +53,7 @@ export async function openEditor(root: HTMLElement, s: Store, saved?: Saved) {
   if (!product && !saved) throw Error('Этот товар больше недоступен. Перейдите в каталог компании.')
   const initial = !saved && start && product ? picked(s, product, params) : undefined
   const room = params.get('room')
-  const project = saved?.project || (room ? roomProject(s, room) : blankProject(site))
+  const project = saved?.project || (room ? roomProject(s, room, params) : blankProject(site))
   const validate = (p: Project) => checkProject(p, site.company, site.products, site.models, true)
   // A showroom tablet must not offer a previous visitor's saved room to the next customer.
   const salon = !saved && !site.preview && params.get('via') === 'salon' && params.get('tablet') === '1'

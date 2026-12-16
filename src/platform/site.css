@@ -1067,3 +1067,18 @@
     max-height: calc(90svh - 205px);
   }
 }
+
+.pf .pf-template > img {
+  width: 100%;
+  aspect-ratio: 3.8;
+  object-fit: cover;
+  border-radius: 14px;
+}
+.pf .pf-template ul {
+  margin: 0;
+  padding-left: 22px;
+  font-size: 14px;
+}
+.pf .pf-design-note p {
+  flex: 1 1 270px;
+}

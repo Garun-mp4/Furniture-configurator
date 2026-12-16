@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Box, ChevronRight, Pause, Play } from 'lucide-react'
 import { finishes, samples, type Sample } from '../rooms'
-import { configurator } from '../contact'
 
 const still = (id: Sample) => '/interiors/forma-' + id + '.webp'
 const sampleTime = { walnut: 0, ash: 6, sand: 8.35, graphite: 10.7 }
@@ -13,7 +12,23 @@ function source() {
   return '/interiors/showroom' + (matchMedia(mobile).matches ? '-mobile' : '') + '.mp4'
 }
 
-export function Hero({ covered }: { covered: boolean }) {
+export function Hero({
+  covered,
+  href,
+  title,
+  description,
+  button,
+  catalog = '#catalog',
+  sameTab,
+}: {
+  covered: boolean
+  href: (finish: Sample) => string
+  title?: string
+  description?: string
+  button?: string
+  catalog?: string
+  sameTab?: boolean
+}) {
   const video = useRef<HTMLVideoElement>(null)
   const meter = useRef<SVGCircleElement>(null)
   const [playing, playState] = useState(false)
@@ -107,27 +122,48 @@ export function Hero({ covered }: { covered: boolean }) {
     <section className="hero" aria-label="Мебель в интерьере">
       <div className="wrap pitch">
         <h1>
-          Корпусная мебель
-          <br />
-          на заказ
+          {title ?? (
+            <>
+              Корпусная мебель
+              <br />
+              на заказ
+            </>
+          )}
         </h1>
-        <p>Изготовим и&nbsp;установим шкафы, стеллажи, комоды и&nbsp;столы по&nbsp;вашим размерам.</p>
+        <p>
+          {description ?? (
+            <>Изготовим и&nbsp;установим шкафы, стеллажи, комоды и&nbsp;столы по&nbsp;вашим размерам.</>
+          )}
+        </p>
         <div className="actions">
           <a
             className="primary"
-            href={configurator + '?room=living&finish=' + finish}
-            target="_blank"
+            href={href(finish)}
+            target={sameTab ? undefined : '_blank'}
             rel="noopener noreferrer"
           >
             <Box />
-            Рассчитать в 3D
+            {button || 'Рассчитать в 3D'}
           </a>
-          <a className="more" href="#catalog">
-            <span>
-              Каталог<span className="suffix"> мебели</span>
-            </span>
-            <ChevronRight />
-          </a>
+          {catalog && (
+            <a
+              className="more"
+              href={catalog}
+              onClick={
+                sameTab
+                  ? (e) => {
+                      e.preventDefault()
+                      document.getElementById(catalog.slice(1))?.scrollIntoView()
+                    }
+                  : undefined
+              }
+            >
+              <span>
+                Каталог<span className="suffix"> мебели</span>
+              </span>
+              <ChevronRight />
+            </a>
+          )}
         </div>
       </div>
       <div className="cinema">

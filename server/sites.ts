@@ -1,3 +1,4 @@
+import { supported, showcaseNames } from '../src/platform/showcase'
 import { DB, ensure, decode, json, type Company } from './db'
 import { obviousBadUrl, verifyLinks } from './links'
 import { access, checkIdentity } from './access'
@@ -152,6 +153,8 @@ export function validateSite(
     !id || !!interiorUrl(id) || assets.some((a) => a.id === id && a.kind === 'image')
   if (![site.logo, site.icon, site.cover, ...site.products.map((p) => p.photo)].every(image))
     problem('Для логотипа, обложек и фото выберите изображения', 'site')
+  if (site.chat && site.secondChat && new URL(site.chat).hostname === new URL(site.secondChat).hostname)
+    problem('Укажите разные мессенджеры или оставьте одну ссылку', 'setup')
   const snapshot: Snapshot = { site, models, theme: c.theme }
   if (!site.products.length)
     problem('Добавьте хотя бы одно доступное изделие с проверенной ценой', 'catalog')
@@ -197,6 +200,11 @@ export function validateSite(
           (widget ? widget + ' · ' : '') + (b.title || b.kind) + ' · ' + s,
           widget ? 'domains' : 'site',
         )
+      if (b.showcase) {
+        if (widget || !Object.hasOwn(showcaseNames, b.kind)) issue('Этот макет доступен только на сайте')
+        if (!supported(b, site.products))
+          issue('Состав сцены изменился. Восстановите товары в настройках блока.')
+      }
       if (widget && b.kind === 'rooms') issue('Выберите комнату при подключении полного редактора')
       if (b.kind === 'atelier' && c.theme !== 'atelier') issue('Авторская тема не назначена')
       if (b.second) {
@@ -367,7 +375,15 @@ export function saveDraft(db: DB, c: Company, user: string, draft: Draft, revisi
   const prior = decode<Draft>(c.draft)
   if (!access(db, c).edit) {
     const fixed = (data: Draft) =>
-      draftSchema.parse({ ...data, phone: '', email: '', address: '', chat: '', notify: '' })
+      draftSchema.parse({
+        ...data,
+        phone: '',
+        email: '',
+        address: '',
+        chat: '',
+        secondChat: undefined,
+        notify: '',
+      })
     ensure(
       json(fixed(prior)) === json(fixed(draft)),
       'Доступно изменение контактов. Для остальных правок продлите подписку.',
@@ -636,6 +652,7 @@ export function siteRoutes(app: FastifyInstance, db: DB) {
         phone: draft.phone,
         address: draft.address,
         chat: draft.chat,
+        secondChat: draft.secondChat,
       })
       return { id: db.tx(() => publish(db, c, user.id, prev, null, true)) }
     }

@@ -37,6 +37,7 @@ const asset = z.string().regex(/^([a-f0-9]{32})?$/)
 // Built-in photos belong to the template, never to a company's media library.
 export const interiors = {
   living: 'Гостиная',
+  work: 'Рабочее место',
   desk: 'Кабинет',
   sleep: 'Спальня',
   detail: 'Детали мебели',
@@ -175,6 +176,7 @@ const sectionSchema = z.object({
   id: key,
   kind: z.enum(Object.keys(sectionLabels) as SectionKind[]),
   hidden: z.boolean(),
+  showcase: z.boolean().optional(),
   layout: z.enum(['classic', 'feature', 'compact']).optional(),
   look: z.enum(['plain', 'accent', 'split']),
   align: z.enum(['left', 'center', 'right']).optional(),
@@ -351,6 +353,10 @@ export function newWidget(extended = false): WidgetDesign {
 export function allBlocks(d: Draft) {
   return [...d.blocks, ...(d.widgets || []).flatMap((w) => w.blocks)]
 }
+const messenger = z
+  .string()
+  .max(150)
+  .regex(/^(?:https:\/\/(?:t\.me\/[\w]{5,64}|wa\.me\/\d{10,15}))?$/)
 export const draftSchema = z.object({
   launch: launchSchema.optional(),
   publishPage: z.boolean().optional(),
@@ -401,10 +407,9 @@ export const draftSchema = z.object({
     .max(20),
   experiment: z.enum(['off', 'form', 'configurator', 'split']),
   cta: text,
-  chat: z
-    .string()
-    .max(150)
-    .regex(/^(?:https:\/\/(?:t\.me\/[\w]{5,64}|wa\.me\/\d{10,15}))?$/),
+  contactCta: z.boolean().optional(),
+  chat: messenger,
+  secondChat: messenger.optional(),
 })
 export type Draft = z.infer<typeof draftSchema>
 export function startingSite(name: string, notify: string, launch: Launch = 'site'): Draft {

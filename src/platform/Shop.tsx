@@ -1,3 +1,5 @@
+import { ShowcaseBlock, ContactLinks } from './ShowcaseBlock'
+import { Modal as ContactDialog } from '../landing/ShowDialog'
 import { createRoot } from 'react-dom/client'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import {
@@ -586,6 +588,7 @@ function Hero({ s, p, b }: { s: Store; p: PublicProduct; b: Block }) {
 }
 export function Part({ b, s }: { b: Block; s: Store }) {
   const p = s.site.products.find((p) => p.id === b.products[0]) || s.site.products[0]
+  if (b.showcase) return <ShowcaseBlock b={b} s={s} />
   if (!p) return null
   if (
     s.design &&
@@ -656,24 +659,35 @@ export function Part({ b, s }: { b: Block; s: Store }) {
       )}
       {b.kind === 'contacts' && (
         <div className="pf-row pf-contacts">
-          <a href={'tel:' + s.site.phone}>
-            <Phone /> {s.site.phone}
-          </a>
-          <a href={'mailto:' + s.site.email}>
-            {b.layout === 'feature' && <Mail />}
-            {s.site.email}
-          </a>
+          {s.site.phone && (
+            <a href={'tel:' + s.site.phone}>
+              <Phone /> {s.site.phone}
+            </a>
+          )}
+          {s.site.email && (
+            <a href={'mailto:' + s.site.email}>
+              {b.layout === 'feature' && <Mail />}
+              {s.site.email}
+            </a>
+          )}
           {s.site.address && (
             <span>
               {b.layout === 'feature' && <MapPin />}
               {s.site.address}
             </span>
           )}
-          {s.site.chat && (
-            <a href={s.site.chat} rel="noopener noreferrer" target="_blank">
-              {b.layout === 'feature' && <MessageCircle />}
-              {labels(s).contact}
-            </a>
+          {[s.site.chat, s.site.secondChat].map(
+            (chat) =>
+              chat && (
+                <a key={chat} href={chat} rel="noopener noreferrer" target="_blank">
+                  {b.layout === 'feature' && <MessageCircle />}
+                  {s.site.secondChat
+                    ? chat.startsWith('https://wa.me/')
+                      ? 'WhatsApp'
+                      : 'Telegram'
+                    : labels(s).contact}
+                </a>
+              ),
           )}
         </div>
       )}
@@ -783,6 +797,9 @@ export function shopStyle(site: Showroom) {
 export function Shop({ store: s, canvas }: { store: Store; canvas?: CanvasControls }) {
   const site = s.site
   const [menu, toggle] = useState(false)
+  const [contacts, showContacts] = useState(false)
+  const contactCta =
+    site.contactCta && (site.phone || site.email || site.chat || site.secondChat || site.address)
   const fragment = !!s.widget
   const menuButton = useRef<HTMLButtonElement>(null)
   useEffect(() => {
@@ -824,6 +841,7 @@ export function Shop({ store: s, canvas }: { store: Store; canvas?: CanvasContro
         'pf pf-shop ' + (canvas ? 'pf-canvas ' : '') + (site.theme === 'atelier' ? 'pf-atelier' : '')
       }
       data-widget={fragment}
+      data-base={site.contactCta}
       style={style}
     >
       {site.preview && !canvas && (window.self === window.top || site.examples) && (
@@ -847,7 +865,11 @@ export function Shop({ store: s, canvas }: { store: Store; canvas?: CanvasContro
         >
           <div className="pf-row between">
             <a className="pf-shop-brand" href={s.key ? '/preview#' + s.key : home}>
-              {site.logo && <img alt="" src={s.media(site.logo)} />}
+              {site.logo ? (
+                <img alt="" src={s.media(site.logo)} />
+              ) : (
+                site.contactCta && <img alt="" src="/mark.svg" />
+              )}
               {site.name}
             </a>
             <nav id="shop-menu" data-open={menu}>
@@ -869,9 +891,21 @@ export function Shop({ store: s, canvas }: { store: Store; canvas?: CanvasContro
                   </a>
                 ))}
             </nav>
-            <a className="pf-btn pf-primary" href={editorUrl(s)}>
-              {site.cta}
-            </a>
+            {contactCta ? (
+              <button
+                className="pf-btn pf-primary"
+                onClick={() => {
+                  toggle(false)
+                  showContacts(true)
+                }}
+              >
+                {site.cta} <ArrowUpRight />
+              </button>
+            ) : (
+              <a className="pf-btn pf-primary" href={editorUrl(s)}>
+                {site.contactCta ? 'Открыть в 3D' : site.cta}
+              </a>
+            )}
             <button
               ref={menuButton}
               aria-controls="shop-menu"
@@ -884,6 +918,14 @@ export function Shop({ store: s, canvas }: { store: Store; canvas?: CanvasContro
             </button>
           </div>
         </header>
+      )}
+      {contacts && (
+        <div className="pf-showcase">
+          <ContactDialog kind="contact-modal" close={() => showContacts(false)}>
+            <h2 id="modal-title">Связаться с нами</h2>
+            <ContactLinks site={site} />
+          </ContactDialog>
+        </div>
       )}
       <main>
         {policy || page ? (
@@ -898,6 +940,7 @@ export function Shop({ store: s, canvas }: { store: Store; canvas?: CanvasContro
               key={b.id}
               id={b.id}
               data-kind={b.kind}
+              data-showcase={b.showcase}
               data-layout={b.layout}
               data-look={b.look}
               data-align={b.align}
@@ -943,7 +986,7 @@ export function Shop({ store: s, canvas }: { store: Store; canvas?: CanvasContro
         >
           <div className="pf-row between">
             <strong>{site.name}</strong>
-            <a href={'tel:' + site.phone}>{site.phone}</a>
+            {site.phone && <a href={'tel:' + site.phone}>{site.phone}</a>}
             <a href={s.key ? '/preview?page=privacy#' + s.key : s.base + '/privacy'}>
               {labels(s).privacy}
             </a>

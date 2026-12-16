@@ -1,3 +1,4 @@
+import { showcaseBlock, showcaseNames, type ShowcaseKind } from './showcase'
 import { useState, useLayoutEffect, useRef, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -261,6 +262,7 @@ function Thumbnail({ block, store }: { block: Block; store: Store }) {
             <main>
               <section
                 data-kind={kind}
+                data-showcase={b.showcase}
                 data-layout={layout}
                 data-look={b.look}
                 data-paint={!!(b.background || layoutColors(b))}
@@ -285,13 +287,38 @@ function variants(kind: SectionKind) {
 }
 export function Library({
   store,
+  showcase,
   close,
   add,
 }: {
   store: Store
+  showcase?: boolean
   close: () => void
   add: (b: Block) => void
 }) {
+  const count = (kind: SectionKind) =>
+    variants(kind).length + Number(!!showcase && Object.hasOwn(showcaseNames, kind))
+  const options = (kind: SectionKind) => {
+    const standard = variants(kind).map(({ layout, model }) => ({
+      id: model ? '3d' : layout,
+      block: preset(kind, layout, model),
+      name: model ? 'Живая модель' : formats[kind][layout][0],
+      why: model ? 'На первом экране можно вращать мебель и менять отделку.' : formats[kind][layout][1],
+    }))
+    if (showcase && Object.hasOwn(showcaseNames, kind)) {
+      const key = kind as ShowcaseKind
+      standard.push({
+        id: 'showcase',
+        block: showcaseBlock(key),
+        name: showcaseNames[key],
+        why:
+          kind === 'hero'
+            ? 'Четыре отделки. В 3D откроется гостиная из ролика в выбранном цвете.'
+            : 'Из базового сайта · ' + library[kind][1],
+      })
+    }
+    return standard
+  }
   const [category, choose] = useState<SectionKind | 'all'>()
   const kinds = (Object.keys(library) as SectionKind[]).filter(
     (k) => (k !== 'atelier' || store.site.theme === 'atelier') && (!store.widget || k !== 'rooms'),
@@ -320,7 +347,7 @@ export function Library({
               <strong>
                 Все блоки{' '}
                 <span className="pf-pattern-count">
-                  {kinds.reduce((total, k) => total + variants(k).length, 0)}
+                  {kinds.reduce((total, k) => total + count(k), 0)}
                 </span>
               </strong>
               <small>Посмотреть все макеты</small>
@@ -337,8 +364,7 @@ export function Library({
                 >
                   <Icon />
                   <strong>
-                    {sectionLabels[kind]}{' '}
-                    <span className="pf-pattern-count">{variants(kind).length}</span>
+                    {sectionLabels[kind]} <span className="pf-pattern-count">{count(kind)}</span>
                   </strong>
                   <small>{detail}</small>
                 </button>
@@ -358,22 +384,18 @@ export function Library({
                 Категории
               </button>
               <strong>{category === 'all' ? 'Все блоки' : sectionLabels[category]}</strong>
-              <small>Фото из макетов можно заменить</small>
+              <small>Выберите макет для вставки</small>
             </div>
             <div className="pf-pattern-scroll" key={category}>
               {(category === 'all' ? kinds : [category]).map((kind) => (
                 <section key={kind}>
                   {category === 'all' && <h3>{sectionLabels[kind]}</h3>}
                   <div className="pf-choices">
-                    {variants(kind).map(({ layout, model }) => {
-                      const block = preset(kind, layout, model)
-                      const [name, why] = model
-                        ? ['Живая модель', 'На первом экране можно вращать мебель и менять отделку.']
-                        : formats[kind][layout]
+                    {options(kind).map(({ id, block, name, why }) => {
                       return (
                         <button
                           className="pf-tile"
-                          key={model ? '3d' : layout}
+                          key={id}
                           aria-label={'Добавить · ' + name}
                           onClick={() => add(block)}
                         >

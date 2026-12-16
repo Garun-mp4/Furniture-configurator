@@ -1,5 +1,5 @@
 /* Catalog */
-#catalog {
+.catalog {
   padding-top: clamp(54px, 5.1vw, 90px);
 }
 .collection {
@@ -452,22 +452,8 @@
   animation: ripple 2.8s 0.8s 2 backwards;
   opacity: 0;
 }
-@keyframes ripple {
-  0% {
-    opacity: 0;
-    scale: 0.85;
-  }
-  20% {
-    opacity: 0.68;
-  }
-  70%,
-  100% {
-    opacity: 0;
-    scale: 1.65;
-  }
-}
 /* Order */
-#process {
+.process {
   background: var(--fog);
 }
 .order {
@@ -595,7 +581,7 @@ details p {
   align-self: start;
 }
 /* Questions and contacts */
-#faq {
+.faq {
   display: grid;
   grid-template-columns: 36% 58%;
   justify-content: space-between;
@@ -606,7 +592,7 @@ details p {
 .questions {
   grid-area: 1/2/3/3;
 }
-#faq button {
+.faq button {
   justify-self: start;
 }
 summary {
@@ -929,7 +915,7 @@ details[open] svg {
     min-height: 4.26em;
   }
   .order,
-  #faq {
+  .faq {
     display: flex;
     flex-direction: column;
     align-items: start;

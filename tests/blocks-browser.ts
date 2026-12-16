@@ -78,6 +78,8 @@ try {
           name,
         )
       await choice.click()
+      if (await p.getByRole('dialog', { name: 'Товары для сцены' }).isVisible())
+        await button('Применить').click()
       assert.equal(await selected.getAttribute('data-kind'), kind)
       assert.deepEqual(await images(selected), expected, name)
       assert.deepEqual(await selected.locator(content).allTextContents(), copy, name)
@@ -89,7 +91,7 @@ try {
       if (name !== variants.at(-1)) await button(category).click()
     }
   }
-  assert.equal(total, 43)
+  assert.equal(total, 50)
   await button('Закрыть').click()
   await canvas.getByRole('button', { name: 'Изменить блок 1 · Первый экран' }).click()
   await open()

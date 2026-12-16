@@ -188,11 +188,13 @@ function CanvasOverlay({
   const field = useRef<HTMLTextAreaElement>(null)
   const [editing, edit] = useState<'title' | 'subtitle'>()
   const [drag, highlight] = useState(false)
-  const hero = b.kind === 'hero'
-  const media = !b.hidden && !['catalog', 'categories', 'try', 'faq'].includes(b.kind)
+  const hero = !b.showcase && b.kind === 'hero'
+  const media = !b.showcase && !b.hidden && !['catalog', 'categories', 'try', 'faq'].includes(b.kind)
   function find(key: 'title' | 'subtitle') {
     const section = button.current!.parentElement!
-    return section.querySelector<HTMLElement>(key === 'title' ? 'h1,h2' : '.pf-stack > p')
+    return section.querySelector<HTMLElement>(
+      key === 'title' ? 'h1,h2' : '.pf-stack > p,.pitch > p,.bottom .wrap > p,.studio-title > p',
+    )
   }
   useLayoutEffect(() => {
     if (!editing) return

@@ -1,3 +1,4 @@
+import { prepareShowcase, supported, showcaseNames, type ShowcaseKind } from './showcase'
 import { useRef, useState, type ReactNode } from 'react'
 import {
   ArrowDown,
@@ -56,6 +57,7 @@ export type Designer = Pick<Workplace, 'path' | 'draft' | 'edit' | 'go'> & {
   preview?: (data?: Partial<Designer['draft']>) => void
 }
 export function Site({ w }: { w: Workplace }) {
+  const [base, build] = useState(false)
   return (
     <>
       <div className="pf-row between pf-design-note">
@@ -64,13 +66,21 @@ export function Site({ w }: { w: Workplace }) {
           текст, чтобы изменить его. Фото или видео можно перетащить на обложку.
         </p>
         <div className="pf-row">
+          <button disabled={w.busy || !w.data.access.edit} onClick={() => build(true)}>
+            <Layers />
+            Собрать базовый сайт
+          </button>
           <Preview w={w} target="site" />
           <button onClick={() => document.getElementById('publish')?.scrollIntoView()}>
             К публикации
           </button>
         </div>
       </div>
-      <Design w={{ ...w, theme: w.data.company.theme, canUpload: w.data.access.upload }} />
+      <Design
+        base={base}
+        closeBase={() => build(false)}
+        w={{ ...w, theme: w.data.company.theme, canUpload: w.data.access.upload }}
+      />
       <div id="publish">
         <Publish compact w={w} />
       </div>
@@ -106,6 +116,12 @@ function BrandFields({ w }: { w: Designer }) {
             on={(icon) => w.edit({ icon })}
           />
         </div>
+        <Check
+          checked={!!d.contactCta}
+          on={(contactCta) => w.edit({ contactCta, cta: contactCta ? 'Связаться' : 'Открыть в 3D' })}
+        >
+          Кнопка в шапке открывает контакты
+        </Check>
       </Group>
       <Group label="Шрифт и цвета" expanded>
         <div
@@ -280,8 +296,17 @@ function Pages({ w }: { w: Designer }) {
     </>
   )
 }
-export function Design({ w: source }: { w: Designer }) {
-  const { w, sample, undo, redo, removed } = useDesignHistory(source)
+export function Design({
+  w: source,
+  base,
+  closeBase,
+}: {
+  w: Designer
+  base?: boolean
+  closeBase?: () => void
+}) {
+  const [pending, confirmBlock] = useState<{ block: Block; position: number; repair?: boolean }>()
+  const { w, sample, undo, redo, removed, rebuilt } = useDesignHistory(source)
   const store = useCanvasStore(sample ? { ...w, draft: { ...w.draft, ...sample } } : w)
   const [asset, request] = useState<{ id: string; kind: 'image' | 'video'; file?: File }>()
   const [mode, show] = useState('blocks')
@@ -319,6 +344,15 @@ export function Design({ w: source }: { w: Designer }) {
     set(copy)
     insert(undefined)
     jump(b.id)
+  }
+  function applyTemplate(plan: ReturnType<typeof prepareShowcase>) {
+    const blocks = pending ? rows.slice() : plan.blocks
+    if (pending) blocks.splice(pending.position, pending.repair ? 1 : 0, plan.blocks[0])
+    w.edit({ ...plan.patch, blocks })
+    insert(undefined)
+    confirmBlock(undefined)
+    closeBase?.()
+    jump(plan.blocks[0].id)
   }
   function remove(key: string) {
     const index = rows.findIndex((x) => x.id === key)
@@ -402,6 +436,11 @@ export function Design({ w: source }: { w: Designer }) {
           </button>
         </div>
       </div>
+      {rebuilt && !order && (
+        <div className="pf-removed" role="status">
+          Базовый сайт собран в черновике <button onClick={undo}>Отменить сборку</button>
+        </div>
+      )}
       {removed && !order && (
         <div className="pf-removed" role="status">
           Блок удалён{' '}
@@ -491,7 +530,12 @@ export function Design({ w: source }: { w: Designer }) {
                     <Trash2 />
                   </button>
                 </div>
-                <BlockSettings w={w} b={withCover(current, store.site.products)} patch={patch} />
+                <BlockSettings
+                  repair={() => confirmBlock({ block: current, position: i, repair: true })}
+                  w={w}
+                  b={withCover(current, store.site.products)}
+                  patch={patch}
+                />
               </>
             ) : (
               <button onClick={() => insert(0)}>Выбрать первый блок</button>
@@ -535,8 +579,29 @@ export function Design({ w: source }: { w: Designer }) {
           }}
         />
       )}
-      {at !== undefined && (
-        <Library store={store} close={() => insert(undefined)} add={(b) => create(b, at)} />
+      {(base || pending) && (
+        <TemplateDialog
+          w={w}
+          pending={pending?.block}
+          apply={applyTemplate}
+          close={() => {
+            closeBase?.()
+            confirmBlock(undefined)
+          }}
+        />
+      )}
+      {at !== undefined && !pending && (
+        <Library
+          store={store}
+          showcase={!!closeBase}
+          close={() => insert(undefined)}
+          add={(b) => {
+            if (!b.showcase) return create(b, at)
+            const plan = prepareShowcase(w.draft, b)
+            if (plan.added.length) confirmBlock({ block: b, position: at })
+            else create(plan.blocks[0], at)
+          }}
+        />
       )}
       {order && (
         <Modal title="Блоки страницы" close={() => reorder(false)}>
@@ -1022,7 +1087,7 @@ function frameTime(b: Block, video: HTMLVideoElement | null) {
   const end = video?.duration && Number.isFinite(video.duration) ? video.duration : 600
   return Math.max(0, Math.floor(Math.min(end - 0.01, next) * 100) / 100)
 }
-function BlockSettings({ w, b, patch }: Settings) {
+function BlockSettings({ w, b, patch, repair }: Settings & { repair: () => void }) {
   const products = w.draft.products.filter((p) => p.status === 'available')
   const [query, filter] = useState('')
   const shown = products.filter((p) =>
@@ -1052,6 +1117,7 @@ function BlockSettings({ w, b, patch }: Settings) {
   const updateProduct = (id: string) =>
     patch({ products: id ? [id] : [], width: 0, finish: undefined, variant: undefined, frames: [] })
   const variant = product?.variants.find((v) => v.id === b.variant)
+  if (b.showcase) return <ShowcaseSettings w={w} b={b} patch={patch} repair={repair} />
   return (
     <section className="pf-block-settings">
       {b.hidden && (
@@ -1546,5 +1612,145 @@ function Entries({ w, b, patch }: Settings) {
         {room ? 'Добавить метку' : 'Добавить карточку'}
       </button>
     </>
+  )
+}
+
+function TemplateDialog({
+  w,
+  pending,
+  apply,
+  close,
+}: {
+  w: Designer
+  pending?: Block
+  apply: (plan: ReturnType<typeof prepareShowcase>) => void
+  close: () => void
+}) {
+  const plan = prepareShowcase(w.draft, pending)
+  const full = (plan.patch.products?.length || 0) > 300
+  return (
+    <Modal title={pending ? 'Товары для сцены' : 'Собрать базовый сайт?'} close={close}>
+      <div className="pf-stack pf-template">
+        {!pending && <img src="/interiors/forma-walnut.webp" alt="Гостиная со шкафом из ролика" />}
+        {!pending && (
+          <>
+            <strong>
+              Видео с четырьмя отделками, каталог, примерка шкафа, интерьеры, этапы заказа, вопросы и
+              контакты.
+            </strong>
+            <p>
+              Заменим блоки главной страницы, шрифт, цвета и кнопку в шапке черновика. Остальные
+              страницы, логотип, товары и контакты компании сохранятся. Изменения можно отменить в
+              редакторе.
+            </p>
+          </>
+        )}
+        {!!plan.added.length && (
+          <div className="pf-stack">
+            <strong>Добавим в каталог для расчёта</strong>
+            <ul>
+              {plan.added.map((p) => (
+                <li key={p.sku}>
+                  {p.name} · {p.sku}
+                </li>
+              ))}
+            </ul>
+            <p>
+              {plan.patch.tariff
+                ? 'Для расчёта добавим демонстрационные тарифы.'
+                : 'Стоимость рассчитаем по вашему прайсу.'}{' '}
+              Проверьте цены перед публикацией.
+            </p>
+          </div>
+        )}
+        {full && (
+          <p className="pf-red">
+            В каталоге может быть до 300 товаров. Освободите место для новых позиций.
+          </p>
+        )}
+        <small>Опубликованный сайт пока не изменится.</small>
+        <div className="pf-row">
+          <button disabled={full} className="pf-primary" onClick={() => apply(plan)}>
+            {pending ? 'Применить' : 'Собрать в черновике'}
+          </button>
+          <button onClick={close}>Отмена</button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+function ShowcaseSettings({ w, b, patch, repair }: Settings & { repair: () => void }) {
+  return (
+    <section className="pf-block-settings">
+      <div className="pf-fold-body">
+        <strong>{showcaseNames[b.kind as ShowcaseKind]}</strong>
+        {b.hidden && <button onClick={() => patch({ hidden: false })}>Скрыт на сайте · Показать</button>}
+        {b.kind === 'hero' && (
+          <small>
+            Ролик связан с отделками и 3D-сценой. В предпросмотре выберите цвет и нажмите «{b.button}».
+            Для своего видео добавьте обычную обложку.
+          </small>
+        )}
+        {b.kind === 'contacts' && (
+          <button onClick={() => w.go('setup')}>Заполнить контакты компании</button>
+        )}
+        {!supported(b, w.draft.products) && (
+          <>
+            <small className="pf-red">Товары или отделки недоступны.</small>
+            <button onClick={repair}>Восстановить товары для сцены</button>
+          </>
+        )}
+        <Field
+          label="Заголовок секции"
+          maxLength={160}
+          value={b.title}
+          on={(title) => patch({ title })}
+        />
+        {['hero', 'try', 'contacts'].includes(b.kind) && (
+          <Text
+            label="Описание секции"
+            rows={3}
+            value={b.subtitle}
+            on={(subtitle) => patch({ subtitle })}
+          />
+        )}
+        {b.kind !== 'contacts' && (
+          <Field
+            label="Подпись кнопки"
+            maxLength={36}
+            value={b.button}
+            on={(button) => patch({ button })}
+          />
+        )}
+        <Field
+          label="Ссылка в меню"
+          placeholder="Без пункта меню"
+          value={b.menu}
+          maxLength={20}
+          on={(menu) => patch({ menu })}
+        />
+      </div>
+      {b.kind === 'faq' ? (
+        <Group label="Вопросы и ответы" expanded>
+          <Entries b={b} w={w} patch={patch} />
+        </Group>
+      ) : (
+        b.entries.map((e, i) => {
+          const change = (data: Partial<typeof e>) =>
+            patch({ entries: b.entries.map((v, j) => (i === j ? { ...v, ...data } : v)) })
+          return (
+            <Group key={i} label={i + 1 + ' · ' + e.label}>
+              <Field label="Подпись" maxLength={160} value={e.label} on={(label) => change({ label })} />
+              <Text
+                label="Описание"
+                value={e.description}
+                on={(description) => change({ description })}
+              />
+            </Group>
+          )
+        })
+      )}
+    </section>
   )
 }

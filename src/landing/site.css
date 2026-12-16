@@ -425,24 +425,6 @@ nav a[aria-current]::after {
   margin-bottom: clamp(28px, 2.7vw, 44px);
   gap: 10px;
 }
-@keyframes appear {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-@keyframes arrive {
-  from {
-    opacity: 0.08;
-    translate: 0 22px;
-  }
-  to {
-    opacity: 1;
-    translate: 0 0;
-  }
-}
 @media (prefers-reduced-motion: no-preference) {
   .entered:not([data-enter='group']),
   [data-enter='group'].entered > * {

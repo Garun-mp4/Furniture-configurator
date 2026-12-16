@@ -1,3 +1,4 @@
+import { showcaseProject } from './showcase'
 import { api } from './api'
 import { normalize, catalog, resizeSections, capacity, family, isRack } from '../core/catalog'
 import { type Finish, type Project, type Item } from '../core/model'
@@ -90,7 +91,9 @@ export function picked(s: Store, p: PublicProduct, params: URLSearchParams) {
   }
   return checkItem(normalize(item), p, s.site.models)
 }
-export function roomProject(s: Store, id: string) {
+export function roomProject(s: Store, id: string, params = new URLSearchParams()) {
+  const scene = s.site.blocks.find((x) => x.showcase && x.id === id)
+  if (scene) return showcaseProject(s.site, scene, params)
   const block = s.site.blocks.find((x) => x.kind === 'rooms' && x.id === id)
   if (!block) throw Error('Комната больше недоступна')
   return roomWith(

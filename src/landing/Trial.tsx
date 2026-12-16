@@ -4,11 +4,18 @@ import { trialCabinet, trialRange } from '../core/trial'
 import { cost } from '../core/price'
 import { fmt, rub } from '../core/model'
 import { samples, finishes, type Sample } from '../rooms'
-import { configurator } from '../contact'
+import type { ReactNode } from 'react'
 import { mountPreview } from './viewer'
 
 const { min, max, step, initial } = trialRange
-export default function Trial() {
+export type TrialProps = {
+  id: string
+  href: (finish: Sample, width: number) => string
+  price?: (finish: Sample, width: number) => ReactNode
+  button?: string
+  design?: boolean
+}
+export default function Trial({ href, price, button, design, id }: TrialProps) {
   const [width, resize] = useState(initial)
   const [finish, select] = useState<Sample>('ash')
   const [open, toggle] = useState(false)
@@ -19,6 +26,7 @@ export default function Trial() {
   const rule = useRef<HTMLDivElement>(null)
   const from = useRef(0)
   useEffect(() => {
+    if (design) return
     const el = canvas.current!
     function lost() {
       preview.current?.dispose()
@@ -35,7 +43,7 @@ export default function Trial() {
       el.removeEventListener('webglcontextlost', lost)
       preview.current?.dispose()
     }
-  }, [])
+  }, [design])
   useEffect(() => preview.current?.update(model, open), [model, open])
   return (
     <>
@@ -68,7 +76,9 @@ export default function Trial() {
           </div>
           {state !== 'ready' && (
             <div className="fallback" role="status">
-              {state === 'failed' ? (
+              {design ? (
+                <img src="/models/swing.webp" alt="Пример распашного шкафа" />
+              ) : state === 'failed' ? (
                 <>
                   <img src="/models/swing.webp" alt="Пример распашного шкафа" />
                   Для просмотра в 3D нужен WebGL 2. Расчёт доступен.
@@ -96,13 +106,13 @@ export default function Trial() {
         )}
       </div>
       <div className="adjust">
-        <label htmlFor="trial-width">
+        <label htmlFor={id}>
           Ширина <strong>{fmt(width)} мм</strong>
         </label>
         <div className="width-slider">
           <div style={{ width: (100 * (width - min)) / (max - min) + '%' }} />
           <input
-            id="trial-width"
+            id={id}
             type="range"
             min={min}
             max={max}
@@ -131,15 +141,15 @@ export default function Trial() {
         <div className="trial-cost">
           <div>
             <small>Предварительно</small>
-            <output htmlFor="trial-width">{rub(cost(model).total)}</output>
+            <output htmlFor={id}>{price ? price(finish, width) : rub(cost(model).total)}</output>
           </div>
           <a
             className="primary"
-            href={configurator + '?room=cabinet&finish=' + finish + '&width=' + width}
-            target="_blank"
+            href={href(finish, width)}
+            target={price ? undefined : '_blank'}
             rel="noopener noreferrer"
           >
-            В конфигуратор <ArrowUpRight />
+            {button || 'В конфигуратор'} <ArrowUpRight />
           </a>
         </div>
       </div>

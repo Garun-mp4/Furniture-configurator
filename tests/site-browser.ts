@@ -87,7 +87,7 @@ try {
   await checkCards('.pf-pattern-categories button')
   await click('Все блоки')
   await checkCards('.pf-choices button')
-  assert.equal(await page.locator('.pf-choices button').count(), 40)
+  assert.equal(await page.locator('.pf-choices button').count(), 47)
   await click('Категории')
   await click('Первый экран')
   await page.frameLocator('.pf-mini iframe').first().locator('img').waitFor()

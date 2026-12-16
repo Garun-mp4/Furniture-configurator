@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, Suspense, lazy } from 'react'
 import { Box, Layers3, Scan, ArrowUpRight, PanelsTopLeft, ZoomIn, ZoomOut } from 'lucide-react'
-import { configurator } from '../contact'
+import type { TrialProps } from './Trial'
 const Trial = lazy(() => import('./Trial'))
 
 const previews = [
@@ -14,7 +14,17 @@ const previews = [
   ],
 ] as const
 
-export function Studio({ tour }: { tour: () => void }) {
+export function Studio({
+  tour,
+  trial,
+  heading,
+  description,
+}: {
+  tour: () => void
+  trial: TrialProps
+  heading?: string
+  description?: string
+}) {
   const section = useRef<HTMLElement>(null)
   const [load, mount] = useState(false)
   useEffect(() => {
@@ -42,18 +52,22 @@ export function Studio({ tour }: { tour: () => void }) {
   )
   const title = (
     <div className="studio-title" data-enter="">
-      <h2>Примерьте шкаф в&nbsp;3D</h2>
+      <h2>{heading ?? <>Примерьте шкаф в&nbsp;3D</>}</h2>
       <p>
-        Поверните шкаф, подберите ширину и&nbsp;отделку. В&nbsp;конфигураторе можно изменить наполнение
-        и&nbsp;расставить остальную мебель.
+        {description ?? (
+          <>
+            Поверните шкаф, подберите ширину и&nbsp;отделку. В&nbsp;конфигураторе можно изменить
+            наполнение и&nbsp;расставить остальную мебель.
+          </>
+        )}
       </p>
     </div>
   )
   return (
-    <section id="studio" ref={section} className="studio">
+    <section id={trial.price ? undefined : 'studio'} ref={section} className="studio">
       <div className="wrap trial">
         {title}
-        <Suspense fallback={waiting}>{load ? <Trial /> : waiting}</Suspense>
+        <Suspense fallback={waiting}>{load || trial.design ? <Trial {...trial} /> : waiting}</Suspense>
         <button className="tour more" onClick={tour}>
           Обзор конфигуратора <PanelsTopLeft />
         </button>
@@ -62,7 +76,7 @@ export function Studio({ tour }: { tour: () => void }) {
   )
 }
 
-export function Tour() {
+export function Tour({ href, sameTab }: { href: string; sameTab?: boolean }) {
   const [view, setView] = useState(1)
   const [zoom, setZoom] = useState(false)
   const scroll = useRef<HTMLButtonElement>(null)
@@ -95,7 +109,12 @@ export function Tour() {
       </div>
       <div className="tour-summary">
         <p aria-live="polite">{caption}</p>
-        <a className="primary" href={configurator} target="_blank" rel="noopener noreferrer">
+        <a
+          className="primary"
+          href={href}
+          target={sameTab ? undefined : '_blank'}
+          rel="noopener noreferrer"
+        >
           Открыть конфигуратор <ArrowUpRight />
         </a>
       </div>

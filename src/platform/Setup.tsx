@@ -431,6 +431,18 @@ export function Setup({ w, initialStep = 0 }: { w: Workplace; initialStep?: numb
             placeholder="https://t.me/…"
             help="Необязательно. После регистрации обращения можно открыть чат."
           />
+          {(d.chat || d.secondChat) && (
+            <Field
+              label="Второй мессенджер на сайте"
+              value={d.secondChat || ''}
+              on={(secondChat) => w.edit({ secondChat })}
+              maxLength={150}
+              pattern="https://(?:t\.me/\w{5,64}|wa\.me/\d{10,15})"
+              patternHint="Укажите ссылку Telegram или WhatsApp"
+              placeholder={d.chat.startsWith('https://t.me/') ? 'https://wa.me/…' : 'https://t.me/…'}
+              help="Чтобы показать оба мессенджера, укажите здесь ссылку на второй чат."
+            />
+          )}
           <div className="pf-row">
             <button onClick={() => w.go('account')}>Подтвердить контакты</button>
             <button onClick={() => w.go('site')}>Логотип и оформление</button>

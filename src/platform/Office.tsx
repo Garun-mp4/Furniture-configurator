@@ -236,7 +236,9 @@ function Workspace({
     if (
       data &&
       !data.access.edit &&
-      Object.keys(patch).some((k) => !['phone', 'email', 'address', 'chat', 'notify'].includes(k))
+      Object.keys(patch).some(
+        (k) => !['phone', 'email', 'address', 'chat', 'secondChat', 'notify'].includes(k),
+      )
     ) {
       setError(
         'Сейчас можно обновить контакты или снять сайт с публикации. Остальные изменения требуют активного доступа.',
@@ -268,7 +270,7 @@ function Workspace({
   const company = data.company
   // Older servers strip unrecognized section fields when saving a draft.
   if (
-    (!company.blockLayouts && (tab === 'site' || tab === 'domains')) ||
+    ((!company.blockLayouts || !company.showcaseBlocks) && (tab === 'site' || tab === 'domains')) ||
     typeof company.pageLive !== 'boolean'
   )
     return (

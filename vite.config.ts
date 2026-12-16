@@ -1,7 +1,26 @@
 import { defineConfig } from 'vite'
 import sharp from 'sharp'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 export default defineConfig({
   plugins: [
+    {
+      // Share the landing CSS with individual storefront blocks without styling the CRM,
+      // neighbouring blocks or the editor controls. Keep it in the main platform stylesheet.
+      name: 'scoped-showcase',
+      enforce: 'pre',
+      transform(css, id) {
+        if (!id.endsWith('/src/platform/showcase.css')) return
+        const shared = ['site', 'sections', 'dialog']
+          .map((name) => {
+            const path = resolve('src/landing', name + '.css')
+            this.addWatchFile(path)
+            return readFileSync(path, 'utf8').replaceAll(':root', '&')
+          })
+          .join('\n')
+        return css.replace('/* landing */', shared)
+      },
+    },
     {
       name: 'responsive-business-cover',
       apply: 'build',

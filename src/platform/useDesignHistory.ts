@@ -50,10 +50,14 @@ export function useDesignHistory(source: Designer) {
     source.edit(redo ? change.after : change.before)
   }
   const last = past.at(-1)
-  const removed = last?.before.blocks?.find(
-    (b) => last.after.blocks && !last.after.blocks.some((row) => row.id === b.id),
-  )
+  const rebuilt = !!last?.after.contactCta && !!last.after.blocks
+  const removed =
+    !rebuilt &&
+    last?.before.blocks?.find(
+      (b) => last.after.blocks && !last.after.blocks.some((row) => row.id === b.id),
+    )
   return {
+    rebuilt,
     removed,
     w,
     sample,

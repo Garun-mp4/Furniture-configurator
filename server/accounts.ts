@@ -569,6 +569,7 @@ function companyDashboard(db: DB, req: FastifyRequest) {
       review: c.review,
       published: c.published,
       blockLayouts: true,
+      showcaseBlocks: true,
       pageLive: !!c.published && release(db, c).site.publishPage !== false,
       timezone: draft.timezone,
       theme: c.theme,

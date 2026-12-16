@@ -95,6 +95,7 @@ export type Dash = {
     published: number | null
     pageLive: boolean
     blockLayouts: boolean
+    showcaseBlocks: boolean
     timezone: string
     theme: string
     paidUntil: number
