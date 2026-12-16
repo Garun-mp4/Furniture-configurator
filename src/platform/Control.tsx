@@ -1,5 +1,5 @@
 import { Meter, percent, Breakdown, Trend } from './Dashboard'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, useRef, type RefObject, type ReactNode } from 'react'
 import {
   Building2,
   ChartPie,
@@ -562,6 +562,7 @@ function Directory(p: Props & { filter: string }) {
 
 export type PanelProps = Props
 export function Decision({
+  fields,
   p,
   title,
   children,
@@ -573,6 +574,7 @@ export function Decision({
   effect,
 }: {
   p: Props
+  fields?: RefObject<HTMLFormElement | null>
   title: string
   children?: ReactNode
   path: string
@@ -616,7 +618,13 @@ export function Decision({
   }
   return (
     <>
-      <button disabled={disabled} onClick={() => show(true)}>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => {
+          if (!fields || fields.current?.reportValidity()) show(true)
+        }}
+      >
         {title}
       </button>
       {open && (
@@ -1009,6 +1017,7 @@ function CompanyPage(p: Props & { c: Company }) {
 }
 function Manage(p: Props & { c: Company }) {
   const { c } = p
+  const fields = useRef<HTMLFormElement>(null)
   const actions: Record<string, [string, string, string?]> = {
     ...(c.blocked
       ? {
@@ -1068,6 +1077,11 @@ function Manage(p: Props & { c: Company }) {
   const [action, choose] = useState(''),
     [value, enter] = useState(0)
   const selected = actions[action]
+  const limits: Record<string, [number, number]> = {
+    bonus: [1, 100],
+    extend: [1, 366],
+    discount: [0, 90],
+  }
   return (
     <section className="pf-card pf-stack">
       <h2>Управление доступом</h2>
@@ -1099,11 +1113,22 @@ function Manage(p: Props & { c: Company }) {
               )}
             />
           ) : (
-            <Field label={selected[2]} type="number" min={0} value={value} on={(s) => enter(+s)} />
+            <form key={action} ref={fields} onSubmit={submit(() => {})}>
+              <Field
+                label={selected[2]}
+                type="number"
+                required
+                min={limits[action][0]}
+                max={limits[action][1]}
+                value={value}
+                on={(s) => enter(+s)}
+              />
+            </form>
           ))}
         {selected && (
           <Decision
             key={action}
+            fields={limits[action] ? fields : undefined}
             p={p}
             title={selected[0]}
             path="manage"
@@ -1118,18 +1143,19 @@ function Manage(p: Props & { c: Company }) {
 }
 
 const variables = {
-  quota: 'Мест в тесте',
-  disputeHours: 'Спор, часы',
-  graceDays: 'Льгота, дни',
-  storageMb: 'Хранилище, МБ',
-  modelsPerDay: 'Моделей в сутки',
-  smsPerDay: 'SMS в сутки',
-  otpMinutes: 'Срок кода, минуты',
-  attempts: 'Попыток ввода',
-  retentionDays: 'Рабочие данные, дни',
-}
+  quota: ['Мест в тесте', 1, 100],
+  disputeHours: ['Спор, часы', 1, 720],
+  graceDays: ['Льгота, дни', 0, 30],
+  storageMb: ['Хранилище, МБ', 1, 4096],
+  modelsPerDay: ['Моделей в сутки', 1, 1000],
+  smsPerDay: ['SMS в сутки', 1, 20000],
+  otpMinutes: ['Срок кода, минуты', 2, 15],
+  attempts: ['Попыток ввода', 2, 10],
+  retentionDays: ['Рабочие данные, дни', 7, 3650],
+} as const
 function Tariffs(p: Props) {
   const [policy, set] = useState(p.data.policies[0].policy)
+  const fields = useRef<HTMLFormElement>(null)
   return (
     <>
       <div className="pf-card pf-stack">
@@ -1138,54 +1164,73 @@ function Tariffs(p: Props) {
           Публикация изменит условия для новых компаний. Назначайте версию действующим компаниям из их
           карточек после согласования.
         </p>
-        <div className="pf-grid">
-          <Field label="Название" value={policy.name} on={(name) => set({ ...policy, name })} />
-          <Field
-            label="За месяц, ₽"
-            value={(policy.price || 0) / 100}
-            type="number"
-            step="0.01"
-            min={1}
-            on={(n) => set({ ...policy, price: Math.round(+n * 100) })}
-          />
-          {(Object.keys(variables) as (keyof typeof variables)[]).map((k) => (
+        <form ref={fields} className="pf-stack" onSubmit={submit(() => {})}>
+          <div className="pf-grid">
             <Field
-              key={k}
-              label={variables[k]}
-              type="number"
-              value={policy[k]}
-              on={(n) => set({ ...policy, [k]: +n })}
+              label="Название"
+              required
+              maxLength={80}
+              value={policy.name}
+              on={(name) => set({ ...policy, name })}
             />
-          ))}
-        </div>
-        <Text
-          label="Возможности"
-          value={policy.features}
-          maxLength={1500}
-          on={(features) => set({ ...policy, features })}
-        />
-        <Text
-          label="Условия обслуживания"
-          value={policy.terms}
-          rows={6}
-          maxLength={12000}
-          on={(terms) => set({ ...policy, terms })}
-        />
-        <Text
-          label="Политика обработки данных аккаунта"
-          value={policy.privacy}
-          rows={5}
-          maxLength={30000}
-          on={(privacy) => set({ ...policy, privacy })}
-        />
-        <Text
-          label="Отдельное согласие на обработку данных аккаунта"
-          value={policy.consent}
-          rows={4}
-          maxLength={20000}
-          on={(consent) => set({ ...policy, consent })}
-        />
+            <Field
+              label="За месяц, ₽"
+              required
+              max={1000000}
+              value={(policy.price || 0) / 100}
+              type="number"
+              step="0.01"
+              min={1}
+              on={(n) => set({ ...policy, price: Math.round(+n * 100) })}
+            />
+            {(Object.keys(variables) as (keyof typeof variables)[]).map((k) => (
+              <Field
+                key={k}
+                label={variables[k][0]}
+                min={variables[k][1]}
+                max={variables[k][2]}
+                required
+                type="number"
+                value={policy[k]}
+                on={(n) => set({ ...policy, [k]: +n })}
+              />
+            ))}
+          </div>
+          <Text
+            label="Возможности"
+            required
+            value={policy.features}
+            maxLength={1500}
+            on={(features) => set({ ...policy, features })}
+          />
+          <Text
+            label="Условия обслуживания"
+            required
+            minLength={2}
+            value={policy.terms}
+            rows={6}
+            maxLength={12000}
+            on={(terms) => set({ ...policy, terms })}
+          />
+          <Text
+            label="Политика обработки данных аккаунта"
+            required
+            value={policy.privacy}
+            rows={5}
+            maxLength={30000}
+            on={(privacy) => set({ ...policy, privacy })}
+          />
+          <Text
+            label="Отдельное согласие на обработку данных аккаунта"
+            required
+            value={policy.consent}
+            rows={4}
+            maxLength={20000}
+            on={(consent) => set({ ...policy, consent })}
+          />
+        </form>
         <Decision
+          fields={fields}
           p={p}
           title="Опубликовать условия"
           path="policy"

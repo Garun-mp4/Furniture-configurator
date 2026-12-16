@@ -26,13 +26,15 @@ import {
 } from 'lucide-react'
 import { finishes, uid, type Finish } from '../core/model'
 import { type Workplace } from './api'
-import { SiteCanvas } from './SiteCanvas'
+import { SiteCanvas, useCanvasStore } from './SiteCanvas'
 import { Field, Check, Select, Text, Modal } from './common'
 import { SiteAsset, AssetDialog, VideoPoster } from './SiteAsset'
 import { InspectorColor } from './InspectorColor'
 import { useDesignHistory } from './useDesignHistory'
 import {
   contrast,
+  interiorUrl,
+  withCover,
   layoutColors,
   defaultLabels,
   sectionLabels,
@@ -280,6 +282,7 @@ function Pages({ w }: { w: Designer }) {
 }
 export function Design({ w: source }: { w: Designer }) {
   const { w, sample, undo, redo, removed } = useDesignHistory(source)
+  const store = useCanvasStore(sample ? { ...w, draft: { ...w.draft, ...sample } } : w)
   const [asset, request] = useState<{ id: string; kind: 'image' | 'video'; file?: File }>()
   const [mode, show] = useState('blocks')
   const rows = w.draft.blocks
@@ -414,7 +417,7 @@ export function Design({ w: source }: { w: Designer }) {
       )}
       <div className="pf-stage">
         <SiteCanvas
-          w={sample ? { ...w, draft: { ...w.draft, ...sample } } : w}
+          store={store}
           asset={(id, kind, file) => {
             focus(id)
             request({ id, kind, file })
@@ -488,7 +491,7 @@ export function Design({ w: source }: { w: Designer }) {
                     <Trash2 />
                   </button>
                 </div>
-                <BlockSettings w={w} b={current} patch={patch} />
+                <BlockSettings w={w} b={withCover(current, store.site.products)} patch={patch} />
               </>
             ) : (
               <button onClick={() => insert(0)}>Выбрать первый блок</button>
@@ -501,6 +504,7 @@ export function Design({ w: source }: { w: Designer }) {
           w={w}
           kind={asset.kind}
           file={asset.file}
+          templates
           label={
             asset.kind === 'video'
               ? 'Видео на обложке'
@@ -508,14 +512,19 @@ export function Design({ w: source }: { w: Designer }) {
                 ? 'Фото на обложке'
                 : 'Изображение'
           }
-          value={(asset.kind === 'video') === (target.mode === 'video') ? target.media : ''}
+          value={
+            (asset.kind === 'video') === (target.mode === 'video')
+              ? withCover(target, store.site.products).media
+              : ''
+          }
           remove={() =>
             set(rows.map((row) => (row === target ? { ...row, ...setMedia(row, '') } : row)))
           }
           close={() => request(undefined)}
           on={(media) => {
             const mode = asset.kind === 'video' ? 'video' : 'photo'
-            const next = target.kind === 'hero' ? switchMode(target, mode) : {}
+            const next =
+              target.kind === 'hero' ? switchMode(withCover(target, store.site.products), mode) : {}
             if (media !== target.media || next.mode)
               set(
                 rows.map((row) =>
@@ -526,7 +535,9 @@ export function Design({ w: source }: { w: Designer }) {
           }}
         />
       )}
-      {at !== undefined && <Library w={w} close={() => insert(undefined)} add={(b) => create(b, at)} />}
+      {at !== undefined && (
+        <Library store={store} close={() => insert(undefined)} add={(b) => create(b, at)} />
+      )}
       {order && (
         <Modal title="Блоки страницы" close={() => reorder(false)}>
           <div className="pf-stack pf-blocks">
@@ -740,6 +751,7 @@ function Layout({ w, b, patch }: Settings) {
         <SiteAsset
           w={w}
           kind={video ? 'video' : 'image'}
+          templates
           label={video ? 'Видео MP4' : b.kind === 'rooms' ? 'Фото комнаты' : 'Изображение'}
           value={b.media}
           on={(media) => {
@@ -759,6 +771,7 @@ function Layout({ w, b, patch }: Settings) {
             w={w}
             kind="image"
             label="Постер ролика"
+            templates
             value={b.poster}
             on={(poster) => patch({ poster })}
           />
@@ -836,7 +849,7 @@ function Colors({ w, b, patch }: Settings) {
             preview={(color) =>
               w.preview?.(
                 color
-                  ? { blocks: d.blocks.map((x) => (x === b ? { ...b, [k]: color } : x)) }
+                  ? { blocks: d.blocks.map((x) => (x.id === b.id ? { ...x, [k]: color } : x)) }
                   : undefined,
               )
             }
@@ -1105,7 +1118,9 @@ function BlockSettings({ w, b, patch }: Settings) {
           many
             ? b.products.length
               ? String(b.products.length)
-              : 'Весь каталог'
+              : b.kind === 'rooms'
+                ? 'Выберите изделия'
+                : 'Весь каталог'
             : product?.name || 'Выбрать'
         }
       >
@@ -1362,7 +1377,10 @@ function Entries({ w, b, patch }: Settings) {
               })
             }}
           >
-            <img src={'/api/' + w.path + '/media/' + b.media + '/web'} alt="Размещение меток" />
+            <img
+              src={interiorUrl(b.media) || '/api/' + w.path + '/media/' + b.media + '/web'}
+              alt="Размещение меток"
+            />
             {b.entries.map((r, i) => (
               <button
                 key={i}
@@ -1439,11 +1457,13 @@ function Entries({ w, b, patch }: Settings) {
             </div>
             {active === i && (
               <div className="pf-stack">
-                {b.kind === 'gallery' && (!entry.image || !entry.product) && (
-                  <small className="pf-red">
-                    Для работы в галерее нужны фотография и связанный товар.
-                  </small>
-                )}
+                {b.kind === 'gallery' &&
+                  !interiorUrl(entry.image) &&
+                  (!entry.image || !entry.product) && (
+                    <small className="pf-red">
+                      Для работы в галерее нужны фотография и связанный товар.
+                    </small>
+                  )}
                 {room && (!entry.product || !options[entry.product] || !b.media) && (
                   <small className="pf-red">Добавьте фото комнаты и выберите товар из её состава.</small>
                 )}
@@ -1486,6 +1506,7 @@ function Entries({ w, b, patch }: Settings) {
                         w={w}
                         kind="image"
                         label="Фотография карточки"
+                        templates
                         value={entry.image}
                         on={(image) => edit({ image })}
                       />

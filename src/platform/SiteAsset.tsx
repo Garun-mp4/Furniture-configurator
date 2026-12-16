@@ -19,17 +19,19 @@ import { ImageCrop } from './ImageCrop'
 import { api, message } from './api'
 import type { Asset } from './Media'
 import type { Designer } from './Site'
+import { interiors, interiorUrl } from './schema'
 
 type Props = {
   w: Designer
   label: string
   kind: 'image' | 'video'
+  templates?: boolean
   value: string
   on: (value: string) => void
 }
 
 function mediaUrl(w: Designer, id: string, part = 'thumb') {
-  return '/api/' + w.path + '/media/' + id + '/' + part
+  return interiorUrl(id) || '/api/' + w.path + '/media/' + id + '/' + part
 }
 type Command = 'archive' | 'restore' | 'delete'
 function FileView({
@@ -205,6 +207,7 @@ function FileView({
 export function AssetDialog({
   w,
   kind,
+  templates,
   label,
   value,
   on,
@@ -345,6 +348,37 @@ export function AssetDialog({
                 {busy.error || 'Не удалось обработать файл. Выберите другой.'}
               </small>
             )}
+            {templates && kind === 'image' && !archived && !processing && !incoming && (
+              <details open={!!interiorUrl(value)}>
+                <summary>Фото из макетов</summary>
+                <div className="pf-assets-grid">
+                  {Object.entries(interiors).map(([id, name]) => (
+                    <button
+                      key={id}
+                      className="pf-tile"
+                      aria-pressed={value === id}
+                      disabled={uploading}
+                      onClick={() => on(id)}
+                    >
+                      <img loading="lazy" src={interiorUrl(id)} alt="" />
+                      {value === id && <Check />}
+                      <span>{name}</span>
+                    </button>
+                  ))}
+                </div>
+                {interiorUrl(value) && remove && (
+                  <button
+                    disabled={uploading}
+                    onClick={() => {
+                      remove()
+                      close()
+                    }}
+                  >
+                    <X /> Убрать из макета
+                  </button>
+                )}
+              </details>
+            )}
             {!list ? (
               <Loading view="images" error={q.error} retry={q.refresh} />
             ) : (
@@ -444,13 +478,15 @@ export function SiteAsset(props: Props) {
         <span>
           {label}
           <small>
-            {value
-              ? kind === 'video'
-                ? 'Посмотреть или заменить'
-                : 'Заменить или изменить'
-              : w.canUpload === false
-                ? 'Выбрать в библиотеке'
-                : 'Выбрать или перетащить'}
+            {interiorUrl(value)
+              ? 'Фото из макета · заменить'
+              : value
+                ? kind === 'video'
+                  ? 'Посмотреть или заменить'
+                  : 'Заменить или изменить'
+                : w.canUpload === false
+                  ? 'Выбрать в библиотеке'
+                  : 'Выбрать или перетащить'}
           </small>
         </span>
       </button>

@@ -392,6 +392,7 @@ export function Setup({ w, initialStep = 0 }: { w: Workplace; initialStep?: numb
             />
             <Field
               label="Рабочий телефон"
+              maxLength={32}
               type="tel"
               value={d.phone}
               on={(phone) => w.edit({ phone })}
@@ -399,12 +400,14 @@ export function Setup({ w, initialStep = 0 }: { w: Workplace; initialStep?: numb
             />
             <Field
               label="Почта для клиентов"
+              maxLength={160}
               type="email"
               value={d.email}
               on={(email) => w.edit({ email })}
             />
             <Field
               label="Адрес или часы работы"
+              maxLength={160}
               value={d.address}
               on={(address) => w.edit({ address })}
             />
@@ -420,6 +423,9 @@ export function Setup({ w, initialStep = 0 }: { w: Workplace; initialStep?: numb
           </div>
           <Field
             label="Чат Telegram или WhatsApp"
+            maxLength={150}
+            pattern="https://(?:t\.me/\w{5,64}|wa\.me/\d{10,15})"
+            patternHint="Укажите ссылку в формате https://t.me/username или https://wa.me/79000000000"
             value={d.chat}
             on={(chat) => w.edit({ chat })}
             placeholder="https://t.me/…"

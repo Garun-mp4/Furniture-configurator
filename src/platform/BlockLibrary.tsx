@@ -19,20 +19,11 @@ import {
   Phone,
   Palette,
 } from 'lucide-react'
-import {
-  block,
-  layoutColors,
-  sectionLabels,
-  exampleProducts,
-  startingSite,
-  type Block,
-  type SectionKind,
-  type Showroom,
-} from './schema'
+import { block, layoutColors, sectionLabels, interiors, type Block, type SectionKind } from './schema'
 import { Modal } from './common'
-import { Part, blockStyle } from './Shop'
-import { storefront } from './shopContext'
-import type { Designer } from './Site'
+import { Part, blockStyle, shopStyle } from './Shop'
+import type { Store } from './shopContext'
+import { DraftBoundary } from './SiteCanvas'
 
 type Style = NonNullable<Block['layout']>
 type Layouts = Record<Style, [string, string]>
@@ -152,8 +143,14 @@ export function preset(kind: SectionKind, layout: Style, model = false) {
         label: 'Как получить точную стоимость?',
         description: 'Соберите проект, откройте смету и отправьте заявку на расчёт.',
       },
+      {
+        ...entry,
+        label: 'Как выбрать размер?',
+        description: 'Измерьте ширину и высоту стены. Оставьте место для открывания дверей.',
+      },
+      { ...entry, label: 'Как выбрать цвет?', description: 'Сравните варианты отделки в 3D.' },
     ]
-  if (kind === 'reviews' || kind === 'gallery') b.entries = [entry]
+  if (kind === 'reviews') b.entries = Array.from({ length: 3 }, () => ({ ...entry }))
   if (kind === 'hero') {
     b.title = 'Мебель по вашим размерам'
     b.button = 'Примерить в 3D'
@@ -173,11 +170,21 @@ export function preset(kind: SectionKind, layout: Style, model = false) {
     }
   }
   if (kind === 'hero' && !model) {
+    b.media = 'living'
     b.subtitle = 'Выберите модель и посмотрите, как она впишется в вашу комнату.'
     if (layout === 'classic') b.align = 'center'
   }
-  if (kind === 'gallery') b.title = 'Наши работы'
+  if (kind === 'story' || kind === 'atelier') b.media = 'detail'
+  if (kind === 'gallery') {
+    b.title = 'Идеи для интерьера'
+    b.entries = (['living', 'desk', 'sleep'] as const).map((image) => ({
+      ...entry,
+      image,
+      label: interiors[image],
+    }))
+  }
   if (kind === 'rooms') {
+    b.media = 'living'
     b.title = 'Мебель в интерьере'
     b.button = 'Открыть комнату в 3D'
   }
@@ -186,57 +193,12 @@ export function preset(kind: SectionKind, layout: Style, model = false) {
   return b
 }
 
-// Illustrative content is confined to the thumbnails. Insertions always use a fresh preset.
-const photos = ['living', 'desk', 'sleep']
-const products = exampleProducts().map((p) => ({ ...p, base: p.price }))
-const demo: Showroom = {
-  ...startingSite('Студия', ''),
-  products,
-  models: {},
-  release: 0,
-  company: '',
-  slug: 'example',
-  theme: '',
-  accepting: false,
-  limited: false,
-  preview: true,
-  phone: '+7 (000) 000-00-00',
-  email: 'studio@example.com',
-  address: 'ул. Садовая, 12',
-}
-const store = { ...storefront(demo), design: true, media: (id: string) => '/interiors/' + id + '.webp' }
-function example(b: Block) {
-  const kind = b.kind
-  if (kind === 'hero' && b.mode !== 'interactive') b.media = 'living'
-  if (['story', 'rooms', 'atelier'].includes(kind)) b.media = kind === 'rooms' ? 'living' : 'detail'
-  if (['gallery', 'reviews', 'rooms'].includes(kind))
-    b.entries = products.map((p, i) => ({
-      label: kind === 'reviews' ? ['Анна', 'Ирина', 'Виктор'][i] : ['Гостиная', 'Кабинет', 'Спальня'][i],
-      description:
-        kind === 'reviews'
-          ? [
-              'Сначала примерили шкаф в комнате и только потом выбрали цвет.',
-              'Нашли место для рабочего стола у окна.',
-              'Удалось использовать всю нишу до потолка.',
-            ][i]
-          : '',
-      image: kind === 'gallery' ? photos[i] : '',
-      product: kind === 'reviews' ? '' : p.id,
-      x: 20 + 30 * i,
-      y: [40, 60, 35][i],
-    }))
-  if (kind === 'faq')
-    b.entries.push(
-      { ...b.entries[0], label: 'Как выбрать размер?', description: 'Измерьте ширину и высоту стены.' },
-      { ...b.entries[0], label: 'Как выбрать цвет?', description: 'Сравните варианты отделки в 3D.' },
-    )
-  return b
-}
-function Thumbnail({ kind, layout, model }: { kind: SectionKind; layout: Style; model: boolean }) {
+function Thumbnail({ block, store }: { block: Block; store: Store }) {
+  const { kind, layout } = block
   const ref = useRef<HTMLSpanElement>(null)
   const [body, mount] = useState<HTMLElement>()
   const [visible, show] = useState(false)
-  const [b] = useState(() => example(preset(kind, layout, model)))
+  const b = block
   useLayoutEffect(() => {
     const page = body?.firstElementChild as HTMLElement | undefined
     if (!page) return
@@ -278,7 +240,7 @@ function Thumbnail({ kind, layout, model }: { kind: SectionKind; layout: Style; 
             for (const sheet of document.querySelectorAll('link[rel=stylesheet],style'))
               doc.head.append(sheet.cloneNode(true))
             doc.documentElement.style.overflow = 'hidden'
-            doc.body.style.background = demo.paper
+            doc.body.style.background = store.site.paper
             mount(doc.body)
           }}
         />
@@ -286,12 +248,10 @@ function Thumbnail({ kind, layout, model }: { kind: SectionKind; layout: Style; 
       {body &&
         createPortal(
           <div
-            className={'pf pf-shop ' + (kind === 'atelier' ? 'pf-atelier' : '')}
+            className={'pf pf-shop ' + (store.site.theme === 'atelier' ? 'pf-atelier' : '')}
             style={
               {
-                '--brand': demo.accent,
-                '--paper': demo.paper,
-                '--ink': demo.ink,
+                ...shopStyle(store.site),
                 minHeight: 600,
                 display: 'grid',
                 alignContent: 'center',
@@ -307,7 +267,9 @@ function Thumbnail({ kind, layout, model }: { kind: SectionKind; layout: Style; 
                 data-align={b.align}
                 style={{ ...blockStyle(b), marginBlock: 0 }}
               >
-                <Part b={b} s={store} />
+                <DraftBoundary>
+                  <Part b={b} s={store} />
+                </DraftBoundary>
               </section>
             </main>
           </div>,
@@ -321,10 +283,18 @@ function variants(kind: SectionKind) {
     .map((layout) => ({ layout, model: false }))
     .concat(kind === 'hero' ? [{ layout: 'classic', model: true }] : [])
 }
-export function Library({ w, close, add }: { w: Designer; close: () => void; add: (b: Block) => void }) {
+export function Library({
+  store,
+  close,
+  add,
+}: {
+  store: Store
+  close: () => void
+  add: (b: Block) => void
+}) {
   const [category, choose] = useState<SectionKind | 'all'>()
   const kinds = (Object.keys(library) as SectionKind[]).filter(
-    (k) => (k !== 'atelier' || w.theme === 'atelier') && (!w.widget || k !== 'rooms'),
+    (k) => (k !== 'atelier' || store.site.theme === 'atelier') && (!store.widget || k !== 'rooms'),
   )
   const nav = useRef<HTMLDivElement>(null)
   const last = useRef<string>('')
@@ -388,7 +358,7 @@ export function Library({ w, close, add }: { w: Designer; close: () => void; add
                 Категории
               </button>
               <strong>{category === 'all' ? 'Все блоки' : sectionLabels[category]}</strong>
-              <small>Фото и данные для примера</small>
+              <small>Фото из макетов можно заменить</small>
             </div>
             <div className="pf-pattern-scroll" key={category}>
               {(category === 'all' ? kinds : [category]).map((kind) => (
@@ -396,6 +366,7 @@ export function Library({ w, close, add }: { w: Designer; close: () => void; add
                   {category === 'all' && <h3>{sectionLabels[kind]}</h3>}
                   <div className="pf-choices">
                     {variants(kind).map(({ layout, model }) => {
+                      const block = preset(kind, layout, model)
                       const [name, why] = model
                         ? ['Живая модель', 'На первом экране можно вращать мебель и менять отделку.']
                         : formats[kind][layout]
@@ -404,9 +375,9 @@ export function Library({ w, close, add }: { w: Designer; close: () => void; add
                           className="pf-tile"
                           key={model ? '3d' : layout}
                           aria-label={'Добавить · ' + name}
-                          onClick={() => add(preset(kind, layout, model))}
+                          onClick={() => add(block)}
                         >
-                          <Thumbnail kind={kind} layout={layout} model={model} />
+                          <Thumbnail block={block} store={store} />
                           <strong>
                             {name}
                             <Plus />

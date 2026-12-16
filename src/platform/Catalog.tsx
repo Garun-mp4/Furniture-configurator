@@ -77,6 +77,7 @@ function Tariff({ w }: { w: Workplace }) {
           <Field
             type="number"
             label="Доставка, ₽"
+            max={100000000}
             value={w.draft.delivery}
             on={(v) => w.edit({ delivery: +v })}
             min={0}
@@ -84,6 +85,7 @@ function Tariff({ w }: { w: Workplace }) {
           <Field
             type="number"
             label="Монтаж, ₽"
+            max={100000000}
             value={w.draft.assembly}
             on={(v) => w.edit({ assembly: +v })}
             min={0}
@@ -94,12 +96,14 @@ function Tariff({ w }: { w: Workplace }) {
             <Field
               label="Начальная цена 1 м², ₽"
               type="number"
-              min={1}
+              min={0.01}
+              step="any"
+              max={10000000}
               value={String(base || '')}
               on={(v) => set(+v)}
             />
             <button
-              disabled={base <= 0}
+              disabled={base < 0.01 || base > 10000000}
               onClick={() =>
                 w.edit({
                   tariff: {
@@ -125,7 +129,9 @@ function Tariff({ w }: { w: Workplace }) {
                 <Field
                   key={k}
                   type="number"
-                  min={1}
+                  min={0.01}
+                  step="any"
+                  max={10000000}
                   label={finishes[k][0]}
                   value={t.area[k]}
                   on={(v) => w.edit({ tariff: { ...t, area: { ...t.area, [k]: +v } } })}
@@ -138,7 +144,8 @@ function Tariff({ w }: { w: Workplace }) {
                 <Field
                   key={k}
                   type="number"
-                  min={0}
+                  min={k === 'assembly' || k === 'thickness' ? 1 : 0}
+                  max={k === 'thickness' ? 100 : k === 'assembly' || k === 'back' ? 10 : 10000000}
                   step="any"
                   label={rateNames[k]}
                   value={t.rates[k]}
@@ -301,6 +308,7 @@ export function Catalog({ w }: { w: Workplace }) {
             <Field
               label="Изменить фиксированные цены выборки, %"
               type="number"
+              step="any"
               value={percent}
               on={(v) => set(+v)}
             />
@@ -556,9 +564,19 @@ export function ProductEditor({
       <section className="pf-card pf-stack">
         <h2>{glb ? 'Статическая модель' : catalog[p.template].name}</h2>
         <div className="pf-split">
-          <Field label="Название товара" value={p.name} on={(name) => change({ name })} />
+          <Field
+            label="Название товара"
+            maxLength={160}
+            value={p.name}
+            on={(name) => change({ name })}
+          />
           <Field label="Артикул" value={p.sku} maxLength={60} on={(sku) => change({ sku })} />
-          <Field label="Категория" value={p.category} on={(category) => change({ category })} />
+          <Field
+            label="Категория"
+            maxLength={160}
+            value={p.category}
+            on={(category) => change({ category })}
+          />
           <Select
             label="Доступность"
             value={p.status}
@@ -601,6 +619,7 @@ export function ProductEditor({
                       label={['Минимум', 'Максимум', 'Шаг', 'На старте'][j]}
                       type="number"
                       min={1}
+                      max={15000}
                       value={p[a][k]}
                       on={(v) => change({ [a]: { ...p[a], [k]: +v } })}
                     />
@@ -616,6 +635,8 @@ export function ProductEditor({
                 key={k}
                 label={['Секций на старте', 'Максимум секций', 'Максимум ящиков', 'Максимум полок'][i]}
                 type="number"
+                min={i < 2 ? 1 : 0}
+                max={[8, 8, 7, 12][i]}
                 value={p[k]}
                 on={(v) => change({ [k]: +v })}
               />
@@ -666,6 +687,7 @@ export function ProductEditor({
               key={f}
               label={finishes[f][0] + ' · ₽'}
               type="number"
+              max={100000000}
               min={0}
               value={p.extras[f] || 0}
               on={(v) => change({ extras: { ...p.extras, [f]: +v } })}
@@ -686,10 +708,23 @@ export function ProductEditor({
           return (
             <div key={v.id} className="pf-card pf-stack">
               <div className="pf-split">
-                <Field label="Название варианта" value={v.name} on={(name) => patch({ name })} />
-                <Field label="Артикул варианта" value={v.sku} on={(sku) => patch({ sku })} />
+                <Field
+                  label="Название варианта"
+                  maxLength={160}
+                  required
+                  value={v.name}
+                  on={(name) => patch({ name })}
+                />
+                <Field
+                  label="Артикул варианта"
+                  maxLength={160}
+                  required
+                  value={v.sku}
+                  on={(sku) => patch({ sku })}
+                />
                 <Field
                   label="Доплата, ₽"
+                  max={100000000}
                   value={v.extra}
                   type="number"
                   min={0}
@@ -742,6 +777,7 @@ export function ProductEditor({
           )
         })}
         <button
+          disabled={p.variants.length >= 40}
           onClick={() =>
             change({
               variants: [
@@ -778,6 +814,7 @@ export function ProductEditor({
             <Field
               type="number"
               label="Цена, ₽"
+              max={100000000}
               value={String(p.price ?? '')}
               min={1}
               on={(v) => change({ price: v ? +v : null })}
@@ -787,6 +824,7 @@ export function ProductEditor({
               <Field
                 type="number"
                 label="Коэффициент цены"
+                max={100}
                 step="any"
                 min={0.01}
                 value={p.markup}
@@ -796,6 +834,7 @@ export function ProductEditor({
           )}
           <Field
             label="Себестоимость, ₽ · закрытая"
+            max={100000000}
             type="number"
             min={0}
             value={String(p.cost ?? '')}

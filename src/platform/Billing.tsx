@@ -216,6 +216,8 @@ function CompanyBilling({ w, d, refresh }: { w: Workplace; d: Account; refresh: 
       >
         <Field
           label="Полное наименование"
+          minLength={2}
+          maxLength={220}
           value={customer.name}
           required
           on={(name) => set({ ...customer, name })}
@@ -226,12 +228,15 @@ function CompanyBilling({ w, d, refresh }: { w: Workplace; d: Account; refresh: 
             inputMode="numeric"
             value={customer.inn}
             pattern="[0-9]{10}|[0-9]{12}"
+            patternHint="Введите 10 или 12 цифр ИНН"
             maxLength={12}
             required
             on={(inn) => set({ ...customer, inn })}
           />
           <Field
             label="КПП, если есть"
+            pattern="[0-9]{9}"
+            patternHint="Введите 9 цифр КПП или оставьте поле пустым"
             inputMode="numeric"
             maxLength={9}
             value={customer.kpp}
@@ -240,6 +245,8 @@ function CompanyBilling({ w, d, refresh }: { w: Workplace; d: Account; refresh: 
         </div>
         <Field
           label="Юридический адрес"
+          minLength={5}
+          maxLength={500}
           value={customer.address}
           on={(address) => set({ ...customer, address })}
           required

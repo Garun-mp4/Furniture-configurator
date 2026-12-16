@@ -1,8 +1,37 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { platform } from './platform-fixture'
-import { block, starter } from '../src/platform/schema'
+import { block, starter, draftSchema, withCover, interiorUrl } from '../src/platform/schema'
+import { activeAssets } from '../server/sites'
 import { day, uid } from '../server/config'
+
+test('Фото из макетов не занимают место в библиотеке и не заменяют выбранные фото', async (t) => {
+  const f = await platform()
+  t.after(f.close)
+  const a = await f.company(1)
+  const { products } = await a.site()
+  const hero = { ...block('hero'), layout: 'compact' as const }
+  assert.equal(withCover(hero, products).media, 'living')
+  assert.equal(withCover({ ...hero, noPhoto: true }, products).media, '')
+  assert.equal(withCover({ ...hero, noPhoto: false }, products).media, '')
+  assert.equal(withCover(hero, [{ ...products[0], photo: uid() }]).media, '')
+  const photo = uid()
+  assert.equal(withCover({ ...hero, media: photo }, products).media, photo)
+  const draft = {
+    ...a.draft,
+    blocks: [
+      { ...hero, media: 'living' },
+      { ...block('story'), media: photo },
+    ],
+  }
+  assert.deepEqual([...activeAssets(draftSchema.parse(draft))], [photo])
+  assert.equal(interiorUrl('living'), '/interiors/living.webp')
+  for (const media of ['../living', 'https://example.test/x', 'constructor', '__proto__']) {
+    assert.equal(interiorUrl(media), '')
+    assert(!draftSchema.safeParse({ ...draft, blocks: [{ ...hero, media }] }).success)
+  }
+  assert(!draftSchema.safeParse({ ...draft, logo: 'living' }).success)
+})
 
 test('Секции, скрытые данные, отдельная тема, проверка страниц и сохранение рабочих блоков при откате', async (t) => {
   const f = await platform()

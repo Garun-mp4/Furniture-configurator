@@ -5,7 +5,7 @@ import { ArrowLeft, Download, FileText, Search } from 'lucide-react'
 import { download } from '../core/storage'
 import { finishes, type Project } from '../core/model'
 import { type Workplace, useQuery, api, date } from './api'
-import { applications, Check, External, Field, Loading, Select, Text } from './common'
+import { applications, Check, External, Field, Loading, Select, Text, submit } from './common'
 import { projectFinishes } from './products'
 import { Breakdown } from './Checkout'
 import { labelAmount, type Quote } from './schema'
@@ -447,7 +447,23 @@ function Editor({
             </small>
           ))}
         </section>
-        <section className="pf-card pf-stack">
+        <form
+          className="pf-card pf-stack"
+          onSubmit={submit(() =>
+            w.run(async () => {
+              await api(base, {
+                stage,
+                sale: stage === 'paid' && sale ? Number(sale) : null,
+                manager: manager || null,
+                next: next ? utcTime(next, zone) : null,
+                note,
+                refusal,
+                updated: l.updated,
+              })
+              refresh()
+            }, 'Карточка обновлена'),
+          )}
+        >
           <h2>Работа менеджера</h2>
           <div className="pf-split">
             <Select label="Этап сделки" options={stages} value={stage} on={set} />
@@ -462,35 +478,29 @@ function Editor({
             <Field
               label="Сумма заказа, ₽"
               type="number"
+              min={1}
+              max={100000000}
               value={sale}
               on={amount}
               help="Укажите фактическую сумму в целых рублях. Она попадёт в аналитику отдельно от сметы."
             />
           )}
-          {stage === 'declined' && <Field label="Причина отказа" value={refusal} on={reason} />}
+          {stage === 'declined' && (
+            <Field
+              label="Причина отказа"
+              required
+              pattern=".*\S.*"
+              maxLength={500}
+              value={refusal}
+              on={reason}
+            />
+          )}
           <Field label={'Следующее действие · ' + zone} type="datetime-local" value={next} on={plan} />
           <Text label="Заметка команды" value={note} on={write} maxLength={2500} />
-          <button
-            className="pf-primary"
-            disabled={w.busy}
-            onClick={() =>
-              w.run(async () => {
-                await api(base, {
-                  stage,
-                  sale: stage === 'paid' && sale ? Number(sale) : null,
-                  manager: manager || null,
-                  next: next ? utcTime(next, zone) : null,
-                  note,
-                  refusal,
-                  updated: l.updated,
-                })
-                refresh()
-              }, 'Карточка обновлена')
-            }
-          >
+          <button className="pf-primary" disabled={w.busy}>
             Сохранить изменения
           </button>
-        </section>
+        </form>
       </div>
       {row && (
         <section className="pf-card pf-stack">
@@ -548,27 +558,27 @@ function Editor({
               </small>
             </div>
           </div>
-          <div className="pf-toolbar">
+          <form
+            className="pf-toolbar"
+            onSubmit={submit(() =>
+              w.run(async () => {
+                const r = await api<{ url: string }>(base + '/share', { id: row.id, days })
+                link(r.url)
+                refresh()
+              }),
+            )}
+          >
             <Field
               label="Срок ссылки в днях"
               type="number"
+              required
               value={days}
               on={(v) => period(+v)}
               min={1}
               max={30}
             />
-            <button
-              onClick={() =>
-                w.run(async () => {
-                  const r = await api<{ url: string }>(base + '/share', { id: row.id, days })
-                  link(r.url)
-                  refresh()
-                })
-              }
-            >
-              Создать ссылку только для чтения
-            </button>
-          </div>
+            <button disabled={w.busy}>Создать ссылку только для чтения</button>
+          </form>
           {url && (
             <div className="pf-stack">
               <a href={url} target="_blank" rel="noopener noreferrer">

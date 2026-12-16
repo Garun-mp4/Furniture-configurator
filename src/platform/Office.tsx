@@ -171,7 +171,9 @@ function Workspace({
     timer?: number
   }>({ revision: 0, conflict: false }).current
   useEffect(() => {
-    if (data && !state.next && !state.pending) {
+    // Saving trims whitespace on the server. Replacing the live draft with that
+    // same revision would eat the space when someone pauses between words.
+    if (data && !state.next && !state.pending && data.company.revision > state.revision) {
       state.revision = data.company.revision
       setDraft(data.draft)
       state.conflict = false

@@ -2,7 +2,7 @@ import { api } from './api'
 import { normalize, catalog, resizeSections, capacity, family, isRack } from '../core/catalog'
 import { type Finish, type Project, type Item } from '../core/model'
 import { productItem, dimension, axes, roomWith, checkItem } from './products'
-import type { Showroom, PublicProduct, Quote } from './schema'
+import { interiorUrl, type Showroom, type PublicProduct, type Quote } from './schema'
 
 export type Store = {
   design?: boolean
@@ -24,11 +24,12 @@ export function storefront(site: Showroom, key?: string): Store {
     base,
     path,
     media: (id, part = 'web') =>
-      id
+      interiorUrl(id) ||
+      (id
         ? key
           ? '/api/guest-media/' + site.grant + '/' + id + '/' + part
           : '/api/' + path + '/media/' + id + '/' + part
-        : '',
+        : ''),
     estimate: (project, signal) =>
       api(key ? 'preview' : path + '/quote', { project, key }, 'POST', signal),
   }

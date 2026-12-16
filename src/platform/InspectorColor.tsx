@@ -16,11 +16,17 @@ function parse(text: string) {
   if (/^[0-9a-f]{6}$/i.test(hex)) return '#' + hex
   if (/^[0-9a-f]{3}$/i.test(hex)) return '#' + [...hex].map((c) => c + c).join('')
 }
-function Hex({ label, value, change }: Pick<Props, 'value' | 'change' | 'label'>) {
+function Hex({
+  label,
+  value,
+  change,
+  preview,
+}: Pick<Props, 'value' | 'change' | 'label'> & Partial<Pick<Props, 'preview'>>) {
   const [text, type] = useState<string>()
   const [error, fail] = useState(false)
   const skip = useRef(false)
   function commit() {
+    preview?.()
     if (text !== undefined && !skip.current) {
       const color = parse(text)
       if (!color) fail(true)
@@ -46,7 +52,10 @@ function Hex({ label, value, change }: Pick<Props, 'value' | 'change' | 'label'>
         onChange={(e) => {
           const val = e.target.value
           type(val)
-          if (/^#?[a-f0-9]{6}$/i.test(val)) change(parse(val)!)
+          // On the inspector canvas, keep typing provisional until Enter or blur.
+          // Inside the palette, change already updates only its local preview.
+          if (preview) preview(parse(val))
+          else if (/^#?[a-f0-9]{6}$/i.test(val)) change(parse(val)!)
         }}
         onBlur={commit}
         onKeyDown={(e) => {

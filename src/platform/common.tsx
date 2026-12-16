@@ -178,15 +178,20 @@ export function Loading({
     </div>
   )
 }
-function issue(input: HTMLInputElement) {
+function issue(input: HTMLInputElement, patternHint?: string) {
   const v = input.validity
   if (v.valid) return ''
+  if (v.badInput && input.type === 'datetime-local') return 'Введите дату и время полностью'
+  if (v.badInput && input.type === 'date') return 'Введите дату полностью'
   if (v.valueMissing) return 'Заполните поле'
   if (v.typeMismatch && input.type === 'email') return 'Проверьте адрес почты, например name@example.com'
   if (v.typeMismatch && input.type === 'url') return 'Укажите ссылку целиком, включая https://'
   if (v.tooShort) return 'Нужно не меньше ' + input.minLength + ' символов'
   if (v.rangeUnderflow) return 'Минимальное значение — ' + input.min
   if (v.rangeOverflow) return 'Максимальное значение — ' + input.max
+  if (v.stepMismatch && input.type === 'number' && (!input.step || input.step === '1'))
+    return 'Введите целое число'
+  if (v.patternMismatch && patternHint) return patternHint
   if (v.patternMismatch && input.autocomplete === 'one-time-code') return 'Введите шесть цифр'
   return input.validationMessage
 }
@@ -195,11 +200,15 @@ export function Field({
   value,
   on,
   help,
+  patternHint,
   ...props
-}: { label: string; value: string | number; on: (v: string) => void; help?: string } & Omit<
-  InputHTMLAttributes<HTMLInputElement>,
-  'onChange' | 'value'
->) {
+}: {
+  label: string
+  value: string | number
+  on: (v: string) => void
+  help?: string
+  patternHint?: string
+} & Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value'>) {
   const id = useId()
   const [visible, setVisible] = useState(false)
   const [problem, report] = useState<{ value: string; message: string }>()
@@ -237,7 +246,7 @@ export function Field({
           value={display}
           onInvalid={(e) => {
             props.onInvalid?.(e)
-            report({ value: e.currentTarget.value, message: issue(e.currentTarget) })
+            report({ value: e.currentTarget.value, message: issue(e.currentTarget, patternHint) })
           }}
           onBlur={(e) => {
             props.onBlur?.(e)
@@ -247,7 +256,7 @@ export function Field({
               return
             }
             if (empty || input.value || input.validity.badInput)
-              report({ value: input.value, message: issue(input) })
+              report({ value: input.value, message: issue(input, patternHint) })
           }}
           onChange={(e) => {
             if (problem) report(undefined)
@@ -289,6 +298,8 @@ export function Text({
   rows = 3,
   maxLength = 5000,
   help,
+  required,
+  minLength,
 }: {
   label: string
   value: string
@@ -296,6 +307,8 @@ export function Text({
   rows?: number
   maxLength?: number
   help?: string
+  required?: boolean
+  minLength?: number
 }) {
   const id = useId()
   return (
@@ -306,6 +319,8 @@ export function Text({
           aria-describedby={help ? id : undefined}
           aria-label={label}
           rows={rows}
+          required={required}
+          minLength={minLength}
           maxLength={maxLength}
           value={value}
           onChange={(e) => on(e.target.value)}

@@ -1,8 +1,8 @@
 import { Component, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Shop } from './Shop'
-import { storefront } from './shopContext'
-import { exampleProducts, sectionLabels, type Block, type Showroom } from './schema'
+import { storefront, type Store } from './shopContext'
+import { interiorUrl, exampleProducts, sectionLabels, type Block, type Showroom } from './schema'
 import { useAssets } from './Uploads'
 import type { Designer } from './Site'
 import { ImagePlus, Video, Pencil, Trash2 } from 'lucide-react'
@@ -10,7 +10,7 @@ import { ImagePlus, Video, Pencil, Trash2 } from 'lucide-react'
 const samples = exampleProducts()
 
 // A product can be incomplete while the owner edits its dimensions or replaces a model.
-class DraftBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+export class DraftBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
   static getDerivedStateFromError() {
     return { failed: true }
@@ -27,27 +27,7 @@ class DraftBoundary extends Component<{ children: ReactNode }, { failed: boolean
   }
 }
 
-export function SiteCanvas({
-  w,
-  mobile,
-  selected,
-  pick,
-  insert,
-  reveal,
-  asset,
-  remove,
-  text,
-}: OverlayActions & {
-  w: Designer
-  mobile: boolean
-  selected: string
-  pick: (id: string) => void
-  insert: (position: number) => void
-  reveal: number
-}) {
-  const wrap = useRef<HTMLDivElement>(null)
-  const frame = useRef<HTMLIFrameElement>(null)
-  const [body, mount] = useState<HTMLElement>()
+export function useCanvasStore(w: Designer): Store {
   const { data: assets } = useAssets(w.path)
   const available = w.draft.products.filter((p) => p.status === 'available')
   const { notify, tariff, ...draft } = w.draft
@@ -68,13 +48,39 @@ export function SiteCanvas({
     accepting: false,
     limited: false,
     preview: true,
+    examples: !available.length,
   }
-  const store = {
+  return {
     ...storefront(site),
     design: true,
     widget: w.widget,
-    media: (id: string, part = 'web') => (id ? '/api/' + w.path + '/media/' + id + '/' + part : ''),
+    media: (id: string, part = 'web') =>
+      interiorUrl(id) || (id ? '/api/' + w.path + '/media/' + id + '/' + part : ''),
   }
+}
+
+export function SiteCanvas({
+  store,
+  mobile,
+  selected,
+  pick,
+  insert,
+  reveal,
+  asset,
+  remove,
+  text,
+}: OverlayActions & {
+  store: Store
+  mobile: boolean
+  selected: string
+  pick: (id: string) => void
+  insert: (position: number) => void
+  reveal: number
+}) {
+  const wrap = useRef<HTMLDivElement>(null)
+  const frame = useRef<HTMLIFrameElement>(null)
+  const [body, mount] = useState<HTMLElement>()
+  const { site } = store
   useLayoutEffect(() => {
     const box = wrap.current!,
       el = frame.current!
@@ -96,11 +102,16 @@ export function SiteCanvas({
     if (!body || !reveal) return
     const target = body.ownerDocument.getElementById(selected)
     const win = body.ownerDocument.defaultView
-    if (win && target)
-      win.scrollTo({ top: win.scrollY + target.getBoundingClientRect().top - 75, behavior: 'instant' })
+    if (win && target) {
+      // Non-cover blocks put their edit controls above the image, under the sticky header.
+      const header = body.querySelector('.pf-canvas header')?.getBoundingClientRect().height || 0
+      const top = target.getBoundingClientRect().top
+      const tools = target.querySelector('.pf-on-canvas')?.getBoundingClientRect().top ?? top
+      win.scrollTo({ top: win.scrollY + Math.min(top, tools) - header - 10, behavior: 'instant' })
+    }
   }, [body, reveal, selected])
   const resetKey = JSON.stringify([
-    available,
+    site.products,
     site.models,
     site.blocks.map((b) => [b.products, b.variant, b.finish, b.width]),
   ])
@@ -146,7 +157,7 @@ export function SiteCanvas({
           )}
       </div>
       <small>
-        {available.length
+        {!site.examples
           ? 'Модели показаны на фото. Проверьте 3D и расчёт цены в предпросмотре.'
           : 'В макете показаны примеры. Добавьте свои товары в «Каталог и цены».'}
       </small>

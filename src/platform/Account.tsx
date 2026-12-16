@@ -557,6 +557,8 @@ export function NewCompany({ info, invited }: { info: Info; invited: boolean }) 
       <Field
         label="Адрес витрины"
         id="company-slug"
+        patternHint="Проверьте адрес. Дефис можно поставить только между буквами или цифрами"
+        pattern="[a-z0-9][a-z0-9\-]{1,38}[a-z0-9]"
         required
         value={slug}
         on={(v) => address(v.toLowerCase())}

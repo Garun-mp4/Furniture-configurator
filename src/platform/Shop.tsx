@@ -20,6 +20,7 @@ import {
   sectionLabels,
   labelAmount,
   layoutColors,
+  withCover,
   type Block,
   type PublicProduct,
   type Showroom,
@@ -548,7 +549,7 @@ function Hero({ s, p, b }: { s: Store; p: PublicProduct; b: Block }) {
           }}
         />
       ) : (
-        poster && <img src={poster} alt={p.name} />
+        poster && <img src={poster} alt={b.media || video ? '' : p.name} />
       )}
       <div className="pf-stack">
         <h1>{b.title}</h1>
@@ -598,7 +599,11 @@ export function Part({ b, s }: { b: Block; s: Store }) {
       </div>
     )
   if (b.kind === 'hero')
-    return b.mode === 'interactive' ? <Try s={s} p={p} b={b} /> : <Hero s={s} p={p} b={b} />
+    return b.mode === 'interactive' ? (
+      <Try s={s} p={p} b={b} />
+    ) : (
+      <Hero s={s} p={p} b={withCover(b, s.site.products)} />
+    )
   if (b.kind === 'catalog' || b.kind === 'categories') return <Goods s={s} b={b} />
   if (b.kind === 'try') return <Try s={s} p={p} b={b} />
   if (['faq', 'reviews', 'benefits', 'steps', 'gallery'].includes(b.kind) && !b.entries.length)
@@ -696,8 +701,10 @@ export function Part({ b, s }: { b: Block; s: Store }) {
                   {b.kind === 'steps' && <small>{String(i + 1).padStart(2, '0')}</small>}
                   {b.kind === 'reviews' && b.layout ? (
                     <>
-                      <blockquote>{e.description}</blockquote>
-                      <h3>{e.label}</h3>
+                      <blockquote>
+                        {e.description || (s.design && 'Здесь появится текст отзыва покупателя.')}
+                      </blockquote>
+                      <h3>{e.label || (s.design && 'Имя покупателя')}</h3>
                     </>
                   ) : (
                     <>
@@ -708,7 +715,7 @@ export function Part({ b, s }: { b: Block; s: Store }) {
                   {s.design && !e.image && b.kind === 'gallery' && (
                     <div className="pf-photo-slot">Выберите фото и товар в карточке</div>
                   )}
-                  {s.design && b.kind === 'reviews' && !e.description && (
+                  {s.design && b.kind === 'reviews' && !b.layout && !e.description && (
                     <small>Добавьте отзыв в карточке</small>
                   )}
                   {product && (
@@ -765,6 +772,14 @@ export function blockStyle(input: Block) {
     '--justify': b.align === 'right' ? 'flex-end' : b.align === 'center' ? 'center' : 'flex-start',
   } as CSSProperties
 }
+export function shopStyle(site: Showroom) {
+  return {
+    '--brand': site.accent,
+    '--ink': site.ink,
+    '--paper': site.paper,
+    fontFamily: site.font === 'Inter' ? 'Inter Variable, Arial, sans-serif' : site.font,
+  } as CSSProperties
+}
 export function Shop({ store: s, canvas }: { store: Store; canvas?: CanvasControls }) {
   const site = s.site
   const [menu, toggle] = useState(false)
@@ -797,12 +812,7 @@ export function Shop({ store: s, canvas }: { store: Store; canvas?: CanvasContro
   const page = site.pages.find(
     (p) => location.pathname.endsWith('/page/' + p.id) || previewPage === p.id,
   )
-  const style = {
-    '--brand': site.accent,
-    '--ink': site.ink,
-    '--paper': site.paper,
-    fontFamily: site.font === 'Inter' ? 'Inter Variable, Arial, sans-serif' : site.font,
-  } as CSSProperties
+  const style = shopStyle(site)
   useEffect(() => {
     const id = s.key && new URLSearchParams(location.search).get('section')
     if (id) document.getElementById(id)?.scrollIntoView()

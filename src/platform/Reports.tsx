@@ -1,10 +1,10 @@
 import { Meter, Trend, percent } from './Dashboard'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { usePeriod } from './PeriodFields'
 import { api, date, useQuery, type Workplace } from './api'
 import { labelAmount } from './schema'
 import { devices, jobs, labels, rejection, sources } from './reportUtils'
-import { Field, Loading, Metric, Select } from './common'
+import { Field, Loading, Metric, Select, submit } from './common'
 type Group = {
   sales?: number
   orders?: number
@@ -293,16 +293,13 @@ type Connection = {
 }
 export function Connections({ w }: { w: Workplace }) {
   const q = useQuery<Connection>(w.path + '/connections')
-  const [webhook, set] = useState(''),
-    [chat, telegram] = useState(''),
+  const [pendingHook, set] = useState<string>(),
+    [pendingChat, telegram] = useState<string>(),
     [secret, display] = useState('')
-  useEffect(() => {
-    if (q.data) {
-      set(q.data.webhook)
-      telegram(q.data.chat)
-    }
-  }, [q.data])
   if (!q.data) return <Loading error={q.error} retry={q.refresh} />
+  const webhook = pendingHook ?? q.data.webhook
+  const chat = pendingChat ?? q.data.chat
+  const changed = webhook !== q.data.webhook || chat !== q.data.chat
   function save(rotate = false) {
     w.run(async () => {
       const r = await api<{ secret: string | null }>(w.path + '/connections', { webhook, chat, rotate })
@@ -329,42 +326,58 @@ export function Connections({ w }: { w: Workplace }) {
           <button onClick={() => w.go('setup')}>Сменить получателя</button>
           <button onClick={() => send('mail')}>Проверить почту</button>
         </div>
-        <Field
-          label="Telegram · ID чата"
-          value={chat}
-          on={telegram}
-          disabled={!q.data.telegram}
-          help={
-            q.data.telegram
-              ? 'Предварительно начните диалог с ботом.'
-              : 'Владелец сервиса ещё не подключил Telegram.'
-          }
-        />
-        <Field
-          label="HTTPS-адрес вебхука"
-          type="url"
-          value={webhook}
-          on={set}
-          placeholder="https://crm.example.com/forma"
-        />
-        <div className="pf-row">
-          <button className="pf-primary" onClick={() => save()}>
-            Сохранить
-          </button>
-          {q.data.webhook && (
-            <>
-              <button onClick={() => send('webhook')}>Проверить вебхук</button>
-              <button
-                onClick={() => {
-                  if (confirm('Старый ключ сразу перестанет действовать. Продолжить?')) save(true)
-                }}
-              >
-                Сменить ключ
+        <form className="pf-stack" onSubmit={submit(() => save())}>
+          <Field
+            label="Telegram · ID чата"
+            pattern="-?[0-9]{5,20}"
+            patternHint="Введите от 5 до 20 цифр. Для групп в начале возможен минус"
+            value={chat}
+            on={telegram}
+            disabled={!q.data.telegram}
+            help={
+              q.data.telegram
+                ? 'Предварительно начните диалог с ботом.'
+                : 'Владелец сервиса ещё не подключил Telegram.'
+            }
+          />
+          <Field
+            label="HTTPS-адрес вебхука"
+            type="url"
+            maxLength={512}
+            pattern="[Hh][Tt][Tt][Pp][Ss]://.+"
+            patternHint="Адрес должен начинаться с https://"
+            value={webhook}
+            on={set}
+            placeholder="https://crm.example.com/forma"
+          />
+          <div className="pf-row">
+            <button className="pf-primary" disabled={w.busy}>
+              Сохранить
+            </button>
+            {q.data.webhook && (
+              <>
+                <button type="button" disabled={changed || w.busy} onClick={() => send('webhook')}>
+                  Проверить вебхук
+                </button>
+                <button
+                  type="button"
+                  disabled={changed || w.busy}
+                  onClick={() => {
+                    if (confirm('Старый ключ сразу перестанет действовать. Продолжить?')) save(true)
+                  }}
+                >
+                  Сменить ключ
+                </button>
+              </>
+            )}
+            {q.data.chat && (
+              <button type="button" disabled={changed || w.busy} onClick={() => send('telegram')}>
+                Проверить Telegram
               </button>
-            </>
-          )}
-          {q.data.chat && <button onClick={() => send('telegram')}>Проверить Telegram</button>}
-        </div>
+            )}
+          </div>
+          {changed && <small>Сохраните изменения перед проверкой подключения.</small>}
+        </form>
         {secret && (
           <div className="pf-alert">
             Сохраните секрет проверки подписи. Он показывается один раз. <code>{secret}</code>

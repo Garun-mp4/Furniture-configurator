@@ -34,6 +34,17 @@ const hex = z.string().regex(/^#[0-9a-f]{6}$/i)
 const rubles = z.int().min(0).max(100_000_000)
 const finish = z.enum(finishKeys)
 const asset = z.string().regex(/^([a-f0-9]{32})?$/)
+// Built-in photos belong to the template, never to a company's media library.
+export const interiors = {
+  living: 'Гостиная',
+  desk: 'Кабинет',
+  sleep: 'Спальня',
+  detail: 'Детали мебели',
+} as const
+const blockImage = z.union([asset, z.enum(Object.keys(interiors))])
+export function interiorUrl(id: string) {
+  return Object.hasOwn(interiors, id) ? '/interiors/' + id + '.webp' : ''
+}
 export const sizeRule = z.object({
   min: z.int().min(1).max(15000),
   max: z.int().min(1).max(15000),
@@ -184,8 +195,8 @@ const sectionSchema = z.object({
   subtitle: body,
   button: text,
   menu: text,
-  media: asset,
-  poster: asset,
+  media: blockImage,
+  poster: blockImage,
   mode: z.enum(['photo', 'video', 'interactive']),
   noPhoto: z.boolean().optional(),
   products: z.array(key).max(150),
@@ -195,7 +206,7 @@ const sectionSchema = z.object({
         label: text,
         description: body,
         product: key.or(z.literal('')),
-        image: asset,
+        image: blockImage,
         x: z.number().min(0).max(100),
         y: z.number().min(0).max(100),
       }),
@@ -208,6 +219,14 @@ const sectionSchema = z.object({
   link: z.string().max(300).refine(validButtonLink, 'Нужна ссылка HTTPS'),
 })
 export type Block = z.infer<typeof sectionSchema>
+// Older photo layouts didn't store the template photo. Respect explicit removal
+// and product photos, but don't stretch the catalog's small 3D icon to fill a cover.
+export function withCover(b: Block, products: PublicProduct[]) {
+  if (b.kind !== 'hero' || b.mode !== 'photo' || !b.layout || b.media || b.noPhoto !== undefined)
+    return b
+  const product = products.find((p) => p.id === b.products[0]) || products[0]
+  return product?.photo || product?.template === 'glb' ? b : { ...b, media: 'living' }
+}
 export function layoutColors(b: Block) {
   if (b.layout !== 'feature') return
   if (b.kind === 'hero' && b.mode !== 'interactive')

@@ -4,6 +4,7 @@ import { access, checkIdentity } from './access'
 import {
   draftSchema,
   allBlocks,
+  interiorUrl,
   exampleProducts,
   contrast,
   type Draft,
@@ -40,8 +41,7 @@ export function activeAssets(site: Draft) {
       media.add(p.asset)
       for (const v of p.variants) if (v.enabled) media.add(v.asset)
     }
-  media.delete('')
-  return media
+  return new Set([...media].filter((id) => id && !interiorUrl(id)))
 }
 export function storefrontDraft(site: Draft): Draft {
   const visible = (items: Block[]) =>
@@ -148,7 +148,8 @@ export function validateSite(
       models[id] = decode<ModelMeta>(row.meta)
     }
   }
-  const image = (id: string) => !id || assets.some((a) => a.id === id && a.kind === 'image')
+  const image = (id: string) =>
+    !id || !!interiorUrl(id) || assets.some((a) => a.id === id && a.kind === 'image')
   if (![site.logo, site.icon, site.cover, ...site.products.map((p) => p.photo)].every(image))
     problem('Для логотипа, обложек и фото выберите изображения', 'site')
   const snapshot: Snapshot = { site, models, theme: c.theme }
@@ -222,7 +223,10 @@ export function validateSite(
         issue('Выберите фотографию')
       if (b.kind === 'hero' && b.mode === 'interactive' && b.media)
         issue('Интерактивная модель добавляется через каталог')
-      if (b.kind === 'gallery' && b.entries.some((e) => !e.image || !e.product))
+      if (
+        b.kind === 'gallery' &&
+        b.entries.some((e) => !e.image || (!e.product && !interiorUrl(e.image)))
+      )
         issue('Укажите фотографию и изделие для каждой работы')
       if (['faq', 'reviews'].includes(b.kind) && b.entries.some((e) => !e.label || !e.description))
         issue('Карточки должны содержать заголовок и текст')
