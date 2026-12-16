@@ -35,6 +35,8 @@ async function checkDates(tab: string) {
   await start.fill('2028-03-13')
   await label('По дату').fill('2028-03-06')
   await p.getByRole('alert').filter({ hasText: 'Начальная дата' }).waitFor()
+  assert.equal(await start.getAttribute('aria-invalid'), 'true')
+  assert.equal(await label('По дату').getAttribute('aria-invalid'), 'true')
   assert.equal(await start.inputValue(), '2028-03-13')
   assert.equal(await label('По дату').inputValue(), '2028-03-06')
   assert.equal(await p.getByText('Нет заявок по этим условиям').count(), 0)

@@ -89,6 +89,7 @@ export function SignIn({
   async function send() {
     const reply = await api<{ id: string; wait: number }>('reset/request', { email })
     ticket(reply.id)
+    setCode('')
     timer.start(reply.wait)
   }
   async function action() {
@@ -187,10 +188,16 @@ export function SignIn({
             autoComplete="email"
             placeholder="name@example.com"
             required
+            disabled={task.busy}
             value={email}
             on={(v) => {
               mail(v)
-              ticket('')
+              if (reset) {
+                ticket('')
+                setCode('')
+                pass('')
+                task.clear()
+              }
             }}
           />
           {(!reset || id) && (
@@ -349,9 +356,12 @@ function Contact({
             type={email ? 'email' : 'tel'}
             required
             value={address}
+            disabled={task.busy}
             on={(v) => {
               change(v)
               ticket('')
+              setCode('')
+              task.clear()
             }}
           />
           {verified && (
@@ -389,11 +399,14 @@ function Contact({
             {verified && (
               <button
                 type="button"
+                disabled={task.busy}
                 onClick={() => {
                   editing(false)
                   change(user[purpose])
                   ticket('')
                   pass('')
+                  setCode('')
+                  task.clear()
                 }}
               >
                 Отмена

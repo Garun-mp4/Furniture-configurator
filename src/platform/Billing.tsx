@@ -4,7 +4,6 @@ import type { statement, teamAccount } from '../../server/billing'
 import { api, appUrl, date, money, useQuery, useAction, type Workplace } from './api'
 import { Brand, Check, Feedback, Field, Loading, Modal, Plan, submit } from './common'
 import { download } from '../core/storage'
-import './billing.css'
 
 export type Entry = ReturnType<typeof statement>
 type Account = ReturnType<typeof teamAccount>

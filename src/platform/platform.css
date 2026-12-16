@@ -1,3 +1,5 @@
+@import './billing.css';
+
 body:has(.pf) {
   margin: 0;
   background: #f5f5f7;

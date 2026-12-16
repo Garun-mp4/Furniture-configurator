@@ -39,6 +39,12 @@ const shot = async (name: string) => {
 try {
   const path = origin + '/s/' + a.slug + '/form'
   await page.goto(path + '?via=manager')
+  await button('Получить точный расчёт').click()
+  await input('Телефон').pressSequentially('+79101234001')
+  await input('Ширина').focus()
+  await input('Ширина').blur()
+  assert.equal(await input('Телефон').count(), 1)
+  assert.equal(await input('Телефон').inputValue(), '+79101234001')
   await input('Ширина').fill('1937')
   await input('Ширина').blur()
   await input('Отделка').selectOption('walnut')
@@ -68,7 +74,12 @@ try {
   console.log('PASS form restoration, import, isolation and chosen finish')
   await button('Получить точный расчёт').click()
   await input('Где установить или доставить мебель').selectOption({ index: 1 })
-  await input('Телефон').fill('+79101234001')
+  await input('Телефон').pressSequentially('+79101234001')
+  await input('Имя, если хотите').pressSequentially('Анна')
+  await input('Комментарий').pressSequentially('Шкаф')
+  assert.equal(await input('Телефон').inputValue(), '+79101234001')
+  assert.equal(await input('Имя, если хотите').inputValue(), 'Анна')
+  assert.equal(await input('Комментарий').inputValue(), 'Шкаф')
   await page.getByLabel('Согласен на обработку данных для расчёта проекта').check()
   const send = async () => {
     await button('Получить код').click()

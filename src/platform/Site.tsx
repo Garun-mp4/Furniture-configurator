@@ -1226,7 +1226,7 @@ function BlockSettings({ w, b, patch }: Settings) {
                     min={product.w.min}
                     max={product.w.max}
                     step={product.w.step}
-                    value={b.width || ''}
+                    value={String(b.width || '')}
                     placeholder={String(product.w.value)}
                     on={(v) => patch({ width: +v })}
                     help={product.w.min + '–' + product.w.max + ' · шаг ' + product.w.step}

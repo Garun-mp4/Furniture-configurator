@@ -61,7 +61,30 @@ async function inspect(p: Page, name: string, full = false) {
   }
 }
 try {
+  const startup = await surface()
+  let visits = 0
+  startup.on('request', (request) => {
+    if (request.isNavigationRequest() && request.frame() === startup.mainFrame()) visits++
+  })
+  // A transient chunk failure must recover, a persistent failure must stop after one retry.
+  await startup.route('**/assets/Office-*.js', (route) => {
+    return route.abort()
+  })
+  await startup.goto(origin + '/app', { waitUntil: 'commit' })
+  await startup.getByText('Не удалось загрузить файлы страницы.', { exact: false }).waitFor()
+  assert.equal(visits, 2)
+  await startup.unroute('**/assets/Office-*.js')
+  await startup.getByRole('button', { name: 'Повторить' }).click()
+  await startup.getByLabel('Электронная почта').waitFor()
+  visits = 0
+  await startup.route('**/assets/Office-*.css', (route) => route.abort(), { times: 1 })
+  await startup.goto(origin + '/app?tab=site', { waitUntil: 'commit' })
+  await startup.getByLabel('Электронная почта').waitFor()
+  assert.equal(visits, 2)
+  assert(startup.url().endsWith('/app?tab=site'))
+  await startup.close()
   const p = await surface()
+  await p.route('**/assets/Billing-*.css', (route) => route.abort())
   for (const [path, name] of [
     ['/business', 'business'],
     ['/app?register=1', 'register'],
@@ -100,6 +123,17 @@ try {
       await p.emulateMedia({ reducedMotion: 'reduce' })
       await p.getByRole('link', { name: 'Тариф', exact: true }).click()
       assert(p.url().endsWith('#pricing'))
+    }
+    if (name === 'simple') {
+      const field = p.getByLabel('Секции', { exact: true })
+      const original = await field.inputValue()
+      await field.fill('')
+      assert.equal(await field.inputValue(), '')
+      await field.blur()
+      assert.equal(await field.inputValue(), original)
+      await field.fill('')
+      await field.pressSequentially('2')
+      assert.equal(await field.inputValue(), '2')
     }
     if (name === 'shop') {
       await p.setViewportSize({ width: 360, height: 740 })
@@ -228,6 +262,21 @@ try {
         ? 'crm-' + (tab.includes('&') ? 'detail' : tab)
         : 'app-' + tab
       await inspect(p, name)
+      if (tab === 'catalog' || tab === 'policy') {
+        if (tab === 'catalog') await p.getByText('Прайс материалов, фурнитуры и работ').click()
+        const field = p.getByLabel(tab === 'catalog' ? 'Доставка, ₽' : 'За месяц, ₽', { exact: true })
+        const original = await field.inputValue()
+        await field.fill('')
+        assert.equal(await field.inputValue(), '')
+        await field.pressSequentially('215')
+        await field.press('ArrowLeft')
+        await field.press('Backspace')
+        assert.equal(await field.inputValue(), '25')
+        assert(await field.evaluate((e) => document.activeElement === e))
+        await field.fill(original)
+        await field.blur()
+        if (tab === 'catalog') await p.getByText('Черновик сохранён', { exact: true }).first().waitFor()
+      }
       if (tab === 'dashboard' || tab === 'home') {
         await p.setViewportSize({ width: 360, height: 740 })
         await p.getByRole('button', { name: 'Все разделы' }).click()

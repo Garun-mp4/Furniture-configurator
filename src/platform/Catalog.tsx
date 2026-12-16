@@ -95,7 +95,7 @@ function Tariff({ w }: { w: Workplace }) {
               label="Начальная цена 1 м², ₽"
               type="number"
               min={1}
-              value={base || ''}
+              value={String(base || '')}
               on={(v) => set(+v)}
             />
             <button
@@ -721,7 +721,7 @@ export function ProductEditor({
                         key={a}
                         label={axisNames[a]}
                         type="number"
-                        value={v[a] || ''}
+                        value={String(v[a] || '')}
                         on={(x) => patch({ [a]: x ? +x : undefined })}
                         placeholder="На выбор"
                       />
@@ -778,7 +778,7 @@ export function ProductEditor({
             <Field
               type="number"
               label="Цена, ₽"
-              value={p.price ?? ''}
+              value={String(p.price ?? '')}
               min={1}
               on={(v) => change({ price: v ? +v : null })}
             />
@@ -798,7 +798,7 @@ export function ProductEditor({
             label="Себестоимость, ₽ · закрытая"
             type="number"
             min={0}
-            value={p.cost ?? ''}
+            value={String(p.cost ?? '')}
             on={(v) => change({ cost: v ? +v : null })}
           />
         </div>

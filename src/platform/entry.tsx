@@ -1,4 +1,5 @@
 import '@fontsource-variable/inter/index.css'
+import './platform.css'
 import { createRoot } from 'react-dom/client'
 import { useEffect, useState } from 'react'
 import { api, message, type Info } from './api'
@@ -23,12 +24,10 @@ async function bootstrap() {
     const { openShop } = await import('./Shop')
     return openShop(root, shop)
   }
-  await import('./platform.css')
   const info = await api<Info>('info')
-  const app = createRoot(root)
   if (path === '/data') {
     const { DataPage } = await import('./subject')
-    app.render(
+    createRoot(root).render(
       <div className="pf">
         <DataPage />
       </div>,
@@ -37,7 +36,7 @@ async function bootstrap() {
   }
   if (path === '/payment/local' && info.local) {
     const { LocalPayment } = await import('./Billing')
-    app.render(
+    createRoot(root).render(
       <div className="pf">
         <LocalPayment />
       </div>,
@@ -46,7 +45,7 @@ async function bootstrap() {
   }
   if (path === '/control') {
     const { Control } = await import('./Control')
-    app.render(
+    createRoot(root).render(
       <div className="pf">
         <Control info={info} />
       </div>,
@@ -55,7 +54,7 @@ async function bootstrap() {
   }
   if (path === '/business') {
     const { Marketing } = await import('./Marketing')
-    app.render(
+    createRoot(root).render(
       <div className="pf">
         <Marketing info={info} />
       </div>,
@@ -63,19 +62,50 @@ async function bootstrap() {
     return
   }
   const { Office } = await import('./Office')
-  app.render(
+  createRoot(root).render(
     <div className="pf">
       <Office info={info} />
     </div>,
   )
 }
+// A stale tab can reference chunks from the previous build. Retry only during
+// startup, before a form is mounted, and never loop on a blocked resource.
+const retryKey = 'forma:startup-retry'
+function retryStartup() {
+  try {
+    if (sessionStorage.getItem(retryKey) === path) return false
+    sessionStorage.setItem(retryKey, path)
+    location.reload()
+    return true
+  } catch {
+    return false
+  }
+}
+let assetError = false
+function failedImport() {
+  assetError = true
+}
+window.addEventListener('vite:preloadError', failedImport)
 bootstrap()
-  .finally(() => splash.unmount())
-  .catch(async (e) => {
-    await import('./platform.css')
+  .then(() => {
+    try {
+      sessionStorage.removeItem(retryKey)
+    } catch {
+      // Storage may be disabled in an embedded storefront.
+    }
+  })
+  .finally(() => {
+    window.removeEventListener('vite:preloadError', failedImport)
+    splash.unmount()
+  })
+  .catch((e) => {
+    if (assetError && retryStartup()) return
+    const error = assetError
+      ? new Error('Не удалось загрузить файлы страницы. Проверьте подключение и повторите попытку.')
+      : e
     createRoot(root).render(
       <div className="pf">
-        <Loading error={e} retry={() => location.reload()} />
+        <Loading error={error} retry={() => location.reload()} />
       </div>,
     )
   })

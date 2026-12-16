@@ -198,6 +198,13 @@ function Erase({ w, refresh }: { w: Workplace; refresh: () => void }) {
     [basis, select] = useState('request'),
     [confirm, agree] = useState(false)
   const [open, show] = useState(false)
+  function cancel() {
+    if (task.busy) return
+    show(false)
+    pass('')
+    agree(false)
+    task.clear()
+  }
   function apply() {
     task.run(async () => {
       await api(w.path + '/privacy/erase-lead', { lead, password, basis, confirm })
@@ -240,7 +247,7 @@ function Erase({ w, refresh }: { w: Workplace; refresh: () => void }) {
         </div>
         {!open && <Feedback {...task} />}
         {open && (
-          <Modal title="Удалить данные покупателя" close={() => show(false)}>
+          <Modal title="Удалить данные покупателя" close={cancel}>
             <form className="pf-stack" onSubmit={submit(apply)}>
               <p>
                 Исчезнут контакт, заметки и все версии заявки № {lead.slice(0, 8)}. Ссылки закроются.

@@ -203,10 +203,16 @@ export function Field({
   const id = useId()
   const [visible, setVisible] = useState(false)
   const [problem, report] = useState<{ value: string; message: string }>()
-  const error = !props.disabled && problem?.value === String(value) ? problem.message : ''
+  // A number cannot represent the empty string while a user replaces a value.
+  // Keep the last number in the model. Optional inputs use a string and handle '' themselves.
+  const [cleared, setCleared] = useState<number>()
+  const empty = props.type === 'number' && typeof value === 'number' && cleared === value
+  const display = empty ? '' : value
+  const error = !props.disabled && problem?.value === String(display) ? problem.message : ''
+  const invalid = !!error || props['aria-invalid']
   const password = props.type === 'password'
   return (
-    <div className="pf-field pf-entry" data-error={!!error}>
+    <div className="pf-field pf-entry" data-error={invalid}>
       <div
         className="pf-input pf-surface"
         data-resting={
@@ -227,8 +233,8 @@ export function Field({
               .filter(Boolean)
               .join(' ') || undefined
           }
-          aria-invalid={!!error || undefined}
-          value={value}
+          aria-invalid={invalid}
+          value={display}
           onInvalid={(e) => {
             props.onInvalid?.(e)
             report({ value: e.currentTarget.value, message: issue(e.currentTarget) })
@@ -236,11 +242,22 @@ export function Field({
           onBlur={(e) => {
             props.onBlur?.(e)
             const input = e.currentTarget
-            if (input.value || input.validity.badInput)
+            if (empty && !props.required) {
+              setCleared(undefined)
+              return
+            }
+            if (empty || input.value || input.validity.badInput)
               report({ value: input.value, message: issue(input) })
           }}
           onChange={(e) => {
             if (problem) report(undefined)
+            if (props.type === 'number' && typeof value === 'number') {
+              if (e.target.value === '') {
+                setCleared(value)
+                return
+              }
+              setCleared(undefined)
+            }
             on(e.target.value)
           }}
           type={password && visible ? 'text' : props.type}

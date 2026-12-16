@@ -262,7 +262,7 @@ export function CalibrationDialog({
                   label="От пола до нижнего края, мм"
                   type="number"
                   min={1}
-                  value={c.height || ''}
+                  value={String(c.height || '')}
                   on={(v) => change({ height: +v })}
                 />
               ) : (

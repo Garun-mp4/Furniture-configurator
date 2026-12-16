@@ -62,7 +62,6 @@ export async function openEditor(root: HTMLElement, s: Store, saved?: Saved) {
     (salon ? ':salon:' + project.room.id : '') +
     (manager ? ':staff:' + manager.id : readonly ? ':view' : site.preview ? ':preview' : '')
   bindDrafts(scope, project, validate)
-  await import('./platform.css')
   document.title = site.name + ' · Проект в 3D'
   const test = document.createElement('canvas').getContext('webgl2')
   const fallback =
@@ -352,13 +351,16 @@ function Simple({
                             key={a}
                             label={axisNames[a]}
                             type="number"
-                            value={item[a] || ''}
+                            value={String(item[a] || '')}
                             min={r.min}
                             max={r.max}
                             step={r.step}
                             on={(v) => select({ ...item, [a]: +v })}
                             onBlur={() => {
-                              if (item[a] >= r.min && item[a] <= r.max) select(normalize(item))
+                              // A valid project has already passed checkItem. Replacing it on
+                              // focus loss would restart checkout even without a dimension change.
+                              if (!result.p && item[a] >= r.min && item[a] <= r.max)
+                                select(normalize(item))
                             }}
                             help={r.min + '–' + r.max + ' · шаг ' + r.step}
                           />
