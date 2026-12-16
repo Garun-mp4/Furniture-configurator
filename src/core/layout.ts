@@ -51,22 +51,34 @@ export function complete() {
   })
   view('3d')
 }
-export function replaceShape(r: Room) {
+export function replaceShape(r: Room, sketch?: Sketch) {
   const p = get().p
   const error = invalidOutline(r)
   if (error) {
     note(error)
     return
   }
-  const attached = reattach(p.room, r)
+  // Keep the original project intact until the whole sketch is accepted as one undo step.
+  const empty = sketch && !sketch.keepFurniture
+  const base = empty ? { ...p, items: [] } : p
+  const candidate = {
+    ...r,
+    rug: empty ? false : r.rug,
+    obstacles: sketch?.skipObstacles ? [] : r.obstacles,
+  }
+  const attached = sketch?.skipOpenings ? { ...candidate, openings: [] } : reattach(p.room, candidate)
   if (!attached) {
-    note('Не получается разместить проёмы. Сначала измените их размеры.')
+    note(
+      sketch
+        ? 'Проёмы не помещаются. Отключите перенос окон и дверей и замкните контур ещё раз.'
+        : 'Не получается разместить проёмы. Сначала измените их размеры.',
+    )
     return
   }
-  if (room(attached)) {
+  if (room(attached, base)) {
     set({ target: undefined, sketch: undefined, detail: 4, opening: '' })
     action('home')
-    if (p.room.openings.length)
+    if (attached.openings.length)
       note(
         get().p.items.some((a, i) => a !== p.items[i])
           ? 'Мебель сдвинута. Проверьте положение предметов и проёмов.'
@@ -165,7 +177,7 @@ export function undoPoint() {
   const s = get().sketch
   if (!s) return
   const points = s.points.slice(0, -1)
-  set({ sketch: { points, angle: nextAngle(points), length: '' } })
+  set({ sketch: { ...s, points, angle: nextAngle(points), length: '', hover: undefined, close: false } })
 }
 export function cursor(s: Sketch, p: Point, tol: number, magnet: boolean) {
   const { points } = s,
@@ -203,7 +215,7 @@ export function addPoint(p: Point) {
     if (closing) return finishSketch()
   }
   const points = [...s.points, p]
-  set({ sketch: { points, angle: nextAngle(points), length: '' } })
+  set({ sketch: { ...s, points, angle: nextAngle(points), length: '', hover: undefined } })
 }
 export function addExact() {
   const s = get().sketch
@@ -242,6 +254,7 @@ export function finishSketch(correct = false) {
       base,
       pts.map((p) => vertex({ x: p.x - c.x + b.x, z: p.z - c.z + b.z })),
     ),
+    s,
   )
 }
 export function sketchKey(e: KeyboardEvent) {

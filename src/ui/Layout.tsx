@@ -177,10 +177,22 @@ function SketchPanel() {
   function adjust(patch: Partial<NonNullable<typeof s>>) {
     set({ sketch: { ...s!, ...patch } })
   }
+  function transfer(
+    patch: Pick<NonNullable<typeof s>, 'keepFurniture' | 'skipOpenings' | 'skipObstacles'>,
+  ) {
+    set({ sketch: { ...s!, ...patch }, info: '' })
+  }
   return (
     <>
       <h2>Свой контур</h2>
       <div className="scroll sketch-panel">
+        {(p.items.length > 0 || p.room.rug) && (
+          <Switch
+            label={p.items.length ? 'Перенести мебель' : 'Перенести ковёр'}
+            v={!!s.keepFurniture}
+            on={(keepFurniture) => transfer({ keepFurniture })}
+          />
+        )}
         {s.close ? (
           <>
             <h3>Зазор {fmt(dist(v[0], last!))} мм</h3>
@@ -198,7 +210,7 @@ function SketchPanel() {
             <p>
               {!n
                 ? 'Поставьте первую точку на плане или начните от центра.'
-                : 'Отметьте следующий угол или введите длину стены и направление. Для завершения нажмите первую точку.'}
+                : 'Укажите угол или введите длину и направление. Для завершения нажмите первую точку.'}
             </p>
             {!n ? (
               <button className="wide" onClick={() => addPoint(c)}>
@@ -262,11 +274,27 @@ function SketchPanel() {
               </>
             )}
             <Switch label="Привязка к углам" v={square} on={(square) => set({ square })} />
-            <button className="wide" disabled={!n} onClick={undoPoint}>
-              <Undo2 />
-              Убрать точку
-            </button>
           </>
+        )}
+        {p.room.openings.length > 0 && (
+          <Switch
+            label="Перенести окна и двери"
+            v={!s.skipOpenings}
+            on={(keep) => transfer({ skipOpenings: !keep })}
+          />
+        )}
+        {p.room.obstacles.length > 0 && (
+          <Switch
+            label="Перенести препятствия"
+            v={!s.skipObstacles}
+            on={(keep) => transfer({ skipObstacles: !keep })}
+          />
+        )}
+        {!s.close && (
+          <button className="wide" disabled={!n} onClick={undoPoint}>
+            <Undo2 />
+            Убрать точку
+          </button>
         )}
       </div>
       <div className="pair">

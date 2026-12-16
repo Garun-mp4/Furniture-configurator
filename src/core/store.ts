@@ -19,7 +19,16 @@ export type Quality = 'Авто' | 'Низкое' | 'Среднее' | 'Высо
 export type Dialog =
   'Смета' | 'Управление' | 'Сохранить' | 'Проекты' | 'Новая комната' | 'Очистка' | 'Демонстрация' | ''
 export type Target = { kind: 'corner' | 'wall' | 'obstacle'; id: string }
-export type Sketch = { points: Point[]; hover?: Point; close?: boolean; angle: number; length: string }
+export type Sketch = {
+  points: Point[]
+  hover?: Point
+  close?: boolean
+  angle: number
+  length: string
+  keepFurniture?: boolean
+  skipOpenings?: boolean
+  skipObstacles?: boolean
+}
 export type Guide = {
   step: number
   view?: '3d' | 'plan'
@@ -316,7 +325,11 @@ export function room(update: Partial<Room>, base = get().before ?? get().p) {
   }
   const next = resizeRoom(base, r)
   if (!next) {
-    note('Мебель не помещается. Измените габариты или переставьте предметы.')
+    note(
+      get().sketch?.keepFurniture
+        ? 'Мебель не помещается. Отключите перенос мебели и замкните контур ещё раз.'
+        : 'Мебель не помещается. Измените габариты или переставьте предметы.',
+    )
     return false
   }
   commit(next)
