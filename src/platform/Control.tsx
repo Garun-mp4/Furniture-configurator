@@ -1,3 +1,4 @@
+import { Meter, percent, Breakdown, Trend } from './Dashboard'
 import { useEffect, useState, type ReactNode } from 'react'
 import {
   Building2,
@@ -111,8 +112,10 @@ function options(data: Stat) {
     review: ['Проверка теста', (c) => c.review === 'pending'],
     blocked: ['Заблокированные', (c) => c.blocked],
   }
+  for (const [mode, name] of Object.entries(labels))
+    rules['status-' + mode] = ['Доступ · ' + name, (c) => c.mode === mode]
   for (const n of [3, 2, 1])
-    rules['left' + n] = ['Осталось мест · ' + n, (c) => c.mode === 'trial' && c.remaining === n]
+    rules['left' + n] = ['Осталось заявок · ' + n, (c) => c.mode === 'trial' && c.remaining === n]
   return rules
 }
 export function Control({ info }: { info: Info }) {
@@ -130,7 +133,7 @@ export function Control({ info }: { info: Info }) {
   }, [])
   if (error instanceof RequestError && error.status === 401)
     return <SignIn info={info} admin done={refresh} />
-  if (!data) return <Loading error={error} retry={refresh} />
+  if (!data) return <Loading full error={error} retry={refresh} />
   const tab = url.searchParams.get('tab') || 'dashboard'
   const active = Object.hasOwn(sections, tab) ? (tab as Tab) : 'dashboard'
   const filter = url.searchParams.get('filter') || ''
@@ -230,59 +233,168 @@ export function Control({ info }: { info: Info }) {
   )
 }
 function Overview(p: Props) {
-  const { data: d, card, go } = p
+  const { data: d, go } = p
   const rules = options(d)
   const n = d.list.length
-  function metric(id: string) {
-    const [label, match] = rules[id]
-    const hint =
-      id === 'converted' && n
-        ? Math.round((d.converted / n) * 1000) / 10 + ' % компаний'
-        : id === 'churn'
-          ? 'Оплачивали, срок истёк'
-          : undefined
+  const count = (id: string) => d.list.filter(rules[id][1]).length
+  const active = count('active')
+  const recent = count('registrations')
+  const prev = d.list.filter((c) => c.created <= d.now - 30 * day && c.created > d.now - 60 * day).length
+  const bins = Array<number>(30).fill(0)
+  for (const company of d.list) {
+    const age = Math.floor((d.now - company.created) / day)
+    if (age >= 0 && age < 30) bins[29 - age]++
+  }
+  const short = new Intl.DateTimeFormat('ru-RU', {
+    timeZone: 'Europe/Moscow',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+  const colors = {
+    paid: '#14846e',
+    trial: '#296ad3',
+    draft: '#afbfda',
+    limit: '#de852f',
+    grace: '#8664bd',
+    expired: '#677283',
+    blocked: '#bd4958',
+  }
+  const metric = (id: string, base?: number) => {
+    const value = count(id)
     return (
       <Metric
         key={id}
-        name={label}
-        value={d.list.filter(match).length}
+        name={rules[id][0]}
+        value={value}
         click={() => go('companies', id)}
-        hint={hint}
+        hint={
+          base ? (
+            <>
+              {percent(value, base)} {id.startsWith('left') ? 'на тесте' : 'всех компаний'}
+              <Meter value={value} max={base} />
+            </>
+          ) : undefined
+        }
       />
     )
   }
   return (
     <>
       <div className="pf-metrics pf-headlines">
-        {['all', 'active', 'trials'].map(metric)}
+        <Metric
+          name="Все компании"
+          value={n}
+          hint={'Опубликовано · ' + count('published')}
+          click={() => go('companies', 'all')}
+        />
+        <Metric
+          name="Активные подписки"
+          value={active}
+          hint={
+            n ? (
+              <>
+                {percent(active, n)} компаний
+                <Meter value={active} max={n} />
+              </>
+            ) : (
+              'Пока нет компаний'
+            )
+          }
+          click={() => go('companies', 'active')}
+        />
+        <Metric
+          name="На тесте"
+          value={count('trials')}
+          hint={'Одна заявка до лимита · ' + count('left1')}
+          click={() => go('companies', 'trials')}
+        />
         <Metric
           name="В месяц по подпискам"
           value={money(d.mrr)}
+          hint="Действующие оплаты"
           click={() => go('companies', 'active')}
+        />
+      </div>
+      <div className="pf-split pf-charts">
+        <section className="pf-card pf-stack">
+          <div className="pf-row between">
+            <h2>Регистрации</h2>
+            <button className="pf-link" onClick={() => go('companies', 'registrations')}>
+              За 30 дней →
+            </button>
+          </div>
+          <div className="pf-row">
+            <strong className="pf-big">{recent}</strong>
+            <span className="pf-change">
+              {prev
+                ? recent === prev
+                  ? 'Без изменений'
+                  : (recent > prev ? '+' : '−') + percent(Math.abs(recent - prev), prev)
+                : 'Ранее не было регистраций'}
+            </span>
+          </div>
+          <small>Предыдущие 30 дней · {prev}. Учитываются компании из текущего списка.</small>
+          <Trend
+            points={bins.map((value, i) => ({ label: short.format(d.now - (29 - i) * day), value }))}
+            name="За сутки"
+          />
+        </section>
+        <section className="pf-card pf-stack">
+          <h2>Доступ компаний</h2>
+          <Breakdown
+            parts={(Object.keys(colors) as (keyof typeof colors)[]).map((mode) => ({
+              label: labels[mode],
+              color: colors[mode],
+              value: count('status-' + mode),
+              open: () => go('companies', 'status-' + mode),
+            }))}
+          />
+        </section>
+      </div>
+      <div className="pf-grid pf-attention">
+        <Metric
+          name="Споры без решения"
+          value={d.open}
+          alert={!!d.open}
+          click={() => go('disputes', 'open')}
+        />
+        <Metric
+          name="Ошибки задач"
+          value={d.pending}
+          alert={!!d.pending}
+          click={() => go('ops', 'failed')}
+        />
+        <Metric
+          name="Проверка теста"
+          value={count('review')}
+          alert={!!count('review')}
+          click={() => go('companies', 'review')}
         />
       </div>
       <div className="pf-grid pf-reports">
         <section className="pf-card">
-          <h2>Компании</h2>
-          {['registrations', 'drafts', 'published', 'first', 'blocked'].map(metric)}
+          <h2>От запуска к оплате</h2>
+          {['published', 'first', 'converted'].map((id) => metric(id, n))}
+          {metric('drafts')}
+          {metric('blocked')}
         </section>
         <section className="pf-card">
-          <h2>Тестовый период</h2>
-          {['left3', 'left2', 'left1', 'limit', 'review'].map(metric)}
+          <h2>Бесплатные заявки</h2>
+          {['left3', 'left2', 'left1'].map((id) => metric(id, count('trials')))}
+          {metric('limit')}
         </section>
         <section className="pf-card">
-          <h2>Подписки</h2>
+          <h2>Подписки и деньги</h2>
           <Metric
-            name="Поступления за вычетом возвратов"
+            name="Чистые поступления"
             value={money(d.cash)}
+            hint="За всё время, после возвратов"
             click={() => go('finance', 'succeeded')}
           />
-          {['converted', 'churn', 'soon', 'grace'].map(metric)}
+          {['soon', 'grace', 'churn'].map((id) => metric(id))}
         </section>
-      </div>
-      <div className="pf-split pf-attention">
-        <Metric name="Споры без решения" value={d.open} click={() => go('disputes', 'open')} />
-        <Metric name="Ошибки задач" value={d.pending} click={() => go('ops', 'failed')} />
       </div>
       <div className="pf-grid">
         <section className="pf-card">
@@ -655,7 +767,16 @@ function CompanyPage(p: Props & { c: Company }) {
         <Metric
           name="Остаток теста"
           value={c.remaining + ' / ' + c.capacity}
-          hint={c.paidOnce ? 'Тест завершён' : c.review === 'ok' ? 'Разрешён' : 'Проверка · ' + c.review}
+          hint={
+            c.paidOnce ? (
+              'Тест завершён'
+            ) : (
+              <>
+                {c.review === 'ok' ? 'Разрешён' : 'Проверка · ' + c.review}
+                <Meter value={c.remaining} max={c.capacity} />
+              </>
+            )
+          }
         />
         <Metric name="Визиты" value={c.visits} hint={'Заявок · ' + c.leads} />
         <Metric
@@ -1347,9 +1468,28 @@ function Operations(p: Props & { filter: string }) {
   return (
     <>
       <div className="pf-metrics">
-        <Metric name="База данных" value={d.health} />
-        <Metric name="SMS за сутки" value={d.sms + ' / ' + d.cap} />
-        <Metric name="Файлы" value={bytes(d.resources.reduce((s, r) => s + r.bytes, 0))} />
+        <Metric
+          name="База данных"
+          value={d.health}
+          alert={d.health !== 'На связи'}
+          hint="Проверка подключения"
+        />
+        <Metric
+          name="SMS за сутки"
+          value={d.sms + ' / ' + d.cap}
+          alert={d.sms >= d.cap}
+          hint={
+            <>
+              {d.cap ? 'Осталось попыток · ' + Math.max(0, d.cap - d.sms) : 'Отправка отключена'}
+              <Meter value={d.sms} max={d.cap} limit />
+            </>
+          }
+        />
+        <Metric
+          name="Файлы"
+          hint={'Всего файлов · ' + d.resources.reduce((s, r) => s + r.files, 0)}
+          value={bytes(d.resources.reduce((s, r) => s + r.bytes, 0))}
+        />
       </div>
       <div className="pf-card pf-stack">
         <h2>Предел расходов на SMS</h2>
@@ -1416,6 +1556,7 @@ function Operations(p: Props & { filter: string }) {
       </div>
       <section className="pf-card pf-stack">
         <h2>Ресурсы компаний</h2>
+        <small>Отметка на шкалах показывает 80% лимита.</small>
         <div className="pf-list">
           <table>
             <thead>
@@ -1433,13 +1574,16 @@ function Operations(p: Props & { filter: string }) {
                   </td>
                   <td>
                     {r.sms} / {r.cap}
+                    <Meter value={r.sms} max={r.cap} limit />
                   </td>
                   <td>
                     {r.models} / {r.modelCap}
+                    <Meter value={r.models} max={r.modelCap} limit />
                   </td>
                   <td>{r.files}</td>
                   <td>
                     {bytes(r.bytes)} / {r.storage} МиБ
+                    <Meter value={r.bytes} max={r.storage * 1048576} limit />
                   </td>
                   <td>{bytes(r.traffic)}</td>
                 </tr>
@@ -1530,7 +1674,10 @@ function Operations(p: Props & { filter: string }) {
                   </td>
                   <td>{r.name}</td>
                   <td>{r.count}</td>
-                  <td>{r.failures}</td>
+                  <td>
+                    {r.failures} · {percent(r.failures, r.count)}
+                    <Meter value={r.failures} max={r.count} />
+                  </td>
                   <td>{r.mean}</td>
                   <td>{r.maximum}</td>
                 </tr>

@@ -36,6 +36,30 @@ try {
   const canvas = page.frameLocator('iframe[title="Макет витрины"]')
   await canvas.getByRole('heading', { name: 'Мебель для вашего дома' }).waitFor()
   await shot('inspector')
+  await click('Добавить блок')
+  await click('Все блоки')
+  assert.equal(await page.locator('.pf-choices button').count(), 40)
+  await click('Категории')
+  await click('Первый экран')
+  await page.frameLocator('.pf-mini iframe').first().locator('img').waitFor()
+  await page.waitForFunction(() =>
+    Array.from(document.querySelectorAll<HTMLIFrameElement>('.pf-mini iframe')).every(
+      (el) => el.contentDocument?.querySelector('img')?.naturalWidth,
+    ),
+  )
+  await shot('block-library')
+  await click('Добавить · Разворот')
+  const second = canvas.locator('main>section').nth(1)
+  await second.locator('.pf-shop-hero').waitFor()
+  await page.getByLabel('Макет блока').selectOption('compact')
+  await page.getByLabel('Заголовок секции').fill('Новая обложка')
+  await page.getByLabel('Макет блока').selectOption('feature')
+  await second.getByText('Новая обложка').waitFor()
+  await second.getByLabel('Удалить блок 2', { exact: true }).click()
+  await click('Вернуть')
+  await second.getByText('Новая обложка').waitFor()
+  await second.getByLabel('Удалить блок 2', { exact: true }).click()
+  await canvas.getByRole('button', { name: 'Изменить блок 1 · Первый экран' }).click()
   const description = canvas.locator('.pf-shop-try .pf-stack > p').first()
   const bounds = (await description.boundingBox())!
   await page.mouse.dblclick(bounds.x + 12, bounds.y + 8)
@@ -248,6 +272,7 @@ try {
   await click('Убрать кадр')
   await canvas.getByRole('button', { name: 'Добавить после блока 1' }).click()
   await click('Частые вопросы')
+  await click('Добавить · Аккордеон')
   await page.getByLabel('Вопрос', { exact: true }).fill('Как сделать заказ?')
   await page.getByLabel('Ответ', { exact: true }).fill('Сохраните проект и отправьте его на расчёт.')
   await click('Копировать карточку')
@@ -288,6 +313,7 @@ try {
   const result = await a.site()
   assert.equal(result.blocks[0].mode, 'video')
   assert.equal(result.blocks[1].kind, 'faq')
+  assert.equal(result.blocks[1].layout, 'classic')
   assert.equal(result.blocks[0].second?.target, 'catalog')
   await click('Подключение')
   assert.equal(

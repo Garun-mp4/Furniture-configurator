@@ -91,7 +91,7 @@ export function Office({ info }: { info: Info }) {
         }}
       />
     )
-  if (!me.data) return <Loading error={me.error} retry={me.refresh} />
+  if (!me.data) return <Loading full error={me.error} retry={me.refresh} />
   const params = new URLSearchParams(location.search)
   const requested = params.get('company')
   const company = requested ? me.data.companies.find((c) => c.id === requested) : me.data.companies[0]
@@ -262,17 +262,20 @@ function Workspace({
     window.scrollTo(0, 0)
     task.clear()
   }
-  if (!data) return <Loading error={error} retry={refresh} />
+  if (!data) return <Loading full error={error} retry={refresh} />
   const company = data.company
-  // Older servers strip widget layouts when they parse a new draft.
-  if (typeof company.pageLive !== 'boolean')
+  // Older servers strip unrecognized section fields when saving a draft.
+  if (
+    (!company.blockLayouts && (tab === 'site' || tab === 'domains')) ||
+    typeof company.pageLive !== 'boolean'
+  )
     return (
       <main className="pf-main pf-stack">
         <Brand />
         <h1>Сервер кабинета нужно обновить</h1>
         <p>
-          Эта версия сервера не сохраняет настройки виджетов. Откройте кабинет на обновлённом сервере,
-          чтобы продолжить работу с черновиком.
+          Эта версия сервера не сохраняет макеты блоков. Откройте кабинет на обновлённом сервере, чтобы
+          продолжить работу с черновиком.
         </p>
       </main>
     )

@@ -5,7 +5,7 @@ import { storefront } from './shopContext'
 import { exampleProducts, sectionLabels, type Block, type Showroom } from './schema'
 import { useAssets } from './Uploads'
 import type { Designer } from './Site'
-import { ImagePlus, Video, Pencil } from 'lucide-react'
+import { ImagePlus, Video, Pencil, Trash2 } from 'lucide-react'
 import './shop.css'
 
 const samples = exampleProducts()
@@ -36,6 +36,7 @@ export function SiteCanvas({
   insert,
   reveal,
   asset,
+  remove,
   text,
 }: OverlayActions & {
   w: Designer
@@ -135,6 +136,7 @@ export function SiteCanvas({
                       selected={block.id === selected}
                       pick={pick}
                       asset={asset}
+                      remove={remove}
                       text={text}
                     />
                   ),
@@ -154,6 +156,7 @@ export function SiteCanvas({
 }
 
 type OverlayActions = {
+  remove: (id: string) => void
   asset: (id: string, kind: 'image' | 'video', file?: File) => void
   text: (id: string, data: Partial<Pick<Block, 'title' | 'subtitle'>>) => void
 }
@@ -163,6 +166,7 @@ function CanvasOverlay({
   selected,
   pick,
   asset,
+  remove,
   text,
 }: OverlayActions & {
   block: Block
@@ -252,35 +256,47 @@ function CanvasOverlay({
         </span>
         {drag && <b>{hero ? 'Добавить фото или видео на обложку' : 'Добавить изображение'}</b>}
       </button>
-      {selected && !b.hidden && !editing && (
-        <div className="pf-on-canvas">
+      {!editing && (
+        <div className="pf-on-canvas" data-selected={selected}>
+          {selected && !b.hidden && (
+            <>
+              <button
+                aria-label="Изменить заголовок на макете"
+                title="Изменить заголовок"
+                onClick={() => edit('title')}
+              >
+                <Pencil />
+              </button>
+              {media && (
+                <button
+                  aria-label={hero ? 'Фото на обложке' : 'Изображение блока'}
+                  title="Выбрать или перетащить изображение"
+                  onClick={() => asset(b.id, 'image')}
+                >
+                  <ImagePlus />
+                  {hero ? 'Фото' : 'Изображение'}
+                </button>
+              )}
+              {hero && (
+                <button
+                  aria-label="Видео на обложке"
+                  title="Выбрать видео MP4"
+                  onClick={() => asset(b.id, 'video')}
+                >
+                  <Video />
+                  Видео
+                </button>
+              )}
+            </>
+          )}
           <button
-            aria-label="Изменить заголовок на макете"
-            title="Изменить заголовок"
-            onClick={() => edit('title')}
+            title="Удалить блок"
+            aria-label={'Удалить блок ' + (index + 1)}
+            className="pf-remove-block"
+            onClick={() => remove(b.id)}
           >
-            <Pencil />
+            <Trash2 />
           </button>
-          {media && (
-            <button
-              aria-label={hero ? 'Фото на обложке' : 'Изображение блока'}
-              title="Выбрать или перетащить изображение"
-              onClick={() => asset(b.id, 'image')}
-            >
-              <ImagePlus />
-              {hero ? 'Фото' : 'Изображение'}
-            </button>
-          )}
-          {hero && (
-            <button
-              aria-label="Видео на обложке"
-              title="Выбрать видео MP4"
-              onClick={() => asset(b.id, 'video')}
-            >
-              <Video />
-              Видео
-            </button>
-          )}
         </div>
       )}
       {editing && (

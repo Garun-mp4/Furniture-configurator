@@ -8,19 +8,7 @@ import {
   Plus,
   Trash2,
   Image as ImageIcon,
-  LayoutGrid,
-  ListFilter,
   Box,
-  Armchair,
-  Images,
-  ListChecks,
-  Type,
-  ListOrdered,
-  MessageSquare,
-  CircleHelp,
-  Calculator,
-  Phone,
-  Palette,
   Layers,
   Monitor,
   Smartphone,
@@ -44,17 +32,17 @@ import { SiteAsset, AssetDialog, VideoPoster } from './SiteAsset'
 import { InspectorColor } from './InspectorColor'
 import { useDesignHistory } from './useDesignHistory'
 import {
-  block,
   contrast,
+  layoutColors,
   defaultLabels,
   sectionLabels,
   validButtonLink,
   type Block,
-  type SectionKind,
   type ShopLabel,
 } from './schema'
 import { Preview } from './Preview'
 import { Publish } from './Setup'
+import { Library, layoutOptions } from './BlockLibrary'
 import './site.css'
 
 export type Designer = Pick<Workplace, 'path' | 'draft' | 'edit' | 'go'> & {
@@ -291,77 +279,8 @@ function Pages({ w }: { w: Designer }) {
     </>
   )
 }
-const library: Record<SectionKind, [typeof ImageIcon, string]> = {
-  hero: [ImageIcon, 'Фото, видео или модель в 3D'],
-  catalog: [LayoutGrid, 'Товары с ценами и фильтрами'],
-  categories: [ListFilter, 'Подборка товаров'],
-  try: [Box, 'Размеры, отделка и цена'],
-  rooms: [Armchair, 'Интерьер с метками товаров'],
-  gallery: [Images, 'Фотографии работ с товарами'],
-  benefits: [ListChecks, 'Почему выбирают вашу мастерскую'],
-  story: [Type, 'Рассказ о компании или услуге'],
-  steps: [ListOrdered, 'Как проходит заказ'],
-  reviews: [MessageSquare, 'Мнения покупателей'],
-  faq: [CircleHelp, 'Вопросы с раскрывающимися ответами'],
-  form: [Calculator, 'Переход к расчёту проекта'],
-  contacts: [Phone, 'Телефон, почта и адрес'],
-  atelier: [Palette, 'Индивидуальное оформление'],
-}
-function preset(kind: SectionKind) {
-  const b = block(kind)
-  if (kind === 'hero' || kind === 'try') b.mode = 'interactive'
-  const entry = { label: '', description: '', image: '', product: '', x: 50, y: 50 }
-  if (kind === 'steps')
-    b.entries = ['Подберите мебель', 'Укажите размеры и отделку', 'Отправьте проект на расчёт'].map(
-      (label) => ({ ...entry, label }),
-    )
-  if (kind === 'benefits')
-    b.entries = ['Примерка в 3D', 'Выбор отделки', 'Предварительная смета'].map((label) => ({
-      ...entry,
-      label,
-    }))
-  if (kind === 'faq')
-    b.entries = [
-      {
-        ...entry,
-        label: 'Как получить точную стоимость?',
-        description: 'Соберите проект, откройте смету и отправьте заявку на расчёт.',
-      },
-    ]
-  if (kind === 'reviews' || kind === 'gallery') b.entries = [entry]
-  if (kind === 'hero') {
-    b.title = 'Мебель по вашим размерам'
-    b.button = 'Примерить в 3D'
-  }
-  if (kind === 'story') {
-    b.title = 'Как выбрать размер'
-    b.subtitle = 'Измерьте ширину и высоту стены. Уточните, сколько места останется для открытых дверей.'
-  }
-  return b
-}
-function Library({ w, close, add }: { w: Designer; close: () => void; add: (b: Block) => void }) {
-  return (
-    <Modal title="Добавить блок" wide close={close}>
-      <div className="pf-library">
-        {(Object.keys(library) as SectionKind[])
-          .filter((k) => (k !== 'atelier' || w.theme === 'atelier') && (!w.widget || k !== 'rooms'))
-          .map((kind) => {
-            const [Icon, description] = library[kind]
-            return (
-              <button key={kind} aria-label={sectionLabels[kind]} onClick={() => add(preset(kind))}>
-                <Icon />
-                <strong>{sectionLabels[kind]}</strong>
-                <small>{description}</small>
-              </button>
-            )
-          })}
-      </div>
-    </Modal>
-  )
-}
-
 export function Design({ w: source }: { w: Designer }) {
-  const { w, sample, undo, redo } = useDesignHistory(source)
+  const { w, sample, undo, redo, removed } = useDesignHistory(source)
   const [asset, request] = useState<{ id: string; kind: 'image' | 'video'; file?: File }>()
   const [mode, show] = useState('blocks')
   const rows = w.draft.blocks
@@ -398,6 +317,14 @@ export function Design({ w: source }: { w: Designer }) {
     set(copy)
     insert(undefined)
     jump(b.id)
+  }
+  function remove(key: string) {
+    const index = rows.findIndex((x) => x.id === key)
+    if (index < 0) return
+    const next = rows.filter((x) => x.id !== key)
+    set(next)
+    select(next[Math.min(index, next.length - 1)]?.id)
+    show('blocks')
   }
   function changeOrder(from: number, to: number) {
     set(move(rows, from, to))
@@ -473,6 +400,19 @@ export function Design({ w: source }: { w: Designer }) {
           </button>
         </div>
       </div>
+      {removed && !order && (
+        <div className="pf-removed" role="status">
+          Блок удалён{' '}
+          <button
+            onClick={() => {
+              undo?.()
+              jump(removed.id)
+            }}
+          >
+            Вернуть
+          </button>
+        </div>
+      )}
       <div className="pf-stage">
         <SiteCanvas
           w={sample ? { ...w, draft: { ...w.draft, ...sample } } : w}
@@ -484,6 +424,7 @@ export function Design({ w: source }: { w: Designer }) {
           mobile={mobile}
           selected={mode === 'blocks' ? current?.id : ''}
           pick={focus}
+          remove={remove}
           insert={insert}
           reveal={reveal}
         />
@@ -543,12 +484,7 @@ export function Design({ w: source }: { w: Designer }) {
                     className="pf-danger"
                     title="Удалить"
                     aria-label="Удалить блок"
-                    onClick={() => {
-                      if (!confirm('Убрать блок из черновика?')) return
-                      const next = rows.filter((b) => b !== current)
-                      set(next)
-                      jump(next[Math.max(0, i - 1)]?.id)
-                    }}
+                    onClick={() => remove(current.id)}
                   >
                     <Trash2 />
                   </button>
@@ -595,6 +531,7 @@ export function Design({ w: source }: { w: Designer }) {
       {order && (
         <Modal title="Блоки страницы" close={() => reorder(false)}>
           <div className="pf-stack pf-blocks">
+            {removed && <button onClick={undo}>Вернуть удалённый блок</button>}
             <button
               disabled={rows.length >= (w.widget ? 12 : 60)}
               onClick={() => {
@@ -627,6 +564,13 @@ export function Design({ w: source }: { w: Designer }) {
                   onClick={() => set(move(rows, n, n + 1))}
                 >
                   <ArrowDown />
+                </button>
+                <button
+                  className="pf-danger"
+                  aria-label={'Удалить блок ' + (n + 1)}
+                  onClick={() => remove(b.id)}
+                >
+                  <Trash2 />
                 </button>
               </div>
             ))}
@@ -780,11 +724,17 @@ function Layout({ w, b, patch }: Settings) {
         </div>
       )}
       {!model && !hero && (
-        <Select
+        <Select<string>
           label="Оформление"
           value={b.look}
-          on={(look) => patch({ look })}
-          options={{ plain: 'На фоне страницы', accent: 'На подложке', split: 'Две колонки' }}
+          on={(look) => patch({ look: look as Block['look'] })}
+          options={Object.fromEntries(
+            Object.entries({
+              plain: 'На фоне страницы',
+              accent: 'На подложке',
+              split: 'Две колонки',
+            }).filter(([key]) => !b.layout || key !== 'split'),
+          )}
         />
       )}
       {showMedia && (
@@ -825,7 +775,7 @@ function Layout({ w, b, patch }: Settings) {
           {!b.poster && <small>Выберите фото для тех, у кого видео не запускается автоматически.</small>}
         </>
       )}
-      {hero && !model && !(b.mode === 'photo' && !b.media && b.noPhoto) && (
+      {hero && !model && b.layout !== 'feature' && !(b.mode === 'photo' && !b.media && b.noPhoto) && (
         <label className="pf-shade">
           Затемнение
           <input
@@ -833,10 +783,10 @@ function Layout({ w, b, patch }: Settings) {
             min={0}
             max={90}
             aria-label="Затемнение фона, %"
-            value={b.shade ?? 52}
+            value={b.shade ?? (b.layout === 'compact' ? 78 : 52)}
             onChange={(e) => patch({ shade: +e.target.value })}
           />
-          <output>{b.shade ?? 52}%</output>
+          <output>{b.shade ?? (b.layout === 'compact' ? 78 : 52)}%</output>
         </label>
       )}
     </>
@@ -845,7 +795,8 @@ function Layout({ w, b, patch }: Settings) {
 function Colors({ w, b, patch }: Settings) {
   const cover = b.kind === 'hero' && b.mode !== 'interactive'
   const plain = cover && b.mode === 'photo' && !b.media && b.noPhoto
-  const photo = cover && !plain
+  const defaults = layoutColors(b)
+  const photo = cover && !plain && b.layout !== 'feature'
   const d = w.draft
   // Match the default 93% paper tint applied to the hero and inset sections in shop.css.
   const tint =
@@ -867,8 +818,8 @@ function Colors({ w, b, patch }: Settings) {
         .join('')
     : d.paper
   const values = {
-    background: b.background || (plain ? '#211b16' : background),
-    foreground: b.foreground || (cover ? '#ffffff' : d.ink),
+    background: b.background || defaults?.background || (plain ? '#211b16' : background),
+    foreground: b.foreground || defaults?.foreground || (cover ? '#ffffff' : d.ink),
     accent: b.accent || d.accent,
   }
   const keys = ['background', 'foreground', 'accent'] as const
@@ -1097,6 +1048,14 @@ function BlockSettings({ w, b, patch }: Settings) {
         </button>
       )}
       <div className="pf-fold-body">
+        {!(hero && b.mode === 'interactive') && (
+          <Select
+            label="Макет блока"
+            value={b.layout || 'classic'}
+            on={(layout) => patch({ layout, look: b.look === 'split' ? 'plain' : b.look })}
+            options={layoutOptions(b.kind)}
+          />
+        )}
         <Field
           label="Заголовок секции"
           maxLength={160}

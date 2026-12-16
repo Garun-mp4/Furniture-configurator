@@ -1,17 +1,26 @@
 <!doctype html>
 <html lang="ru">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#f5f5f7" />
-  <style>
-    #root > p[role="status"] { margin: 0; min-height: 90svh; display: grid; place-items: center; font: 17px system-ui, sans-serif; color: #666; }
-  </style>
-  <title>Forma</title>
-</head>
-<body>
-  <div id="root"><p role="status">Загружаем…</p></div>
-  <noscript>Для работы Forma нужен JavaScript.</noscript>
-  <script type="module" src="/src/platform/entry.tsx"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f5f5f7" />
+    <style>
+      body {
+        margin: 0;
+      }
+      #root > .boot {
+        width: 30%;
+        height: 24px;
+        margin: 32px 5%;
+        border-radius: 6px;
+        background: #e9edf3;
+      }
+    </style>
+    <title>Forma</title>
+  </head>
+  <body>
+    <div id="root"><div class="boot" role="status" aria-label="Загружаем страницу"></div></div>
+    <noscript>Для работы Forma нужен JavaScript.</noscript>
+    <script type="module" src="/src/platform/entry.tsx"></script>
+  </body>
 </html>

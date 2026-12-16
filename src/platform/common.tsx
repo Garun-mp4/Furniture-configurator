@@ -1,3 +1,4 @@
+import { Skeleton } from './Skeleton'
 import {
   useLayoutEffect,
   useEffect,
@@ -158,19 +159,36 @@ export function Feedback({ error, notice, busy }: { error?: string; notice?: str
     )
   return busy ? <div className="pf-progress" role="status" aria-label="Сохраняем" /> : null
 }
-export function Loading({ error, retry }: { error?: unknown; retry?: () => void }) {
+export function Loading({
+  error,
+  retry,
+  full,
+  view,
+}: {
+  error?: unknown
+  retry?: () => void
+  full?: boolean
+  view?: string
+}) {
+  if (!error) return <Skeleton full={full} view={view} />
   return (
     <div className="pf-center">
-      {error ? (
-        <>
-          <Feedback error={message(error)} />
-          {retry && <button onClick={retry}>Повторить</button>}
-        </>
-      ) : (
-        <span role="status">Загружаем…</span>
-      )}
+      <Feedback error={message(error)} />
+      {retry && <button onClick={retry}>Повторить</button>}
     </div>
   )
+}
+function issue(input: HTMLInputElement) {
+  const v = input.validity
+  if (v.valid) return ''
+  if (v.valueMissing) return 'Заполните поле'
+  if (v.typeMismatch && input.type === 'email') return 'Проверьте адрес почты, например name@example.com'
+  if (v.typeMismatch && input.type === 'url') return 'Укажите ссылку целиком, включая https://'
+  if (v.tooShort) return 'Нужно не меньше ' + input.minLength + ' символов'
+  if (v.rangeUnderflow) return 'Минимальное значение — ' + input.min
+  if (v.rangeOverflow) return 'Максимальное значение — ' + input.max
+  if (v.patternMismatch && input.autocomplete === 'one-time-code') return 'Введите шесть цифр'
+  return input.validationMessage
 }
 export function Field({
   label,
@@ -184,19 +202,47 @@ export function Field({
 >) {
   const id = useId()
   const [visible, setVisible] = useState(false)
+  const [problem, report] = useState<{ value: string; message: string }>()
+  const error = !props.disabled && problem?.value === String(value) ? problem.message : ''
   const password = props.type === 'password'
   return (
-    <div className="pf-field">
-      <label htmlFor={props.id || id}>{label}</label>
-      <div className="pf-input">
+    <div className="pf-field pf-entry" data-error={!!error}>
+      <div
+        className="pf-input pf-surface"
+        data-resting={
+          label.length <= 16 &&
+          value === '' &&
+          !props.placeholder &&
+          ['text', 'email', 'tel', 'password', 'url', 'search'].includes(props.type || 'text')
+        }
+      >
+        <label htmlFor={props.id || id}>{label}</label>
         {props.type === 'search' && <Search aria-hidden />}
         <input
           id={id}
-          aria-label={label}
-          aria-describedby={help ? id + '-hint' : undefined}
-          value={value}
-          onChange={(e) => on(e.target.value)}
           {...props}
+          aria-label={label}
+          aria-describedby={
+            [help && id + '-hint', error && id + '-error', props['aria-describedby']]
+              .filter(Boolean)
+              .join(' ') || undefined
+          }
+          aria-invalid={!!error || undefined}
+          value={value}
+          onInvalid={(e) => {
+            props.onInvalid?.(e)
+            report({ value: e.currentTarget.value, message: issue(e.currentTarget) })
+          }}
+          onBlur={(e) => {
+            props.onBlur?.(e)
+            const input = e.currentTarget
+            if (input.value || input.validity.badInput)
+              report({ value: input.value, message: issue(input) })
+          }}
+          onChange={(e) => {
+            if (problem) report(undefined)
+            on(e.target.value)
+          }}
           type={password && visible ? 'text' : props.type}
         />
         {password && (
@@ -210,6 +256,11 @@ export function Field({
           </button>
         )}
       </div>
+      {error && (
+        <small className="pf-field-error" role="alert" id={id + '-error'}>
+          {error}
+        </small>
+      )}
       {help && <small id={id + '-hint'}>{help}</small>}
     </div>
   )
@@ -229,18 +280,27 @@ export function Text({
   maxLength?: number
   help?: string
 }) {
+  const id = useId()
   return (
-    <label className="pf-field">
-      <span>{label}</span>
-      <textarea
-        aria-label={label}
-        rows={rows}
-        maxLength={maxLength}
-        value={value}
-        onChange={(e) => on(e.target.value)}
-      />
-      {help && <small>{help}</small>}
-    </label>
+    <div className="pf-field pf-entry">
+      <label className="pf-surface">
+        <span>{label}</span>
+        <textarea
+          aria-describedby={help ? id : undefined}
+          aria-label={label}
+          rows={rows}
+          maxLength={maxLength}
+          value={value}
+          onChange={(e) => on(e.target.value)}
+        />
+      </label>
+      {help && <small id={id}>{help}</small>}
+      {value.length >= maxLength * 0.85 && (
+        <small className="pf-remaining">
+          {value.length} / {maxLength}
+        </small>
+      )}
+    </div>
   )
 }
 export function Select<T extends string>({
@@ -257,21 +317,23 @@ export function Select<T extends string>({
   disabled?: boolean
 }) {
   return (
-    <label className="pf-field">
-      <span>{label}</span>
-      <select
-        aria-label={label}
-        value={value}
-        disabled={disabled}
-        onChange={(e) => on(e.target.value as T)}
-      >
-        {Object.entries<string>(options).map(([v, n]) => (
-          <option key={v} value={v}>
-            {n}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className="pf-field pf-entry">
+      <label className="pf-surface">
+        <span>{label}</span>
+        <select
+          aria-label={label}
+          value={value}
+          disabled={disabled}
+          onChange={(e) => on(e.target.value as T)}
+        >
+          {Object.entries<string>(options).map(([v, n]) => (
+            <option key={v} value={v}>
+              {n}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
   )
 }
 export function Check({
@@ -414,10 +476,12 @@ export function Metric({
   name,
   value,
   hint,
+  alert,
   click,
 }: {
   name: string
   value: ReactNode
+  alert?: boolean
   hint?: ReactNode
   click?: () => void
 }) {
@@ -429,10 +493,12 @@ export function Metric({
     </>
   )
   return click ? (
-    <button className="pf-metric" onClick={click}>
+    <button className="pf-metric" data-alert={alert} onClick={click}>
       {content}
     </button>
   ) : (
-    <div className="pf-metric">{content}</div>
+    <div className="pf-metric" data-alert={alert}>
+      {content}
+    </div>
   )
 }

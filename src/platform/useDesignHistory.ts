@@ -49,7 +49,12 @@ export function useDesignHistory(source: Designer) {
     ;(redo ? save : store)((prev) => [...prev, change])
     source.edit(redo ? change.after : change.before)
   }
+  const last = past.at(-1)
+  const removed = last?.before.blocks?.find(
+    (b) => last.after.blocks && !last.after.blocks.some((row) => row.id === b.id),
+  )
   return {
+    removed,
     w,
     sample,
     undo: past.length ? () => apply(false) : undefined,

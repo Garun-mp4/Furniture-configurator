@@ -7,6 +7,7 @@ import {
   defaultLabels,
   sectionLabels,
   labelAmount,
+  layoutColors,
   type Block,
   type PublicProduct,
   type Showroom,
@@ -356,6 +357,24 @@ function Goods({ s, b }: { s: Store; b: Block }) {
       (!category || p.category === category) &&
       [p.name, p.sku, p.category].join(' ').toLowerCase().includes(q.toLowerCase()),
   )
+  const good = (p: PublicProduct) => (
+    <a {...openOutsideWidget(s)} href={editorUrl(s, p)} key={p.id} className="pf-good">
+      <img loading="lazy" src={photo(s, p)} alt={p.name} />
+      <div>
+        <small>
+          {p.category} · {p.sku}
+        </small>
+        <h3>{p.name}</h3>
+        <span>{p.description}</span>
+        <div className="pf-row between">
+          <strong>{labelAmount(p.base)}</strong>
+          <span>
+            {b.button || s.site.cta} <ArrowUpRight />
+          </span>
+        </div>
+      </div>
+    </a>
+  )
   return (
     <div className="pf-stack" inert={s.design}>
       <h2>{b.title}</h2>
@@ -372,24 +391,14 @@ function Goods({ s, b }: { s: Store; b: Block }) {
         {offers.length > 3 && <Field type="search" label={labels(s).search} value={q} on={set} />}
       </div>
       <div className="pf-goods">
-        {list.map((p) => (
-          <a {...openOutsideWidget(s)} href={editorUrl(s, p)} key={p.id} className="pf-good">
-            <img loading="lazy" src={photo(s, p)} alt={p.name} />
-            <div>
-              <small>
-                {p.category} · {p.sku}
-              </small>
-              <h3>{p.name}</h3>
-              <span>{p.description}</span>
-              <div className="pf-row between">
-                <strong>{labelAmount(p.base)}</strong>
-                <span>
-                  {b.button || s.site.cta} <ArrowUpRight />
-                </span>
+        {b.kind === 'categories' && b.layout === 'feature'
+          ? Array.from(new Set(list.map((p) => p.category))).map((c) => (
+              <div key={c} className="pf-department">
+                <h3>{c}</h3>
+                <div className="pf-goods">{list.filter((p) => p.category === c).map(good)}</div>
               </div>
-            </div>
-          </a>
-        ))}
+            ))
+          : list.map(good)}
       </div>
       {!list.length && <p>{labels(s).nothing}</p>}
     </div>
@@ -516,7 +525,7 @@ function Hero({ s, p, b }: { s: Store; p: PublicProduct; b: Block }) {
     </div>
   )
 }
-function Part({ b, s }: { b: Block; s: Store }) {
+export function Part({ b, s }: { b: Block; s: Store }) {
   const p = s.site.products.find((p) => p.id === b.products[0]) || s.site.products[0]
   if (!p) return null
   if (
@@ -543,33 +552,52 @@ function Part({ b, s }: { b: Block; s: Store }) {
     <div className="pf-stack" inert={s.design}>
       {b.title && <h2>{b.title}</h2>}
       {b.subtitle && <p className="pf-prose">{b.subtitle}</p>}
+      {s.design && !b.media && b.layout && ['story', 'rooms', 'atelier'].includes(b.kind) && (
+        <div className="pf-pins pf-photo-slot">Перетащите фото сюда</div>
+      )}
       {b.media && (
         <div className="pf-pins">
           <img loading="lazy" src={s.media(b.media)} alt={b.title} />
           {b.kind === 'rooms' &&
-            b.entries.map((entry) => {
+            b.entries.map((entry, i) => {
               const product = s.site.products.find((p) => p.id === entry.product)
               return (
                 product && (
                   <a
-                    key={entry.product + entry.x}
+                    key={i}
+                    aria-label={entry.label || product.name}
                     style={{ left: entry.x + '%', top: entry.y + '%' }}
                     href={editorUrl(s, product)}
                   >
-                    {entry.label || product.name}
+                    {b.layout === 'compact' ? i + 1 : entry.label || product.name}
                   </a>
                 )
               )
             })}
         </div>
       )}
+      {b.kind === 'rooms' && b.layout === 'compact' && b.media && (
+        <div className="pf-row pf-pin-list">
+          {b.entries.map((entry, i) => {
+            const item = s.site.products.find((p) => p.id === entry.product)
+            return (
+              item && (
+                <a key={i} href={editorUrl(s, item)}>
+                  <b>{i + 1}</b>
+                  {entry.label || item.name}
+                </a>
+              )
+            )
+          })}
+        </div>
+      )}
       {b.kind === 'contacts' && (
-        <div className="pf-row">
+        <div className="pf-row pf-contacts">
           <a href={'tel:' + s.site.phone}>
             <Phone /> {s.site.phone}
           </a>
           <a href={'mailto:' + s.site.email}>{s.site.email}</a>
-          {s.site.address}
+          {s.site.address && <span>{s.site.address}</span>}
           {s.site.chat && (
             <a href={s.site.chat} rel="noopener noreferrer" target="_blank">
               {labels(s).contact}
@@ -580,34 +608,53 @@ function Part({ b, s }: { b: Block; s: Store }) {
       {b.kind === 'form' && !s.site.accepting && !s.site.preview && (
         <p>Приём проектов временно приостановлен. Можно посмотреть каталог и сохранить проект.</p>
       )}
-      {b.kind === 'faq'
-        ? b.entries.map((e, i) => (
-            <details key={i} open={s.design}>
+      {b.kind === 'faq' ? (
+        <div className="pf-questions">
+          {b.entries.map((e, i) => (
+            <details key={i} open={s.design || b.layout === 'compact'}>
               <summary>{e.label}</summary>
               <p>{e.description}</p>
             </details>
-          ))
-        : b.kind !== 'rooms' &&
-          !!b.entries.length && (
-            <div className="pf-grid">
-              {b.entries.map((e, i) => {
-                const product = s.site.products.find((p) => p.id === e.product)
-                return (
-                  <article key={i} className="pf-stack">
-                    {e.image && <img loading="lazy" src={s.media(e.image)} alt={e.label} />}
-                    {b.kind === 'steps' && <small>0{i + 1}</small>}
-                    <h3>{e.label}</h3>
-                    <p>{e.description}</p>
-                    {product && (
-                      <a {...openOutsideWidget(s)} href={editorUrl(s, product)}>
-                        {product.name} <ArrowUpRight />
-                      </a>
-                    )}
-                  </article>
-                )
-              })}
-            </div>
-          )}
+          ))}
+        </div>
+      ) : (
+        b.kind !== 'rooms' &&
+        !!b.entries.length && (
+          <div className="pf-grid">
+            {b.entries.map((e, i) => {
+              const product = s.site.products.find((p) => p.id === e.product)
+              return (
+                <article key={i} className="pf-stack">
+                  {e.image && <img loading="lazy" src={s.media(e.image)} alt={e.label} />}
+                  {b.kind === 'steps' && <small>{String(i + 1).padStart(2, '0')}</small>}
+                  {b.kind === 'reviews' && b.layout ? (
+                    <>
+                      <blockquote>{e.description}</blockquote>
+                      <h3>{e.label}</h3>
+                    </>
+                  ) : (
+                    <>
+                      <h3>{e.label}</h3>
+                      <p>{e.description}</p>
+                    </>
+                  )}
+                  {s.design && !e.image && b.kind === 'gallery' && (
+                    <div className="pf-photo-slot">Выберите фото и товар в карточке</div>
+                  )}
+                  {s.design && b.kind === 'reviews' && !e.description && (
+                    <small>Добавьте отзыв в карточке</small>
+                  )}
+                  {product && (
+                    <a {...openOutsideWidget(s)} href={editorUrl(s, product)}>
+                      {product.name} <ArrowUpRight />
+                    </a>
+                  )}
+                </article>
+              )
+            })}
+          </div>
+        )
+      )}
       {!b.hideButton &&
         (b.button ||
           b.hideButton === false ||
@@ -626,7 +673,13 @@ type CanvasControls = {
   overlay: (b: Block, index: number) => ReactNode
   insert: (position: number) => void
 }
-function blockStyle(b: Block) {
+export function blockStyle(input: Block) {
+  const colors = layoutColors(input)
+  const b = {
+    ...input,
+    background: input.background || colors?.background,
+    foreground: input.foreground || colors?.foreground,
+  }
   return {
     '--brand': b.accent,
     '--ink': b.foreground,
@@ -768,10 +821,11 @@ export function Shop({ store: s, canvas }: { store: Store; canvas?: CanvasContro
               key={b.id}
               id={b.id}
               data-kind={b.kind}
+              data-layout={b.layout}
               data-look={b.look}
               data-align={b.align}
               data-reverse={b.reverse}
-              data-paint={!!b.background}
+              data-paint={!!(b.background || layoutColors(b))}
               style={blockStyle(b)}
               data-active={canvas && canvas.selected === b.id}
             >

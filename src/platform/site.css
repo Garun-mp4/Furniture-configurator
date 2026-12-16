@@ -972,3 +972,139 @@
 .pf .pf-properties .pf-fold-body .pf-field input:disabled {
   opacity: 0.65;
 }
+
+.pf .pf-library .pf-all-blocks {
+  background: var(--hover);
+  border-color: var(--brand);
+}
+.pf .pf-pattern-nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.pf .pf-pattern-nav small {
+  margin-left: auto;
+}
+.pf .pf-pattern-scroll {
+  max-height: calc(90svh - 190px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 3px 8px 8px 3px;
+}
+.pf .pf-pattern-scroll section + section {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.pf .pf-pattern-scroll h3 {
+  margin-bottom: 14px;
+}
+.pf .pf-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(255px, 100%), 1fr));
+  gap: 14px;
+}
+.pf .pf-choices:has(:nth-child(4)) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.pf .pf-choices button {
+  padding: 0 0 16px;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: start;
+  gap: 6px;
+  overflow: hidden;
+  text-align: left;
+  background: white;
+  min-width: 0;
+}
+.pf .pf-choices button:hover,
+.pf .pf-choices button:focus-visible {
+  border-color: var(--brand);
+  box-shadow:
+    0 0 0 2px var(--hover),
+    0 6px 12px #16356112;
+}
+.pf .pf-choices strong,
+.pf .pf-choices small {
+  padding-inline: 16px;
+}
+.pf .pf-choices strong {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 16px;
+}
+.pf .pf-choices strong svg {
+  color: var(--brand);
+}
+.pf .pf-mini {
+  display: block;
+  width: 100%;
+  aspect-ratio: 112/60;
+  overflow: hidden;
+  position: relative;
+  background: var(--wash);
+  border-bottom: 1px solid var(--line);
+  pointer-events: none;
+}
+.pf .pf-mini iframe {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  width: 1120px;
+  max-width: none;
+  height: 600px;
+  transform: scale(var(--mini, 0));
+  transform-origin: top left;
+  pointer-events: none;
+}
+.pf .pf-removed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 14px;
+  background: var(--hover);
+}
+.pf .pf-removed button {
+  color: var(--brand);
+  background: transparent;
+  border: none;
+}
+@media (max-width: 640px) {
+  .pf .pf-choices:has(:nth-child(4)) {
+    grid-template-columns: 1fr;
+  }
+  .pf .pf-pattern-nav small {
+    width: 100%;
+    margin: 0;
+  }
+  .pf .pf-pattern-scroll {
+    max-height: calc(90svh - 205px);
+  }
+}
+
+.pf .pf-patterns .pf-library button {
+  position: relative;
+}
+.pf .pf-pattern-count {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  min-width: 24px;
+  padding: 3px 6px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: center;
+  background: var(--wash);
+  color: var(--muted);
+}
+.pf .pf-patterns .pf-library button:hover .pf-pattern-count {
+  color: var(--brand);
+  background: white;
+}

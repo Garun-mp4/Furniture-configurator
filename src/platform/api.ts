@@ -94,6 +94,7 @@ export type Dash = {
     review: string
     published: number | null
     pageLive: boolean
+    blockLayouts: boolean
     timezone: string
     theme: string
     paidUntil: number
@@ -129,6 +130,7 @@ export type Dash = {
   }[]
   links: { id: string; kind: string; expires: number; created: number }[]
   quota: { lead: string; created: number; delta: number; reason: string }[]
+  stages?: { stage: string; total: number }[]
   counts?: { total: number; fresh: number; late: number }
 }
 export const roles: Record<Role, string> = { owner: 'Владелец', manager: 'Менеджер', editor: 'Редактор' }

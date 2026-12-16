@@ -414,6 +414,19 @@ export function Checkout({
         </>
       ) : (
         <form className="pf-stack" onSubmit={submit(() => task.run(action))}>
+          {step !== 'start' && (
+            <div className="pf-order-steps">
+              {(['contacts', 'code', 'ready'] as const).map((id, i) => (
+                <span
+                  key={id}
+                  aria-current={step === id ? 'step' : undefined}
+                  data-past={step === 'ready' || (step === 'code' && i === 0)}
+                >
+                  {['Контакты', 'Код', 'Проверка'][i]}
+                </span>
+              ))}
+            </div>
+          )}
           {simulated && (
             <p className="pf-alert">Предпросмотр. Номер вводить не нужно. Никаких SMS и списаний.</p>
           )}

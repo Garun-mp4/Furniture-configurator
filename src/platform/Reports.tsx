@@ -1,3 +1,4 @@
+import { Meter, Trend, percent } from './Dashboard'
 import { useEffect, useState } from 'react'
 import { usePeriod } from './PeriodFields'
 import { api, date, useQuery, type Workplace } from './api'
@@ -45,6 +46,16 @@ export function Reports({ w }: { w: Workplace }) {
   if (to) args.set('to', String(range.last))
   const q = useQuery<Report>(range.error ? '' : w.path + '/report?' + args)
   const data = q.data
+  const daily = new Map(data?.dates.map((row) => [row.key, row.sessions]))
+  const dates = [...daily.keys()].sort()
+  const day = 86400000
+  const endDate = Date.parse(dates.at(-1) || '')
+  const startDate = Math.max(Date.parse(dates[0] || ''), endDate - 29 * day)
+  const points = []
+  for (let t = startDate; t <= endDate; t += day) {
+    const key = new Date(t).toISOString().slice(0, 10)
+    points.push({ label: key.split('-').reverse().join('.'), value: daily.get(key) || 0 })
+  }
   const chart = (name: string, groups: Group[], names: Record<string, string>, showSales = false) => (
     <section className="pf-card pf-stack" key={name}>
       <h3>{name}</h3>
@@ -126,11 +137,12 @@ export function Reports({ w }: { w: Workplace }) {
       ) : (
         <>
           <div className="pf-metrics">
-            <Metric name="Сессии" value={data.sessions} />
-            <Metric name="Проекты" value={data.projects} />
-            <Metric name="Контакты" value={data.contacts} />
+            <Metric name="Сессии" value={data.sessions} hint="За выбранный период" />
+            <Metric name="Проекты" value={data.projects} hint="С добавлением мебели или расчётом" />
+            <Metric name="Контакты" value={data.contacts} hint="Уникальные в заявках" />
             <Metric
               name="Средняя полная смета"
+              hint="По принятым обращениям"
               value={data.average === null ? '—' : labelAmount(data.average)}
             />
           </div>
@@ -139,6 +151,12 @@ export function Reports({ w }: { w: Workplace }) {
               <h2>Оплаченные заказы · {data.orders}</h2>
               <strong>{data.priced ? labelAmount(data.sales) : 'Суммы не указаны'}</strong>
             </div>
+            {!!data.orders && (
+              <div>
+                Сумма указана · {percent(data.priced, data.orders)}
+                <Meter value={data.priced} max={data.orders} />
+              </div>
+            )}
             <small>
               Заявки за выбранный период, которые сейчас на этапе «Оплата». Менеджеры указали сумму для{' '}
               {data.priced} из {data.orders} заказов. Показы и действия в 3D видны только на сайте Forma
@@ -147,7 +165,7 @@ export function Reports({ w }: { w: Workplace }) {
           </section>
           <div className="pf-split">
             <section className="pf-card pf-stack">
-              <h2>Путь посетителей</h2>
+              <h2>Действия посетителей</h2>
               {Object.entries(labels).map(([k, v]) => (
                 <div key={k}>
                   <div className="pf-row between">
@@ -185,7 +203,16 @@ export function Reports({ w }: { w: Workplace }) {
                   key={v.key}
                   name={v.key === 'form' ? 'Форма с выбором изделия' : 'Конфигуратор'}
                   value={ratio(v.accepted, v.sessions)}
-                  hint={v.accepted + ' из ' + v.sessions}
+                  hint={
+                    v.sessions ? (
+                      <>
+                        {v.accepted} из {v.sessions}
+                        <Meter value={v.accepted} max={v.sessions} />
+                      </>
+                    ) : (
+                      'Нет сессий'
+                    )
+                  }
                 />
               ))}
               <small>
@@ -213,7 +240,20 @@ export function Reports({ w }: { w: Workplace }) {
           <div className="pf-split">
             {chart('Источники', data.sources, sources, true)}
             {chart('Устройства', data.devices, devices)}
-            {chart('Дни', data.dates, {})}
+            <div className="pf-stack">
+              {!!points.length && (
+                <section className="pf-card pf-stack">
+                  <h2>Сессии по дням</h2>
+                  <small>До 30 дней по последнюю дату с событиями включительно</small>
+                  <Trend name="Сессии" points={points} />
+                </section>
+              )}
+              {chart(
+                'Дни',
+                [...data.dates].sort((a, b) => b.key.localeCompare(a.key)),
+                {},
+              )}
+            </div>
             {chart('Причины отказов', data.refusals, rejection)}
           </div>
           <section className="pf-card pf-stack">

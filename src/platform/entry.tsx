@@ -2,11 +2,17 @@ import '@fontsource-variable/inter/index.css'
 import { createRoot } from 'react-dom/client'
 import { useEffect, useState } from 'react'
 import { api, message, type Info } from './api'
+import { Skeleton } from './Skeleton'
 import { Loading } from './common'
 
 const path = location.pathname
 if (path === '/business') document.title = 'Forma для мебельных компаний'
 const root = document.getElementById('root')!
+const splash = createRoot(root.firstElementChild!)
+root.firstElementChild!.classList.remove('boot')
+root.firstElementChild!.removeAttribute('role')
+root.firstElementChild!.removeAttribute('aria-label')
+splash.render(<Skeleton full />)
 async function bootstrap() {
   const shop = document.documentElement.dataset.shop
   if (path === '/project' || path === '/editor') {
@@ -63,11 +69,13 @@ async function bootstrap() {
     </div>,
   )
 }
-bootstrap().catch(async (e) => {
-  await import('./platform.css')
-  createRoot(root).render(
-    <div className="pf">
-      <Loading error={e} retry={() => location.reload()} />
-    </div>,
-  )
-})
+bootstrap()
+  .finally(() => splash.unmount())
+  .catch(async (e) => {
+    await import('./platform.css')
+    createRoot(root).render(
+      <div className="pf">
+        <Loading error={e} retry={() => location.reload()} />
+      </div>,
+    )
+  })

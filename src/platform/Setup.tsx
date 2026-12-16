@@ -1,3 +1,5 @@
+import { Breakdown, Meter, percent } from './Dashboard'
+import { stages } from './reportUtils'
 import { useEffect, useState } from 'react'
 import { ArrowRight, CheckCircle2, ExternalLink, Globe, Plus, Trash2 } from 'lucide-react'
 import { api, date, money, type Workplace } from './api'
@@ -19,7 +21,12 @@ export function Home({ w }: { w: Workplace }) {
         <Metric
           name={c.pageLive || w.draft.publishPage !== false ? 'Витрина' : 'Конфигуратор'}
           value={c.published ? (c.pageLive ? 'Опубликована' : 'Опубликован') : 'Черновик'}
-          hint={c.published ? 'Версия ' + c.published : 'Начните настройку'}
+          hint={
+            c.published
+              ? (a.accepting ? 'Приём заявок открыт' : 'Приём заявок остановлен') + ' · № ' + c.published
+              : 'Начните настройку'
+          }
+          alert={!!c.published && !a.accepting}
           click={sales && !owner ? undefined : () => w.go('setup')}
         />
         {owner && (
@@ -32,7 +39,23 @@ export function Home({ w }: { w: Workplace }) {
                   ? a.label
                   : a.remaining + ' из ' + a.capacity
             }
-            hint={c.auto ? 'Автопродление включено' : 'Без автоматических списаний'}
+            alert={a.mode === 'limit' || a.mode === 'expired' || a.mode === 'grace'}
+            hint={
+              a.paid || a.grace ? (
+                c.auto ? (
+                  'Автопродление включено'
+                ) : (
+                  'Без автоматических списаний'
+                )
+              ) : a.mode === 'expired' || a.mode === 'blocked' ? (
+                'Проверьте доступ'
+              ) : (
+                <>
+                  Бесплатные заявки
+                  <Meter value={a.remaining} max={a.capacity} />
+                </>
+              )
+            }
             click={() => w.go('billing')}
           />
         )}
@@ -41,21 +64,55 @@ export function Home({ w }: { w: Workplace }) {
             <Metric
               name="Новые заявки"
               value={counts.fresh}
-              hint={'Всего ' + counts.total}
+              hint={
+                counts.total
+                  ? percent(counts.fresh, counts.total) + ' из ' + counts.total
+                  : 'Пока нет заявок'
+              }
               click={() => w.go('leads#new')}
             />
-            <Metric name="Просроченные действия" value={counts.late} click={() => w.go('leads#late')} />
+            <Metric
+              name="Просроченные действия"
+              value={counts.late}
+              alert={!!counts.late}
+              hint={counts.late ? 'Проверить сроки' : 'Всё в срок'}
+              click={() => w.go('leads#late')}
+            />
           </>
         )}
         {!sales && (
           <Metric
             name="Хранилище"
             value={used.toFixed(1) + ' МБ'}
-            hint={'из ' + policy.storageMb + ' МБ'}
+            hint={
+              <>
+                из {policy.storageMb} МБ
+                <Meter value={used} max={policy.storageMb} limit />
+              </>
+            }
             click={() => w.go('media')}
           />
         )}
       </div>
+      {!!counts?.total && w.data.stages && (
+        <section className="pf-card pf-stack">
+          <div className="pf-row between">
+            <h2>Заявки по этапам · {counts.total}</h2>
+            <button className="pf-link" onClick={() => w.go('leads')}>
+              К заявкам →
+            </button>
+          </div>
+          <Breakdown
+            parts={Object.entries(stages)
+              .map(([stage, label], i) => ({
+                label,
+                value: w.data.stages!.find((s) => s.stage === stage)?.total || 0,
+                color: ['#286ade', '#688aca', '#9062b7', '#c67a28', '#2b889c', '#14846e', '#7c8798'][i],
+              }))
+              .filter((p) => p.value)}
+          />
+        </section>
+      )}
       <Addresses w={w} />
       {owner && a.remaining <= 1 && !a.paid && !a.grace && (
         <div className="pf-card pf-item">
@@ -127,17 +184,21 @@ export function Home({ w }: { w: Workplace }) {
           }
         >
           <summary>Лимиты за сутки и хранилище</summary>
+          <small>Отметка на шкале показывает 80% лимита.</small>
           <p>
             Загрузки GLB · {usage.models.count} из {policy.modelsPerDay}{' '}
             {usage.models.expires ? '· обновится ' + date(usage.models.expires, c.timezone) : ''}
           </p>
+          <Meter value={usage.models.count} max={policy.modelsPerDay} limit />
           <p>
             Попытки SMS · {usage.sms.count} из {policy.smsPerDay}{' '}
             {usage.sms.expires ? '· обновится ' + date(usage.sms.expires, c.timezone) : ''}
           </p>
+          <Meter value={usage.sms.count} max={policy.smsPerDay} limit />
           <p>
             Файлы · {used.toFixed(1)} из {policy.storageMb} МБ
           </p>
+          <Meter value={used} max={policy.storageMb} limit />
           {(usage.models.count >= policy.modelsPerDay * 0.8 ||
             usage.sms.count >= policy.smsPerDay * 0.8) && (
             <div className="pf-alert">

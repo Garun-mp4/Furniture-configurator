@@ -912,3 +912,541 @@ html:has(.pf-canvas) {
     max-width: 40%;
   }
 }
+
+.pf-canvas section:not(:hover) .pf-on-canvas[data-selected='false']:not(:focus-within) {
+  opacity: 0;
+}
+.pf-canvas .pf-on-canvas .pf-remove-block:hover {
+  color: #bd2424;
+  background: #ffeded;
+}
+@media (max-width: 640px) {
+  .pf-canvas .pf-on-canvas button:has(svg) {
+    font-size: 0;
+    gap: 0;
+    min-width: 32px;
+  }
+}
+.pf-shop .pf-photo-slot {
+  display: grid;
+  place-items: center;
+  min-height: 180px;
+  border: 1px dashed currentColor;
+  border-radius: 12px;
+  opacity: 0.65;
+  padding: 20px;
+}
+.pf-shop section[data-layout] {
+  overflow-wrap: anywhere;
+  & :is(h1, h2) {
+    text-wrap: balance;
+  }
+  & .pf-stack > * {
+    min-width: 0;
+  }
+  & article :is(h3, p):empty {
+    display: none;
+  }
+  & .pf-contacts > * {
+    display: flex;
+    gap: 9px;
+    align-items: center;
+    min-width: 0;
+  }
+  & .pf-contacts a:hover {
+    text-decoration: underline;
+  }
+  & .pf-grid article img {
+    width: 100%;
+    border-radius: 14px;
+    object-fit: cover;
+  }
+  & .pf-grid article {
+    gap: 12px;
+  }
+  & blockquote {
+    margin: 0;
+    font-size: 19px;
+    line-height: 1.55;
+  }
+  & blockquote::before {
+    content: '«';
+  }
+  & blockquote::after {
+    content: '»';
+  }
+  &[data-kind='reviews'] article h3 {
+    font-size: 16px;
+  }
+  &[data-kind='reviews']:not([data-layout='compact']) article {
+    background: var(--wash);
+    padding: clamp(20px, 3vw, 40px);
+    border: 0;
+    border-radius: 18px;
+  }
+  &[data-kind='gallery'] article {
+    border: 0;
+    padding: 0;
+  }
+  &[data-kind='gallery'] article img {
+    aspect-ratio: 1.4;
+  }
+  &[data-kind='gallery'] article a {
+    color: var(--brand);
+  }
+  &[data-kind='steps'][data-layout='classic'] article {
+    border-top: 2px solid var(--line);
+    position: relative;
+    padding-top: 26px;
+  }
+  &[data-kind='steps'][data-layout='classic'] article::before {
+    content: '';
+    position: absolute;
+    top: -7px;
+    left: 0;
+    background: var(--brand);
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+  }
+  & .pf-questions details {
+    border-top: 1px solid var(--line);
+    padding-block: 18px;
+  }
+  & .pf-questions summary {
+    font-weight: 550;
+    font-size: 19px;
+    cursor: pointer;
+  }
+  & .pf-questions p {
+    margin-top: 12px;
+    max-width: 70ch;
+  }
+}
+.pf-shop section[data-layout='feature'] {
+  & .pf-shop-hero:has(> img, > video) {
+    display: grid;
+    grid-template-columns: 1fr 1.1fr;
+    padding: 0;
+    gap: 0;
+    align-items: stretch;
+  }
+  & .pf-shop-hero::before {
+    display: none;
+  }
+  & .pf-shop-hero > .pf-stack {
+    max-width: none;
+    width: auto;
+    justify-content: center;
+    padding: clamp(30px, 5vw, 85px);
+  }
+  & .pf-shop-hero > :is(img, video) {
+    position: static;
+    order: 1;
+    align-self: center;
+    object-fit: contain;
+    max-height: 78vh;
+  }
+  & .pf-shop-try .pf-turn {
+    border-radius: 16px;
+    background:
+      radial-gradient(ellipse at center, var(--paper), transparent),
+      linear-gradient(transparent 78%, var(--line) 78%);
+    height: clamp(360px, 42vw, 680px);
+  }
+  & .pf-department {
+    display: grid;
+    gap: 18px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  & .pf-department {
+    border-top: 1px solid var(--line);
+    padding-top: 18px;
+  }
+  & .pf-department .pf-good:only-child {
+    display: grid;
+    grid-template-columns: minmax(0, 30%) minmax(0, 1fr);
+    align-items: center;
+    border: 0;
+    padding: 0;
+  }
+  & .pf-department .pf-good:only-child img {
+    max-height: 142px;
+  }
+  @media (min-width: 851px) {
+    & .pf-department {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+    }
+    & .pf-department > h3 {
+      font-size: clamp(22px, 2.2vw, 30px);
+      margin-top: 16px;
+    }
+  }
+  &[data-kind='categories'] .pf-stack > .pf-goods {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  &[data-kind='benefits'] article {
+    border: 0;
+    counter-increment: benefit;
+    background: var(--wash);
+    padding: 28px;
+    border-radius: 16px;
+  }
+  &[data-kind='benefits'] .pf-grid {
+    counter-reset: benefit;
+  }
+  &[data-kind='benefits'] article::before {
+    content: counter(benefit, decimal-leading-zero);
+    font-size: 42px;
+    font-weight: 450;
+    letter-spacing: -0.05em;
+    color: var(--brand);
+    margin-bottom: 18px;
+  }
+  &[data-kind='steps'] .pf-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  &[data-kind='steps'] article {
+    margin-left: 24px;
+    padding: 8px 0 38px 44px;
+    border: 0;
+    border-left: 1px solid var(--line);
+    position: relative;
+  }
+  &[data-kind='steps'] article:last-child {
+    border-color: transparent;
+    padding-bottom: 8px;
+  }
+  &[data-kind='steps'] article small {
+    position: absolute;
+    top: 0;
+    left: -24px;
+    display: grid;
+    place-items: center;
+    background: var(--brand);
+    color: white;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    font-size: 18px;
+  }
+  & .pf-questions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+    align-items: start;
+    gap: 14px;
+  }
+  & .pf-questions details {
+    border: 0;
+    padding: 24px;
+    border-radius: 14px;
+    background: var(--wash);
+  }
+  & .pf-contacts > * {
+    flex: 1 1 240px;
+    min-height: 108px;
+    padding: 24px;
+    border-radius: 16px;
+    background: var(--wash);
+    font-size: clamp(18px, 1.6vw, 24px);
+  }
+  & .pf-contacts a:hover {
+    background: var(--line);
+  }
+  &[data-kind='reviews'] article:first-child {
+    grid-column: 1/-1;
+    background: none;
+    border-left: 3px solid var(--brand);
+    border-radius: 0;
+  }
+  &[data-kind='reviews'] article:first-child blockquote {
+    font-size: clamp(24px, 3.2vw, 48px);
+    max-width: 34ch;
+    line-height: 1.2;
+  }
+  &[data-kind='form'] p {
+    color: inherit;
+  }
+}
+
+.pf-shop section[data-layout='compact'] {
+  & .pf-shop-hero {
+    align-items: flex-end;
+    padding-bottom: 5vw;
+    min-height: clamp(480px, 54vw, 820px);
+  }
+  & .pf-shop-hero::before {
+    background: linear-gradient(transparent 8%, rgb(0 0 0 / var(--shade, 0.78)));
+  }
+  & .pf-shop-hero > .pf-stack {
+    max-width: 100%;
+    width: 100%;
+    gap: 16px;
+  }
+  & .pf-shop-hero h1 {
+    max-width: none;
+    font-size: clamp(36px, 5vw, 76px);
+  }
+  & .pf-shop-try {
+    grid-template-columns: 1fr;
+  }
+  & .pf-shop-try .pf-turn {
+    order: -1;
+    height: clamp(265px, 33vw, 480px);
+  }
+  &[data-kind='categories'] .pf-goods {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding: 6px 0 16px;
+  }
+  &[data-kind='categories'] .pf-good {
+    flex: 0 0 clamp(235px, 28%, 360px);
+    scroll-snap-align: start;
+  }
+  & .pf-pins a,
+  .pf-pin-list b {
+    display: grid;
+    place-items: center;
+    min-width: 36px;
+    min-height: 36px;
+    border-radius: 50%;
+    padding: 0;
+  }
+  & .pf-pin-list a {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  & .pf-pin-list b {
+    color: var(--paper);
+    background: var(--ink);
+  }
+  & .pf-contacts {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+  & .pf-contacts > * {
+    padding-block: 14px;
+    border-bottom: 1px solid var(--line);
+    font-size: clamp(17px, 2vw, 26px);
+  }
+  &[data-kind='form'] > .pf-stack {
+    border-block: 1px solid var(--line);
+    padding-block: 24px;
+  }
+  &[data-kind='form'] h2 {
+    font-size: clamp(22px, 2.2vw, 32px);
+  }
+  &[data-kind='story'] > .pf-stack {
+    padding-inline-start: clamp(18px, 3vw, 48px);
+    border-left: 3px solid var(--brand);
+  }
+  &[data-kind='benefits'] article {
+    position: relative;
+    padding-left: 44px;
+  }
+  &[data-kind='benefits'] article::before {
+    content: '✓';
+    position: absolute;
+    left: 0;
+    top: 16px;
+    color: var(--brand);
+    background: var(--wash);
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+  }
+  & .pf-questions details {
+    padding-block: 24px;
+  }
+  &:is([data-kind='gallery'], [data-kind='steps'], [data-kind='reviews'], [data-kind='benefits'])
+    article {
+    display: grid;
+    align-items: center;
+  }
+  & :is(.pf-grid, .pf-goods) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  &[data-kind='gallery'] article {
+    padding-block: 14px;
+  }
+  &[data-kind='gallery'] article img {
+    aspect-ratio: 1.75;
+  }
+  &[data-kind='catalog'] .pf-good {
+    display: grid;
+    grid-template-columns: 26% minmax(0, 1fr);
+    align-items: center;
+    padding-top: 10px;
+  }
+  &[data-kind='catalog'] .pf-good > img {
+    max-height: 180px;
+  }
+}
+@media (min-width: 851px) {
+  .pf-shop section[data-layout='feature'] {
+    &[data-kind='try']:not([data-reverse='true']) .pf-shop-try {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    }
+    &[data-kind='try'][data-reverse='true'] .pf-shop-try {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    }
+    &[data-kind='catalog'] .pf-good:first-child {
+      grid-column: 1/-1;
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      align-items: center;
+      gap: 4vw;
+    }
+    &[data-kind='catalog'] .pf-good:first-child h3 {
+      font-size: 32px;
+    }
+    &[data-kind='catalog'] .pf-good:first-child img {
+      aspect-ratio: 1.9;
+    }
+    &[data-kind='gallery'] .pf-grid {
+      grid-template-columns: 1.65fr 1fr;
+    }
+    &[data-kind='gallery'] article:first-child {
+      grid-row: span 2;
+    }
+    &[data-kind='gallery'] article:first-child img {
+      flex: 1;
+      aspect-ratio: 1;
+      min-height: 0;
+    }
+    &:is([data-kind='story'], [data-kind='atelier'], [data-kind='rooms']) > .pf-stack:has(> .pf-pins) {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      align-content: center;
+      column-gap: 5vw;
+      grid-template-rows: 1fr auto auto 1fr;
+    }
+    &:is([data-kind='story'], [data-kind='atelier'], [data-kind='rooms']) .pf-pins {
+      grid-column: 1;
+      grid-row: 1/5;
+      align-self: center;
+    }
+    &:is([data-kind='story'], [data-kind='atelier'], [data-kind='rooms'])
+      .pf-stack:has(> .pf-pins)
+      > h2 {
+      grid-column: 2;
+      align-self: end;
+    }
+    &:is([data-kind='story'], [data-kind='atelier']) .pf-pins img {
+      aspect-ratio: 1.15;
+      object-fit: cover;
+    }
+    & .pf-stack > .pf-grid {
+      grid-column: 1/-1;
+    }
+  }
+  .pf-shop section[data-layout='compact'] {
+    & .pf-shop-try > .pf-stack {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      align-items: center;
+    }
+    & .pf-shop-try .pf-kicker {
+      grid-column: 1/-1;
+    }
+    &:is([data-kind='story'], [data-kind='atelier']) > .pf-stack:has(.pf-pins) {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      column-gap: 5vw;
+      align-content: center;
+    }
+    &:is([data-kind='story'], [data-kind='atelier']) .pf-pins {
+      grid-column: 2;
+      grid-row: 1/4;
+      align-self: center;
+    }
+    &:is([data-kind='story'], [data-kind='atelier']) .pf-pins img {
+      aspect-ratio: 1.35;
+      object-fit: cover;
+    }
+    & .pf-stack > .pf-grid {
+      grid-column: 1/-1;
+    }
+    &[data-kind='gallery'] article {
+      grid-template-columns: 1.1fr 1fr;
+      column-gap: 4vw;
+      align-content: center;
+    }
+    &[data-kind='gallery'] article > :is(img, .pf-photo-slot) {
+      grid-row: span 3;
+    }
+    &[data-kind='gallery'] article h3 {
+      align-self: end;
+      font-size: 26px;
+    }
+    &[data-kind='gallery'] article a {
+      align-self: start;
+    }
+    &[data-kind='steps'] article {
+      grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1fr);
+    }
+    &[data-kind='reviews'] article {
+      grid-template-columns: 1fr 2fr;
+    }
+    &[data-kind='reviews'] article h3 {
+      order: -1;
+    }
+    &[data-kind='benefits'] article {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    & .pf-questions details[open] {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+    & .pf-questions p {
+      margin: 0;
+    }
+  }
+  .pf-shop section:is([data-layout='compact'], [data-layout='feature'])[data-kind='form'] > .pf-stack,
+  .pf-shop section[data-layout='compact'][data-kind='contacts'] > .pf-stack {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(200px, 38%);
+    align-items: center;
+    column-gap: 4vw;
+  }
+  .pf-shop
+    section:is([data-layout='compact'], [data-layout='feature'])[data-kind='form']
+    > .pf-stack
+    > .pf-row,
+  .pf-shop section[data-layout='compact'][data-kind='contacts'] .pf-contacts {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    justify-content: center;
+  }
+}
+@media (max-width: 850px) {
+  .pf-shop section[data-layout='feature'] .pf-shop-hero:has(> img, > video) {
+    grid-template-columns: 1fr;
+  }
+  .pf-shop section[data-layout='feature'] .pf-shop-hero > :is(img, video) {
+    order: -1;
+    max-height: 46vh;
+  }
+  .pf-shop section[data-layout='feature'] .pf-shop-hero > .pf-stack {
+    padding: 28px 6vw;
+  }
+  .pf-shop section[data-layout='compact'] .pf-shop-hero {
+    padding-bottom: 42px;
+  }
+  .pf-shop section[data-layout='feature'] .pf-turn {
+    max-height: 64vw;
+  }
+  .pf-shop section[data-layout='compact'][data-kind='categories'] .pf-good {
+    flex-basis: min(85%, 320px);
+  }
+}

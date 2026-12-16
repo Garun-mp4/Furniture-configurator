@@ -346,7 +346,7 @@ export function AssetDialog({
               </small>
             )}
             {!list ? (
-              <Loading error={q.error} retry={q.refresh} />
+              <Loading view="images" error={q.error} retry={q.refresh} />
             ) : (
               <>
                 <div className="pf-row between pf-picker-tools">

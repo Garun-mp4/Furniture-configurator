@@ -135,6 +135,14 @@ try {
       assert(p.url().includes('register=1'))
     }
     if (name === 'login') {
+      const field = p.getByLabel('Электронная почта')
+      await field.fill('incorrect')
+      await field.blur()
+      await p.locator('.pf-field-error').waitFor()
+      assert.equal(await field.getAttribute('aria-invalid'), 'true')
+      await field.fill('user@example.test')
+      assert.equal(await p.locator('.pf-field-error').count(), 0)
+
       await p.getByRole('button', { name: 'Не помню пароль' }).click()
       await inspect(p, 'reset')
     }
@@ -157,6 +165,38 @@ try {
   await p.getByLabel('Код из приложения').fill(login.code)
   await p.getByRole('button', { name: 'Войти', exact: true }).click()
   await p.locator('.pf-side').waitFor()
+  await p.setViewportSize({ width: 1440, height: 940 })
+  let release!: () => void
+  const pause = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await p.route(
+    '**/api/control',
+    async (route) => {
+      await pause
+      await route.continue()
+    },
+    { times: 1 },
+  )
+  await p.goto(origin + '/control')
+  const skeleton = p.locator('.pf-skeleton[data-view=dashboard]')
+  await skeleton.locator('.sk-bars').waitFor()
+  assert.equal(
+    await skeleton
+      .locator('i')
+      .first()
+      .evaluate((el) => getComputedStyle(el).animationName),
+    'none',
+  )
+  await p.screenshot({ path: root + '/loading-dashboard.png' })
+  release()
+  await p.locator('.pf-headlines').waitFor()
+  assert.equal(await skeleton.count(), 0)
+  const slider = p.locator('.pf-trend input')
+  await slider.press('ArrowLeft')
+  assert.equal(await slider.inputValue(), '28')
+  await p.locator('.pf-breakdown button').filter({ hasText: 'Тест' }).click()
+  assert.equal(await p.getByLabel('Этап', { exact: true }).inputValue(), 'status-trial')
   for (const [path, tabs] of [
     [
       '/app?company=' + shop.id + '&tab=',
@@ -170,7 +210,7 @@ try {
     for (const tab of tabs.split(' ')) {
       await p.goto(origin + path + tab, { waitUntil: 'load' })
       await p.locator('.pf-top h1').waitFor()
-      await p.locator('.pf-main .pf-center [role=status]').first().waitFor({ state: 'hidden' })
+      await p.locator('.pf-main .pf-skeleton').first().waitFor({ state: 'hidden' })
       await p.locator('.pf-main :is(.pf-card,.pf-metric,.pf-segments,.pf-list)').first().waitFor()
       const name = path.startsWith('/control')
         ? 'crm-' + (tab.includes('&') ? 'detail' : tab)

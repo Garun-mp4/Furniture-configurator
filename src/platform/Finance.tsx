@@ -1,3 +1,4 @@
+import { Meter, percent } from './Dashboard'
 import { useState } from 'react'
 import { usePeriod } from './PeriodFields'
 import { date, money, useQuery } from './api'
@@ -212,6 +213,9 @@ export function Finance(p: PanelProps & { filter: string }) {
         (filter === 'refunds' && r.refunds.length > 0) ||
         r.refunds.some((v) => filter === 'refund.' + v.state)),
   )
+  const review = d.payments.filter((r) => r.review || r.state === 'review').length
+  const refunds = d.payments.reduce((s, r) => s + r.refunded, 0)
+  const gross = d.payments.filter((r) => r.state === 'succeeded').reduce((s, r) => s + r.amount, 0)
   function exportRows() {
     download(
       'Операции.csv',
@@ -261,12 +265,24 @@ export function Finance(p: PanelProps & { filter: string }) {
         />
         <Metric
           name="Нужна сверка"
-          value={d.payments.filter((r) => r.review || r.state === 'review').length}
+          value={review}
+          alert={!!review}
+          hint={review ? 'Проверить платежи' : 'Очередь пуста'}
           click={() => choose('review')}
         />
         <Metric
           name="Возвраты"
-          value={money(d.payments.reduce((s, r) => s + r.refunded, 0))}
+          value={money(refunds)}
+          hint={
+            gross ? (
+              <>
+                {percent(refunds, gross)} от оплат в журнале
+                <Meter value={refunds} max={gross} />
+              </>
+            ) : (
+              'В журнале нет оплат'
+            )
+          }
           click={() => choose('refunds')}
         />
       </div>

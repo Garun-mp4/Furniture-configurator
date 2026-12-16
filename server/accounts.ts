@@ -568,6 +568,7 @@ function companyDashboard(db: DB, req: FastifyRequest) {
       revision: c.revision,
       review: c.review,
       published: c.published,
+      blockLayouts: true,
       pageLive: !!c.published && release(db, c).site.publishPage !== false,
       timezone: draft.timezone,
       theme: c.theme,
@@ -622,6 +623,12 @@ function companyDashboard(db: DB, req: FastifyRequest) {
     quota: owner
       ? db.all('SELECT lead,delta,reason,created FROM quota WHERE company=? ORDER BY created DESC', c.id)
       : [],
+    stages: sales
+      ? db.all(
+          'SELECT stage,count(*) AS total FROM leads WHERE company=? AND deleted IS NULL GROUP BY stage',
+          c.id,
+        )
+      : undefined,
     counts: sales
       ? db.one(
           "SELECT count(*) AS total,count(*) FILTER(WHERE stage='new') AS fresh,count(*) FILTER(WHERE next_at<? AND stage NOT IN ('paid','declined')) AS late FROM leads WHERE company=? AND deleted IS NULL",

@@ -164,6 +164,7 @@ const sectionSchema = z.object({
   id: key,
   kind: z.enum(Object.keys(sectionLabels) as SectionKind[]),
   hidden: z.boolean(),
+  layout: z.enum(['classic', 'feature', 'compact']).optional(),
   look: z.enum(['plain', 'accent', 'split']),
   align: z.enum(['left', 'center', 'right']).optional(),
   reverse: z.boolean().optional(),
@@ -207,6 +208,12 @@ const sectionSchema = z.object({
   link: z.string().max(300).refine(validButtonLink, 'Нужна ссылка HTTPS'),
 })
 export type Block = z.infer<typeof sectionSchema>
+export function layoutColors(b: Block) {
+  if (b.layout !== 'feature') return
+  if (b.kind === 'hero' && b.mode !== 'interactive')
+    return { background: '#f4f0e9', foreground: '#302e29' }
+  if (b.kind === 'form') return { background: '#1f302f', foreground: '#ffffff' }
+}
 export function block(kind: SectionKind): Block {
   return {
     id: uid(),

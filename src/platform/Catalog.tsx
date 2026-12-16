@@ -418,7 +418,7 @@ function CatalogHistory({ w }: { w: Workplace }) {
         {version > 0 && (
           <Modal wide title={'Каталог № ' + version} close={close}>
             {!b ? (
-              <Loading retry={preview.refresh} error={preview.error} />
+              <Loading view="preview" retry={preview.refresh} error={preview.error} />
             ) : (
               <div className="pf-stack">
                 <p>Сейчас → в выбранной версии</p>

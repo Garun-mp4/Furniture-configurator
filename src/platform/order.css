@@ -114,3 +114,24 @@ body:has(.app .pf) {
 .pf-simple-choice details button {
   width: 100%;
 }
+
+.pf .pf-order-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.pf .pf-order-steps span {
+  padding-top: 7px;
+  border-top: 4px solid var(--line);
+}
+.pf .pf-order-steps [data-past='true'] {
+  border-color: #309379;
+}
+.pf .pf-order-steps span[aria-current] {
+  color: var(--brand);
+  border-color: var(--brand);
+  font-weight: 650;
+}

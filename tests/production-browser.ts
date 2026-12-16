@@ -92,6 +92,7 @@ try {
   await admin.getByLabel('Заголовок секции').fill(title)
   await click(admin, 'Добавить блок')
   await click(admin, 'Авторская коллекция')
+  await click(admin, 'Добавить · Афиша')
   await admin.getByLabel('Заголовок секции').fill('Коллекция из дуба')
   await click(admin, 'Сохранить версию')
   const link = admin.getByRole('link', { name: /Проверить версию/ })
