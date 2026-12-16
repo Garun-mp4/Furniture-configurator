@@ -4,7 +4,6 @@ import { ArrowRight, GraduationCap } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { money, type Dash, type Info } from './api'
 import { applications, Modal } from './common'
-import './guide.css'
 
 export type Step = [target: string, title: string, text: string, scene?: ReactNode]
 

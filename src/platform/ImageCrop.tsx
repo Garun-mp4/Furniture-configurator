@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Link2, Unlink2, RotateCcw, Check } from 'lucide-react'
 import { Modal, Feedback } from './common'
 import { limits, MiB } from './calibration'
-import './crop.css'
 
 type Size = { width: number; height: number }
 const limit = 2400 // longest side retained by preparePicture

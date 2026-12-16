@@ -6,7 +6,6 @@ import { exampleProducts, sectionLabels, type Block, type Showroom } from './sch
 import { useAssets } from './Uploads'
 import type { Designer } from './Site'
 import { ImagePlus, Video, Pencil, Trash2 } from 'lucide-react'
-import './shop.css'
 
 const samples = exampleProducts()
 

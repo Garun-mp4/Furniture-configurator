@@ -2,7 +2,6 @@ import { useRef, useState } from 'react'
 import { ChevronRight, Menu, X } from 'lucide-react'
 import { Brand, External, Plan } from './common'
 import type { Info } from './api'
-import './welcome.css'
 import { BusinessGuide } from './Guide'
 
 const finishes = [

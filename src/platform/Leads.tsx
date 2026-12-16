@@ -10,7 +10,6 @@ import { projectFinishes } from './products'
 import { Breakdown } from './Checkout'
 import { labelAmount, type Quote } from './schema'
 import { csv, sources, stages, disputes, localTime, utcTime } from './reportUtils'
-import './leads.css'
 
 type Lead = {
   id: string

@@ -1,5 +1,3 @@
-import './skeleton.css'
-
 function line(width: string, height = 14) {
   return <i style={{ width, height }} />
 }

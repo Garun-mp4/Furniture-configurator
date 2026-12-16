@@ -7,7 +7,6 @@ import type { Store } from './shopContext'
 import { api, RequestError, useAction, useCountdown, message } from './api'
 import { Field, Check, Feedback, Select, Text, submit } from './common'
 import { track, tracking } from './tracking'
-import './order.css'
 
 type Priced = { quote: Quote; signature: string }
 type Change = Priced & { consent: string; privacy: string; zones: Zone[] }

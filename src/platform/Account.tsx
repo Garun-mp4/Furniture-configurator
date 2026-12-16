@@ -32,7 +32,6 @@ import { zoneSchema, zones, type Zone } from './schema'
 import { uid } from '../core/model'
 import { Personal } from './Privacy'
 
-import './welcome.css'
 import { CompanyGuide, RegistrationGuide } from './Guide'
 
 export function SignIn({

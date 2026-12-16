@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import './dashboard.css'
 
 export function percent(n: number, total: number) {
   return total

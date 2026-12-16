@@ -7,7 +7,6 @@ import { limits, MiB } from './calibration'
 import { starter, sectionLabels, type Draft } from './schema'
 import type { Asset } from './Media'
 import { CalibrationDialog } from './ModelPreview'
-import './media.css'
 
 const kinds = { glb: 'Модель GLB', video: 'Видео', image: 'Изображение' }
 const stages: Record<string, string> = {

@@ -81,7 +81,6 @@ export async function openShop(root: HTMLElement, slug?: string) {
     })
     seen.observe(root)
   } else if (!location.pathname.endsWith('/privacy')) track(s, 'visit')
-  await import('./shop.css')
   createRoot(root).render(<Shop store={s} />)
 }
 

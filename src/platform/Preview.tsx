@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Copy, Eye, Monitor, RotateCcw, Smartphone, Tablet, X } from 'lucide-react'
 import { api, type Workplace } from './api'
-import './preview.css'
 
 const devices = [
   { title: 'Компьютер', width: 1440, Icon: Monitor },

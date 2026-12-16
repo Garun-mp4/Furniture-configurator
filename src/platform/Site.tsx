@@ -43,7 +43,6 @@ import {
 import { Preview } from './Preview'
 import { Publish } from './Setup'
 import { Library, layoutOptions } from './BlockLibrary'
-import './site.css'
 
 export type Designer = Pick<Workplace, 'path' | 'draft' | 'edit' | 'go'> & {
   theme: string

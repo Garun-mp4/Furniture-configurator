@@ -77,14 +77,30 @@ try {
   await startup.getByRole('button', { name: 'Повторить' }).click()
   await startup.getByLabel('Электронная почта').waitFor()
   visits = 0
-  await startup.route('**/assets/Office-*.css', (route) => route.abort(), { times: 1 })
+  await startup.route('**/assets/Office-*.js', (route) =>
+    visits === 1 ? route.abort() : route.continue(),
+  )
   await startup.goto(origin + '/app?tab=site', { waitUntil: 'commit' })
   await startup.getByLabel('Электронная почта').waitFor()
   assert.equal(visits, 2)
   assert(startup.url().endsWith('/app?tab=site'))
   await startup.close()
   const p = await surface()
-  await p.route('**/assets/Billing-*.css', (route) => route.abort())
+  // A stylesheet injected after the document loads used to prevent both logins.
+  // Allow the styles declared by app.html and reject any later CSS chunk, regardless of its name.
+  const styles = new Set<string>()
+  const shell = await (await p.request.get(origin + '/app')).text()
+  for (const [, href] of shell.matchAll(/<link[^>]*href="([^"]+\.css)"/g)) {
+    styles.add(new URL(href, origin).href)
+  }
+  assert(styles.size)
+  const lateStyles: string[] = []
+  await p.route('**/assets/*.css', (route) => {
+    const url = route.request().url()
+    if (styles.has(url)) return route.continue()
+    lateStyles.push(url)
+    return route.abort()
+  })
   for (const [path, name] of [
     ['/business', 'business'],
     ['/app?register=1', 'register'],
@@ -193,6 +209,7 @@ try {
       await inspect(p, 'reset')
     }
   }
+  assert.deepEqual(lateStyles, [])
   await p.goto(origin + '/app')
   await p.getByLabel('Электронная почта').fill(shop.email)
   await p.getByLabel('Пароль', { exact: true }).fill(secret)

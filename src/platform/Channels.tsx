@@ -1,6 +1,5 @@
 import { Blocks, Check, CodeXml, Link2, MousePointerClick, PanelsTopLeft, Store } from 'lucide-react'
 import type { Launch } from './schema'
-import './channels.css'
 
 export const channels = {
   site: [PanelsTopLeft, 'Готовый сайт', 'Мне нужен сайт с каталогом и контактами'],
