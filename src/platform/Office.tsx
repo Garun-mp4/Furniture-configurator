@@ -46,6 +46,7 @@ import { SectionNav, Brand, Feedback, Loading, Select } from './common'
 import type { Draft } from './schema'
 import { download } from '../core/storage'
 import { OfficeGuide } from './Guide'
+import { officeLessons } from './officeLessons'
 
 const tabs: Record<string, [string, typeof House, string]> = {
   home: ['Обзор', House, 'oem'],
@@ -361,6 +362,7 @@ function Workspace({
           <div className="pf-row">
             <small role="status">{status}</small>
             <OfficeGuide
+              detailed={officeLessons(w)}
               key={data.role}
               data={data}
               info={info}

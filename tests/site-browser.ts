@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { processAsset } from '../server/assetWorker'
+import { testPhoto, testMovie } from './media-fixture'
 import { chromium } from 'playwright'
 import { mkdirSync } from 'node:fs'
 import { platform, secret } from './platform-fixture'
@@ -30,9 +32,44 @@ try {
   await click('Пропустить')
   await click('Дизайн сайта')
   await page.getByLabel('Заголовок секции').fill('Мебель для вашего дома')
-  await page.getByLabel('Тип секции').selectOption('faq')
-  await click('Добавить секцию')
-  await click('Добавить карточку')
+  const canvas = page.frameLocator('iframe[title="Макет витрины"]')
+  await canvas.getByRole('heading', { name: 'Мебель для вашего дома' }).waitFor()
+  await click('Телефон')
+  await canvas.getByRole('button', { name: 'Изменить блок 2 · Каталог' }).click()
+  assert.equal(await page.getByLabel('Заголовок секции').inputValue(), a.draft.blocks[1].title)
+  await click('Копировать блок')
+  await click('Скрыть блок')
+  await canvas.locator('.pf-concealed').waitFor()
+  await click('Показать блок')
+  await click('Поднять блок')
+  await click('Удалить блок')
+  await click('Компьютер')
+  await canvas.getByRole('button', { name: 'Изменить блок 1 · Первый экран' }).click()
+  await click('По центру')
+  await click('Добавить вторую кнопку')
+  await shot('editing')
+  await page.getByLabel('Акцент', { exact: true }).fill('#653320')
+  await page.getByLabel('Выделить вторую кнопку').check()
+  await page.getByLabel('Первый экран', { exact: true }).selectOption('photo')
+  async function put(label: string, name: string, buffer: Buffer, mimeType: string) {
+    await click(label)
+    await page.getByLabel('Файл с устройства').setInputFiles({ name, mimeType, buffer })
+    await page.getByLabel('Подтверждаю права').check()
+    const uploaded = page.waitForResponse(
+      (r) => r.url().endsWith('/assets') && r.request().method() === 'POST',
+    )
+    await click('Загрузить файл')
+    assert.equal((await uploaded).status(), 200)
+    await processAsset(f.db)
+    await click(name)
+  }
+  await put('Изображение', 'cover.jpg', await testPhoto(), 'image/jpeg')
+  await canvas.locator('.pf-shop-hero img[src*="/media/"]').waitFor()
+  await page.getByLabel('Первый экран', { exact: true }).selectOption('video')
+  await put('Видео MP4', 'cover.mp4', testMovie(), 'video/mp4')
+  await canvas.locator('.pf-shop-hero video').waitFor()
+  await canvas.getByRole('button', { name: 'Добавить после блока 1' }).click()
+  await click('Частые вопросы')
   await page.getByLabel('Вопрос', { exact: true }).fill('Как сделать заказ?')
   await page.getByLabel('Ответ', { exact: true }).fill('Сохраните проект и отправьте его на расчёт.')
   await page.getByText('Черновик сохранён').waitFor()
@@ -41,14 +78,37 @@ try {
   await page.setViewportSize({ width: 360, height: 740 })
   await shot('site-builder-360')
   await page.setViewportSize({ width: 1440, height: 940 })
+  await page.reload()
+  await canvas.locator('.pf-shop-hero video').waitFor()
   await click('Предпросмотр')
   const preview = page.frameLocator('iframe[title="Предпросмотр сайта"]')
   await preview.getByRole('heading', { name: 'Мебель для вашего дома' }).waitFor()
+  await preview.locator('video').waitFor()
+  assert.equal(
+    await preview
+      .locator('h1')
+      .first()
+      .evaluate((el) => getComputedStyle(el).textAlign),
+    'center',
+  )
+  const cta = preview.locator('.pf-shop-hero a.pf-primary')
+  assert.equal(await cta.innerText(), 'Смотреть каталог')
+  assert.equal(await cta.evaluate((el) => getComputedStyle(el).backgroundColor), 'rgb(101, 51, 32)')
+  await cta.click()
+  await preview.locator('[data-kind=catalog]').waitFor()
   await page.getByRole('dialog').getByRole('button', { name: 'Закрыть' }).click()
   await click('Опубликовать')
   await page.getByText('Состояние сайта обновлено').waitFor()
   assert.equal((await a.site()).blocks[0].title, 'Мебель для вашего дома')
+  const result = await a.site()
+  assert.equal(result.blocks[0].mode, 'video')
+  assert.equal(result.blocks[1].kind, 'faq')
+  assert.equal(result.blocks[0].second?.target, 'catalog')
   await click('Домены и виджет')
+  assert.equal(
+    await page.locator('.pf-address a').last().getAttribute('href'),
+    origin + '/s/' + a.slug + '/edit',
+  )
   const parent = 'https://embed.example.test'
   await page.getByLabel('Адрес сайта для встраивания').fill(parent)
   await click('Разрешить в черновике')

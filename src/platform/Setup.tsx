@@ -4,6 +4,7 @@ import { api, date, money, type Workplace } from './api'
 import { Check, External, Field, Metric, Modal, Plan, Select, Text } from './common'
 import { zones, zoneSchema, type Zone } from './schema'
 import { uid } from '../core/model'
+import { Addresses } from './Addresses'
 
 export function Home({ w }: { w: Workplace }) {
   const { company: c, counts, access: a, policy, usage, connections } = w.data
@@ -53,6 +54,7 @@ export function Home({ w }: { w: Workplace }) {
           />
         )}
       </div>
+      <Addresses w={w} />
       {owner && a.remaining <= 1 && !a.paid && !a.grace && (
         <div className="pf-card pf-item">
           <div>
@@ -276,9 +278,9 @@ function Regions({ w }: { w: Workplace }) {
     </section>
   )
 }
-export function Setup({ w }: { w: Workplace }) {
+export function Setup({ w, initialStep = 0 }: { w: Workplace; initialStep?: number }) {
   const d = w.draft
-  const [step, choose] = useState(0)
+  const [step, choose] = useState(initialStep)
   const times = Array.from(
     new Set([
       d.timezone,
@@ -350,7 +352,6 @@ export function Setup({ w }: { w: Workplace }) {
             placeholder="https://t.me/…"
             help="Необязательно. После регистрации обращения можно открыть чат."
           />
-          <small>Адрес сайта · {w.site}</small>
           <div className="pf-row">
             <button onClick={() => w.go('account')}>Подтвердить контакты</button>
             <button onClick={() => w.go('site')}>Логотип и оформление</button>
@@ -358,6 +359,7 @@ export function Setup({ w }: { w: Workplace }) {
         </section>
       )}
       {step === 1 && <Regions w={w} />}
+      {step === 0 && <Addresses w={w} />}
       {step === 2 && (
         <section className="pf-card pf-stack">
           <h2>Согласие покупателя</h2>
@@ -498,7 +500,7 @@ export function Publish({ w, fix }: { w: Workplace; fix?: (text: string) => void
       ))}
       <div className="pf-row">
         <button onClick={() => request('validate')}>Проверить ещё раз</button>
-        <button onClick={() => request('preview')}>
+        <button data-lesson="preview" onClick={() => request('preview')}>
           <Eye />
           Предпросмотр
         </button>
@@ -506,6 +508,7 @@ export function Publish({ w, fix }: { w: Workplace; fix?: (text: string) => void
           <button
             className="pf-primary"
             disabled={w.busy || !data.access.publish}
+            data-lesson="publish"
             onClick={() => request('publish')}
           >
             <Globe />
@@ -555,6 +558,7 @@ export function Publish({ w, fix }: { w: Workplace; fix?: (text: string) => void
           )}
         </div>
       )}
+      <Addresses w={w} />
       {owner && data.company.published && w.info.local && data.counts?.total === 0 && (
         <section className="pf-stack pf-card">
           <h3>Отправьте первую тестовую заявку</h3>

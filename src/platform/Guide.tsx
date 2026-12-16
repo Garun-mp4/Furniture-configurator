@@ -1,11 +1,11 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowRight, GraduationCap } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { money, type Dash, type Info } from './api'
-import { applications } from './common'
+import { applications, Modal } from './common'
 import './guide.css'
 
-type Step = [target: string, title: string, text: string]
+export type Step = [target: string, title: string, text: string, scene?: ReactNode]
 
 function rate({ policy, local }: Info) {
   const price = money(policy.price) + (policy.price ? ' в месяц' : '')
@@ -17,6 +17,38 @@ export function BusinessGuide({ info }: { info: Info }) {
   return (
     <Guide
       name="business"
+      detailed={[
+        [
+          '.pf-intro h1',
+          'Что получает компания',
+          'Сайт с вашим названием, товарами и ценами. В кабинете можно изменить готовую страницу и пригласить менеджера для работы с заявками.',
+        ],
+        [
+          '.pf-intro .pf-demo',
+          'Попробуйте без регистрации',
+          'Откройте демо, выберите отделку и нажмите «Рассчитать в 3D». В комнате можно поменять размеры шкафа и проверить, как он встанет у стены.',
+        ],
+        [
+          '#features .pf-segments',
+          'Что получит менеджер',
+          'Покупатель выбирает мебель и видит предварительную смету. Когда он подтвердит телефон и отправит проект, менеджер увидит комплектацию и контакт в кабинете.',
+        ],
+        [
+          '#pricing .pf-plan b',
+          'Как работает пробный период',
+          `${quota} ${applications(quota)} бесплатно. Повторные обращения с одного подтверждённого номера не расходуют лимит. Карта не нужна, ограничения по дням нет.`,
+        ],
+        [
+          '#pricing .pf-plan strong',
+          'Что будет после теста',
+          `Новые заявки перестанут поступать, но прежние останутся в кабинете. Чтобы продолжить приём, выберите подписку. ${rate(info)}`,
+        ],
+        [
+          '.pf-intro .pf-primary',
+          'Как начать',
+          'Нажмите «Создать витрину». Для регистрации нужны почта и пароль. Адрес сайта и ссылку на 3D вы получите в Forma. Свой домен можно подключить позже.',
+        ],
+      ]}
       auto={!location.hash}
       steps={[
         [
@@ -48,6 +80,30 @@ export function RegistrationGuide({ info }: { info: Info }) {
   return (
     <Guide
       name="register"
+      detailed={[
+        [
+          '.pf-access .pf-terms',
+          'Условия сервиса',
+          'Нажмите на тариф, чтобы посмотреть, что входит в подписку и как считаются заявки. При регистрации деньги не списываются.',
+        ],
+        [
+          '.pf-access input[type=email]',
+          'Почта для входа',
+          info.local
+            ? 'Используйте вымышленный адрес, например studio@example.test. Для локальной проверки письма остаются на компьютере.'
+            : 'Укажите рабочий адрес. На него придут код подтверждения и письма для восстановления доступа.',
+        ],
+        [
+          '.pf-access input[autocomplete=new-password]',
+          'Пароль',
+          'Придумайте пароль от 12 символов. Значок справа позволяет проверить, что вы ввели. Для приглашения сотрудников у каждого будет свой вход.',
+        ],
+        [
+          '.pf-access .pf-legal',
+          'Проверьте документы',
+          'Откройте политику обработки данных и согласие. Если вы согласны с документами и условиями, отметьте оба пункта и нажмите «Зарегистрироваться».',
+        ],
+      ]}
       steps={[
         [
           '.pf-access input[type=email]',
@@ -71,6 +127,28 @@ export function CompanyGuide({ auto }: { auto: boolean }) {
   return (
     <Guide
       name="company"
+      detailed={[
+        [
+          '.pf-new-company input[aria-label="Название компании"]',
+          'Название для покупателей',
+          'Напишите, как называется ваша мастерская. Это название появится в шапке сайта. Его можно изменить в кабинете.',
+        ],
+        [
+          '#company-slug',
+          'Выберите короткий адрес',
+          'Используйте от 3 до 40 букв латиницы, цифр и дефисов, например mebel-ast. Если имя занято, добавьте название города.',
+        ],
+        [
+          '.pf-address-sample',
+          'Один адрес для сайта, другой для 3D',
+          'Первую ссылку можно указать в профиле компании. Вторая открывает сразу конфигуратор. Обе заработают после публикации.',
+        ],
+        [
+          '.pf-new-company .pf-primary',
+          'Сохраните настройки',
+          'Прочтите условия и подтвердите их, если согласны. После сохранения у вас появится черновик сайта. Публикацию нужно подтвердить отдельно.',
+        ],
+      ]}
       auto={auto}
       steps={[
         [
@@ -88,7 +166,17 @@ export function CompanyGuide({ auto }: { auto: boolean }) {
   )
 }
 
-export function OfficeGuide({ data, info, auto }: { data: Dash; info: Info; auto: boolean }) {
+export function OfficeGuide({
+  data,
+  info,
+  auto,
+  detailed,
+}: {
+  detailed: Step[]
+  data: Dash
+  info: Info
+  auto: boolean
+}) {
   const { role, policy } = data
   const owner = role === 'owner'
   const steps: Step[] = [
@@ -159,21 +247,33 @@ export function OfficeGuide({ data, info, auto }: { data: Dash; info: Info; auto
         'В «Аналитике» выберите период и сравните источники обращений. Сумма предварительных смет не равна сумме продаж.',
       ])
   }
-  return <Guide name={role} auto={auto} menu steps={steps} />
+  return <Guide detailed={detailed} name={role} auto={auto} menu steps={steps} />
 }
 
 function Guide({
   name,
-  steps,
+  steps: quick,
+  detailed,
   auto = true,
   menu = false,
 }: {
   name: string
   steps: Step[]
+  detailed: Step[]
   auto?: boolean
   menu?: boolean
 }) {
-  const storage = 'forma:business-guide:v1:' + name
+  const storage = 'forma:business-guide:v2:' + name
+  const follow = name === 'register' || name === 'company'
+  const preference = 'forma:intro-mode'
+  const [long, choose] = useState<boolean | null>(() => {
+    try {
+      const saved = follow && sessionStorage.getItem(preference)
+      if (saved === 'quick' || saved === 'detailed') return saved === 'detailed'
+    } catch {}
+    return null
+  })
+  const steps = long ? detailed : quick
   const [index, move] = useState(() => {
     try {
       return auto && !localStorage.getItem(storage) ? 0 : -1
@@ -181,16 +281,19 @@ function Guide({
       return auto ? 0 : -1
     }
   })
-  const open = index >= 0
+  const open = index >= 0 && long !== null
   const ref = useRef<HTMLDialogElement>(null)
-  const [target, title, text] = steps[index] || []
-  const selector = menu ? `.pf-side nav [data-section="${target}"]` : target
+  const [target, title, text, scene] = steps[index] || []
+  const inMenu = menu && !scene
+  const selector = inMenu ? `.pf-side nav [data-section="${target}"]` : target
   function dismiss() {
     try {
+      if (!menu && long !== null) sessionStorage.setItem(preference, long ? 'detailed' : 'quick')
       localStorage.setItem(storage, '1')
     } catch {
       // The guide remains usable without storage.
     }
+    choose(null)
     move(-1)
   }
   useLayoutEffect(() => {
@@ -209,18 +312,27 @@ function Guide({
   useLayoutEffect(() => {
     if (!open) return
     const dialog = ref.current!
-    const element = document.querySelector<HTMLElement>(selector)
+    const lesson = dialog.querySelector<HTMLElement>('.pf-lesson')
+    const find = () => (lesson || document).querySelector<HTMLElement>(selector)
     const card = dialog.querySelector<HTMLElement>('.pf-tip')!
     const ring = dialog.querySelector<HTMLElement>('.pf-ring')!
     card.scrollTop = 0
     function place() {
-      if (!element) return
+      const element = find()
+      if (!element || !element.clientWidth) {
+        ring.hidden = true
+        card.style.cssText = 'top:50%;left:50%;transform:translate(-50%,-50%);max-height:90%'
+        return
+      }
+      card.style.transform = ''
+      ring.hidden = false
       element.scrollIntoView({ block: 'center', behavior: 'instant' })
       let r = element.getBoundingClientRect()
       const { clientWidth: w, clientHeight: h } = dialog
       const side = r.right + 24 + card.offsetWidth < w || r.left > card.offsetWidth + 24
-      if (!menu && !side && Math.max(h - r.bottom, r.top) < card.scrollHeight + 30) {
-        window.scrollBy({ top: r.top - 14, behavior: 'instant' })
+      if (!inMenu && !side && Math.max(h - r.bottom, r.top) < card.scrollHeight + 30) {
+        if (lesson) lesson.scrollTop += r.top - 14
+        else window.scrollBy({ top: r.top - 14, behavior: 'instant' })
         r = element.getBoundingClientRect()
       }
       const below = h - r.bottom >= r.top
@@ -248,10 +360,12 @@ function Guide({
     place()
     const observer = new ResizeObserver(place)
     observer.observe(dialog)
+    const element = find()
     if (element) observer.observe(element)
+    if (lesson) observer.observe(lesson.firstElementChild!)
     observer.observe(card)
     return () => observer.disconnect()
-  }, [open, selector, index, menu])
+  }, [open, selector, index, inMenu])
   const last = index === steps.length - 1
   return (
     <>
@@ -260,25 +374,68 @@ function Guide({
         className="pf-learn"
         aria-label="Обучение"
         title="Обучение"
-        onClick={() => move(0)}
+        onClick={() => {
+          choose(null)
+          move(0)
+        }}
       >
         <GraduationCap />
         <span>Обучение</span>
       </button>
+      {index >= 0 &&
+        long === null &&
+        createPortal(
+          <div className="pf" style={{ display: 'contents' }}>
+            <Modal title="Пройти обучение?" close={dismiss}>
+              <div className="pf-stack pf-choose-guide">
+                <p>Можно вернуться к подсказкам в любой момент по кнопке «Обучение».</p>
+                <button onClick={() => choose(false)} aria-label="Быстрое обучение">
+                  <strong>Быстрое обучение</strong>
+                  <small>
+                    {quick.length} {quick.length < 5 ? 'шага' : 'шагов'} ·{' '}
+                    {menu ? 'Где искать основные разделы' : 'Короткий обзор страницы'}
+                  </small>
+                  <ArrowRight />
+                </button>
+                <button onClick={() => choose(true)} aria-label="Подробное обучение">
+                  <strong>Подробное обучение</strong>
+                  <small>
+                    {detailed.length} {detailed.length < 5 ? 'шага' : 'шагов'} ·{' '}
+                    {menu
+                      ? 'Примеры на экранах кабинета без изменения ваших данных'
+                      : 'Что заполнить и как начать работу'}
+                  </small>
+                  <ArrowRight />
+                </button>
+                <button className="pf-link" onClick={dismiss}>
+                  Пропустить
+                </button>
+              </div>
+            </Modal>
+          </div>,
+          document.body,
+        )}
       {open &&
         createPortal(
           <div className="pf" style={{ display: 'contents' }}>
             <dialog
               className="pf-guide"
+              data-menu={inMenu}
               ref={ref}
               aria-label="Обучение"
               aria-describedby="pf-step"
               onCancel={dismiss}
               onKeyDown={(e) => {
+                if (e.target instanceof HTMLSelectElement) return
                 if (e.key === 'ArrowRight' && !last) move(index + 1)
                 if (e.key === 'ArrowLeft' && index) move(index - 1)
               }}
             >
+              {scene && (
+                <div className="pf-lesson" aria-hidden="true" inert>
+                  <div>{scene}</div>
+                </div>
+              )}
               <div className="pf-ring" />
               <section className="pf-tip">
                 <header>
@@ -290,6 +447,22 @@ function Guide({
                   </button>
                 </header>
                 <progress value={index + 1} max={steps.length} aria-label="Ход обучения" />
+                {long && menu && (
+                  <select
+                    aria-label="Перейти к шагу"
+                    value=""
+                    onChange={(e) => move(Number(e.target.value))}
+                  >
+                    <option value="" disabled>
+                      Перейти к другому шагу
+                    </option>
+                    {steps.map((step, i) => (
+                      <option key={i} value={i}>
+                        {i + 1}. {step[1]}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <article id="pf-step" aria-live="polite" aria-atomic="true">
                   <h2>{title}</h2>
                   <p>{text}</p>

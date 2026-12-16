@@ -493,7 +493,7 @@ function CatalogHistory({ w }: { w: Workplace }) {
   )
 }
 
-function ProductEditor({
+export function ProductEditor({
   w,
   p,
   back,
@@ -788,7 +788,7 @@ function ProductEditor({
         </div>
         {p.priceMode === 'parts' && <Tariff w={w} />}
         <div className="pf-row">
-          <button disabled={w.busy} onClick={() => w.run(test)}>
+          <button data-lesson="price" disabled={w.busy} onClick={() => w.run(test)}>
             Проверить цену
           </button>
           <button

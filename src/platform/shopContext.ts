@@ -5,6 +5,7 @@ import { productItem, dimension, axes, roomWith, checkItem } from './products'
 import type { Showroom, PublicProduct, Quote } from './schema'
 
 export type Store = {
+  design?: boolean
   site: Showroom
   key?: string
   base: string

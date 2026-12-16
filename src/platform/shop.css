@@ -471,3 +471,151 @@ html:has(.pf-shop) {
     padding: 11px 15px;
   }
 }
+.pf-shop main > section {
+  --wash: color-mix(in srgb, var(--paper) 93%, var(--ink));
+  --muted: color-mix(in srgb, var(--ink) 78%, var(--paper));
+  --line: color-mix(in srgb, var(--ink) 14%, var(--paper));
+}
+.pf-shop main > section[data-paint='true']:not([data-kind='hero'], [data-kind='try']) {
+  background: var(--section-bg);
+  padding: clamp(22px, 4vw, 58px);
+  border-radius: 18px;
+}
+.pf-shop main > section .pf-shop-try {
+  background: var(--section-bg, var(--wash));
+}
+.pf-shop main > section .pf-shop-hero {
+  background: var(--section-bg, #211b16);
+  justify-content: var(--justify);
+  color: var(--section-ink, white);
+}
+.pf-shop .pf-shop-hero::before {
+  background: rgb(0 0 0 / var(--shade, 0.52));
+}
+.pf-shop .pf-shop-hero p {
+  color: inherit;
+}
+.pf-shop main > section .pf-stack > .pf-row:not(.between) {
+  justify-content: var(--justify);
+}
+.pf-shop main > section[data-align='center'] p {
+  margin-inline: auto;
+}
+.pf-shop main > section[data-align='right'] p {
+  margin-left: auto;
+}
+.pf-shop .pf-btn.pf-outline {
+  color: inherit;
+  border: 1px solid currentColor;
+  background: transparent;
+}
+.pf-shop .pf-btn.pf-outline:hover {
+  background: rgb(128 128 128 / 18%);
+}
+@media (min-width: 851px) {
+  .pf-shop [data-reverse='true'] .pf-turn {
+    order: -1;
+  }
+}
+.pf-canvas header,
+.pf-canvas footer {
+  cursor: pointer;
+}
+.pf-canvas :is(header, footer):hover {
+  outline: 3px solid #0071e3;
+  outline-offset: -3px;
+}
+.pf-canvas main > section {
+  position: relative;
+  isolation: isolate;
+  min-height: 64px;
+}
+.pf-canvas button.pf-pick-block {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 0;
+  border-radius: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px #2375d119;
+  transition: none;
+}
+.pf-canvas .pf-pick-block span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  background: #0665cf;
+  color: white;
+  border-radius: 0 0 9px 0;
+  padding: 6px 12px;
+  font-size: 16px;
+  visibility: hidden;
+}
+.pf-canvas .pf-pick-block:is(:hover, :focus-visible),
+.pf-canvas [data-active='true'] .pf-pick-block {
+  background: transparent;
+  box-shadow: inset 0 0 0 3px #0665cf;
+}
+.pf-canvas .pf-pick-block:is(:hover, :focus-visible) span,
+.pf-canvas [data-active='true'] .pf-pick-block span {
+  visibility: visible;
+}
+.pf-canvas button.pf-insert {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  translate: -50% 50%;
+  z-index: 2;
+  border-radius: 50%;
+  background: #0665cf;
+  color: white;
+  box-shadow: 0 2px 12px #00204738;
+  padding: 0;
+  width: 46px;
+  height: 46px;
+  font: 28px/1 Arial;
+  border: 2px solid white;
+}
+.pf-canvas .pf-insert:hover {
+  background: #004893;
+}
+.pf-canvas .pf-concealed,
+.pf-canvas .pf-empty-section {
+  padding: 30px;
+  text-align: center;
+  color: #4c5966;
+  background: #f5f7fa;
+  border: 1px dashed #98a5b2;
+}
+html:has(.pf-canvas) {
+  scroll-behavior: auto;
+  scrollbar-width: thin;
+}
+@media (max-width: 640px) {
+  .pf-canvas .pf-pick-block span {
+    font-size: 12px;
+    padding: 3px 8px;
+  }
+  .pf-canvas button.pf-insert {
+    width: 36px;
+    min-height: 36px;
+    height: 36px;
+  }
+}
+.pf.pf-canvas :is(.pf-pick-block, .pf-insert):enabled:active {
+  transform: none;
+}
+.pf-canvas section:not([data-kind='hero']) .pf-pick-block span {
+  top: auto;
+  bottom: 100%;
+  border-radius: 9px 9px 0 0;
+}
+.pf-canvas main > section:first-child:not([data-kind='hero']) {
+  margin-top: 48px;
+}
+.pf-shop .pf-shop-hero .pf-stack {
+  width: min(600px, 100%);
+}

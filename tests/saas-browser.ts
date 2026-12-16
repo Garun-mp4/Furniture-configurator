@@ -59,6 +59,7 @@ async function code(type: string) {
 }
 async function tour(count: number) {
   const dialog = page.getByRole('dialog', { name: 'Обучение' })
+  if (count !== 2) await click('Быстрое обучение')
   await dialog.waitFor()
   await page.keyboard.press('ArrowRight')
   await dialog.getByText('Шаг 2 из ' + count).waitFor()
@@ -96,7 +97,33 @@ async function tour(count: number) {
   await page.setViewportSize({ width: 1440, height: 940 })
   await dialog.waitFor({ state: 'hidden' })
   await click('Обучение')
+  await click('Подробное обучение')
   await dialog.waitFor()
+  const total = await dialog.locator('progress').evaluate((el) => Number(el.getAttribute('max')))
+  assert(total > count)
+  for (let n = 1; n <= total; n++) {
+    await dialog.getByText(`Шаг ${n} из ${total}`).waitFor()
+    for (const width of [1366, 360]) {
+      await page.setViewportSize({ width, height: 750 })
+      await page.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+      )
+      await dialog.locator('.pf-ring').waitFor()
+      const ring = await dialog.locator('.pf-ring').boundingBox()
+      assert(
+        ring && ring.width > 10 && ring.y >= -5 && ring.y + ring.height <= 755,
+        JSON.stringify({ n, width, total, ring }),
+      )
+      if (total > 10 && [1, 10, 15].includes(n)) await shot('lesson-' + n + '-' + width)
+    }
+    await dialog
+      .locator('.pf-tip')
+      .getByRole('button', { name: n === total ? 'Готово' : 'Далее' })
+      .click()
+  }
+  await page.setViewportSize({ width: 1440, height: 940 })
+  await click('Обучение')
+  await click('Быстрое обучение')
   await page.keyboard.press('Escape')
   await dialog.waitFor({ state: 'hidden' })
 }

@@ -90,8 +90,8 @@ try {
   await admin.getByLabel('Тема заказа').selectOption('atelier')
   const title = 'Мастерская мебели для дома'
   await admin.getByLabel('Заголовок секции').fill(title)
-  await admin.getByLabel('Тип секции').selectOption('atelier')
-  await click(admin, 'Добавить секцию')
+  await click(admin, 'Добавить блок')
+  await click(admin, 'Авторская коллекция')
   await admin.getByLabel('Заголовок секции').fill('Коллекция из дуба')
   await click(admin, 'Сохранить версию')
   const link = admin.getByRole('link', { name: /Проверить версию/ })

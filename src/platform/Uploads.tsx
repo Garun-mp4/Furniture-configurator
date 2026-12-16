@@ -24,12 +24,14 @@ export function Upload({
   done,
   cancel,
   enabled = true,
+  only,
 }: {
   path: string
   previous?: Asset
   done: (id: string) => void
   cancel: () => void
   enabled?: boolean
+  only?: 'image' | 'video'
 }) {
   const [rights, accept] = useState(false),
     [file, choose] = useState<File>(),
@@ -54,6 +56,8 @@ export function Upload({
           : ext && ['png', 'jpg', 'jpeg', 'webp'].includes(ext)
             ? 'image'
             : null
+    if (only && only !== kind)
+      return fail(only === 'image' ? 'Выберите PNG, JPEG или WebP.' : 'Выберите видео MP4.')
     if (!kind)
       return fail(
         'Экспортируйте OBJ, FBX или SKP в самодостаточный GLB 2.0 или закажите помощь в разделе «Услуги».',
@@ -100,35 +104,51 @@ export function Upload({
   }
   return (
     <section className="pf-card pf-stack">
-      <h2>{previous ? 'Новая версия · ' + previous.name : 'Добавить файл'}</h2>
-      <div className="pf-row">
-        <a href="/artist.txt" download className="pf-btn">
-          <Download />
-          ТЗ для 3D-художника
-        </a>
-        <a href="/forma-table.glb" download className="pf-btn">
-          <Box />
-          Стол · пример GLB
-        </a>
-      </div>
-      <p>
-        Самодостаточный GLB 2.0 до 16 МиБ или PNG, JPEG, WebP до 10 МиБ. Для первого экрана подходит MP4
-        с H.264 до 30 МиБ и 60 секунд. Звук удаляется.
-      </p>
-      <details>
-        <summary>Ограничения моделей и помощь</summary>
+      {only ? (
         <p>
-          До 120 000 треугольников, 32 материалов, текстуры до 2048 × 2048. Исходник хранится отдельно.
-          Браузер получает подготовленную геометрию, которую можно скопировать. Для OBJ, FBX и SKP нужен
-          экспорт в GLB. Для подготовки по фото или чертежам закажите моделирование.
+          {only === 'image'
+            ? 'PNG, JPEG или WebP до 10 МиБ.'
+            : 'MP4 с H.264 до 30 МиБ и 60 секунд. Звук будет удалён.'}
         </p>
-      </details>
+      ) : (
+        <>
+          <h2>{previous ? 'Новая версия · ' + previous.name : 'Добавить файл'}</h2>
+          <div className="pf-row">
+            <a href="/artist.txt" download className="pf-btn">
+              <Download />
+              ТЗ для 3D-художника
+            </a>
+            <a href="/forma-table.glb" download className="pf-btn">
+              <Box />
+              Стол · пример GLB
+            </a>
+          </div>
+          <p>
+            Самодостаточный GLB 2.0 до 16 МиБ или PNG, JPEG, WebP до 10 МиБ. Для первого экрана подходит
+            MP4 с H.264 до 30 МиБ и 60 секунд. Звук удаляется.
+          </p>
+          <details>
+            <summary>Ограничения моделей и помощь</summary>
+            <p>
+              До 120 000 треугольников, 32 материалов, текстуры до 2048 × 2048. Исходник хранится
+              отдельно. Браузер получает подготовленную геометрию, которую можно скопировать. Для OBJ,
+              FBX и SKP нужен экспорт в GLB. Для подготовки по фото или чертежам закажите моделирование.
+            </p>
+          </details>
+        </>
+      )}
       <label className="pf-field">
         <span>Файл с устройства</span>
         <input
           ref={input}
           type="file"
-          accept=".glb,.png,.jpeg,.jpg,.webp,.mp4"
+          accept={
+            only === 'image'
+              ? '.png,.jpeg,.jpg,.webp'
+              : only === 'video'
+                ? '.mp4'
+                : '.glb,.png,.jpeg,.jpg,.webp,.mp4'
+          }
           disabled={loaded !== undefined || !enabled}
           onChange={(e) => {
             choose(e.target.files?.[0])

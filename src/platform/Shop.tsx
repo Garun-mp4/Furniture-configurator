@@ -5,6 +5,7 @@ import { api, message } from './api'
 import { Feedback, Field, Select } from './common'
 import {
   defaultLabels,
+  sectionLabels,
   labelAmount,
   type Block,
   type PublicProduct,
@@ -175,6 +176,7 @@ function Try({ s, p, b }: { s: Store; p: PublicProduct; b: Block }) {
   const [quote, update] = useState<Quote>(),
     [error, fail] = useState('')
   useEffect(() => {
+    if (s.design) return
     update(undefined)
     fail('')
     const controller = new AbortController()
@@ -194,7 +196,7 @@ function Try({ s, p, b }: { s: Store; p: PublicProduct; b: Block }) {
   const isStatic = item.asset || catalog[item.sku].fixed
   const variant = p.variants.find((v) => v.id === item.variant)
   return (
-    <div className="pf-shop-try">
+    <div className="pf-shop-try" inert={s.design}>
       <div className="pf-stack">
         <div className="pf-kicker">
           {p.category} · {variant?.sku || p.sku}
@@ -254,15 +256,26 @@ function Try({ s, p, b }: { s: Store; p: PublicProduct; b: Block }) {
             </label>
           )}
         <div className="pf-row">
-          <a className="pf-btn pf-primary" href={editorUrl(s, p, item)}>
-            <Box />
-            {b.button || s.site.cta}
-          </a>
-          <strong>{quote ? labelAmount(quote.items[0].amount) : error ? '' : 'Расчёт…'}</strong>
+          <Actions s={s} b={b} href={editorUrl(s, p, item)} />
+          <strong>
+            {s.design
+              ? labelAmount(p.base)
+              : quote
+                ? labelAmount(quote.items[0].amount)
+                : error
+                  ? ''
+                  : 'Расчёт…'}
+          </strong>
         </div>
         <Feedback error={error} />
       </div>
-      <Turntable item={item} s={s} img={item.asset ? s.media(item.asset, 'poster') : photo(s, p)} />
+      {s.design ? (
+        <div className="pf-turn">
+          <img src={photo(s, p)} alt={p.name} />
+        </div>
+      ) : (
+        <Turntable item={item} s={s} img={item.asset ? s.media(item.asset, 'poster') : photo(s, p)} />
+      )}
     </div>
   )
 }
@@ -276,7 +289,7 @@ function Goods({ s, b }: { s: Store; b: Block }) {
       [p.name, p.sku, p.category].join(' ').toLowerCase().includes(q.toLowerCase()),
   )
   return (
-    <div className="pf-stack">
+    <div className="pf-stack" inert={s.design}>
       <h2>{b.title}</h2>
       {b.subtitle && <p>{b.subtitle}</p>}
       <div className="pf-row">
@@ -314,6 +327,52 @@ function Goods({ s, b }: { s: Store; b: Block }) {
     </div>
   )
 }
+function Actions({ s, b, href }: { s: Store; b: Block; href: string }) {
+  const extra = b.second
+  const destination = s.site.blocks.find(
+    (x) =>
+      !x.hidden &&
+      (x.kind === extra?.target || (extra?.target === 'catalog' && x.kind === 'categories')),
+  )
+  const url =
+    extra?.target === 'phone'
+      ? 'tel:' + s.site.phone
+      : extra?.target === 'form'
+        ? s.key
+          ? '/preview?edit=1&simple=1#' + s.key
+          : s.base + '/form'
+        : extra?.target === 'editor'
+          ? editorUrl(s)
+          : '#' + (destination?.id || '')
+  const direct = b.kind === 'hero' || b.kind === 'try'
+  return (
+    <>
+      {!b.hideButton && (
+        <a className={'pf-btn ' + (b.outline ? 'pf-outline' : 'pf-primary')} href={href}>
+          {direct && !b.link && <Box />}
+          {b.button || s.site.cta}
+          {!direct && <ArrowUpRight />}
+        </a>
+      )}
+      {extra && (
+        <a
+          className={'pf-btn ' + (b.outline ? 'pf-primary' : 'pf-outline')}
+          href={url}
+          onClick={
+            destination
+              ? (e) => {
+                  e.preventDefault()
+                  e.currentTarget.ownerDocument.getElementById(destination.id)?.scrollIntoView()
+                }
+              : undefined
+          }
+        >
+          {extra.label}
+        </a>
+      )}
+    </>
+  )
+}
 function Hero({ s, p, b }: { s: Store; p: PublicProduct; b: Block }) {
   const vid = useRef<HTMLVideoElement>(null)
   const video = b.mode === 'video'
@@ -324,8 +383,8 @@ function Hero({ s, p, b }: { s: Store; p: PublicProduct; b: Block }) {
   if (b.variant) params.set('variant', b.variant)
   if (b.width) params.set('w', String(b.width))
   return (
-    <div className="pf-shop-hero">
-      {video ? (
+    <div className="pf-shop-hero" inert={s.design}>
+      {video && b.media ? (
         <video
           ref={vid}
           poster={poster}
@@ -344,7 +403,7 @@ function Hero({ s, p, b }: { s: Store; p: PublicProduct; b: Block }) {
           }}
         />
       ) : (
-        <img src={poster} alt={p.name} />
+        poster && <img src={poster} alt={p.name} />
       )}
       <div className="pf-stack">
         <h1>{b.title}</h1>
@@ -362,11 +421,8 @@ function Hero({ s, p, b }: { s: Store; p: PublicProduct; b: Block }) {
           />
         )}
         <div className="pf-row">
-          <a href={b.link || editorUrl(s, p, picked(s, p, params))} className="pf-btn pf-primary">
-            <Box />
-            {b.button || s.site.cta}
-          </a>
-          {video && (
+          <Actions s={s} b={b} href={s.design ? '#' : b.link || editorUrl(s, p, picked(s, p, params))} />
+          {video && b.media && (
             <button
               onClick={() => {
                 const v = vid.current!
@@ -385,6 +441,17 @@ function Hero({ s, p, b }: { s: Store; p: PublicProduct; b: Block }) {
 function Part({ b, s }: { b: Block; s: Store }) {
   const p = s.site.products.find((p) => p.id === b.products[0]) || s.site.products[0]
   if (!p) return null
+  if (
+    s.design &&
+    b.kind !== 'hero' &&
+    ['faq', 'reviews', 'benefits', 'steps', 'gallery'].includes(b.kind) &&
+    !b.entries.length
+  )
+    return (
+      <div className="pf-empty-section">
+        <h2>{b.title}</h2>Добавьте карточки, чтобы показать блок на сайте
+      </div>
+    )
   if (b.kind === 'hero')
     return b.mode === 'interactive' ? <Try s={s} p={p} b={b} /> : <Hero s={s} p={p} b={b} />
   if (b.kind === 'catalog' || b.kind === 'categories') return <Goods s={s} b={b} />
@@ -395,7 +462,7 @@ function Part({ b, s }: { b: Block; s: Store }) {
     b.link ||
     editorUrl(s, b.kind === 'rooms' ? undefined : p, undefined, b.kind === 'rooms' ? b.id : undefined)
   return (
-    <div className="pf-stack">
+    <div className="pf-stack" inert={s.design}>
       {b.title && <h2>{b.title}</h2>}
       {b.subtitle && <p className="pf-prose">{b.subtitle}</p>}
       {b.media && (
@@ -437,7 +504,7 @@ function Part({ b, s }: { b: Block; s: Store }) {
       )}
       {b.kind === 'faq'
         ? b.entries.map((e, i) => (
-            <details key={i}>
+            <details key={i} open={s.design}>
               <summary>{e.label}</summary>
               <p>{e.description}</p>
             </details>
@@ -463,18 +530,38 @@ function Part({ b, s }: { b: Block; s: Store }) {
               })}
             </div>
           )}
-      {(b.button || ['rooms', 'form', 'atelier'].includes(b.kind)) && (
-        <div>
-          <a className="pf-btn pf-primary" href={url}>
-            {b.button || s.site.cta}
-            <ArrowUpRight />
-          </a>
-        </div>
-      )}
+      {!b.hideButton &&
+        (b.button ||
+          b.hideButton === false ||
+          b.second ||
+          ['rooms', 'form', 'atelier'].includes(b.kind)) && (
+          <div className="pf-row">
+            <Actions s={s} b={b} href={url} />
+          </div>
+        )}
     </div>
   )
 }
-export function Shop({ store: s }: { store: Store }) {
+type CanvasControls = {
+  selected: string
+  pick: (id: string) => void
+  insert: (position: number) => void
+}
+function blockStyle(b: Block) {
+  return {
+    '--brand': b.accent,
+    '--ink': b.foreground,
+    '--paper': b.background,
+    '--section-bg': b.background,
+    '--section-ink': b.foreground,
+    '--shade': b.shade === undefined ? undefined : b.shade / 100,
+    textAlign: b.align,
+
+    color: b.foreground,
+    '--justify': b.align === 'right' ? 'flex-end' : b.align === 'center' ? 'center' : 'flex-start',
+  } as CSSProperties
+}
+export function Shop({ store: s, canvas }: { store: Store; canvas?: CanvasControls }) {
   const site = s.site
   const [menu, toggle] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
@@ -513,9 +600,26 @@ export function Shop({ store: s }: { store: Store }) {
   } as CSSProperties
   const home = s.base || '/'
   return (
-    <div className={'pf pf-shop ' + (site.theme === 'atelier' ? 'pf-atelier' : '')} style={style}>
-      {site.preview && <div className="pf-preview">Предпросмотр · заявки и SMS отключены</div>}
-      <header>
+    <div
+      className={
+        'pf pf-shop ' + (canvas ? 'pf-canvas ' : '') + (site.theme === 'atelier' ? 'pf-atelier' : '')
+      }
+      style={style}
+    >
+      {site.preview && !canvas && (
+        <div className="pf-preview">Предпросмотр · заявки и SMS отключены</div>
+      )}
+      <header
+        onClickCapture={
+          canvas
+            ? (e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                canvas.pick('brand')
+              }
+            : undefined
+        }
+      >
         <div className="pf-row between">
           <a className="pf-shop-brand" href={s.key ? '/preview#' + s.key : home}>
             {site.logo && <img alt="" src={s.media(site.logo)} />}
@@ -523,7 +627,7 @@ export function Shop({ store: s }: { store: Store }) {
           </a>
           <nav id="shop-menu" data-open={menu}>
             {site.blocks
-              .filter((b) => b.menu)
+              .filter((b) => b.menu && !b.hidden)
               .map((b) => (
                 <a
                   key={b.id}
@@ -563,14 +667,63 @@ export function Shop({ store: s }: { store: Store }) {
             {policy && !s.key && !site.preview && <SubjectRequest shop={site.slug} />}
           </section>
         ) : (
-          site.blocks.map((b) => (
-            <section key={b.id} id={b.id} data-kind={b.kind} data-look={b.look}>
-              <Part s={s} b={b} />
+          site.blocks.map((b, index) => (
+            <section
+              key={b.id}
+              id={b.id}
+              data-kind={b.kind}
+              data-look={b.look}
+              data-align={b.align}
+              data-reverse={b.reverse}
+              data-paint={!!b.background}
+              style={blockStyle(b)}
+              data-active={canvas && canvas.selected === b.id}
+            >
+              {canvas && (
+                <button
+                  className="pf-pick-block"
+                  aria-label={'Изменить блок ' + (index + 1) + ' · ' + sectionLabels[b.kind]}
+                  onClick={() => canvas.pick(b.id)}
+                >
+                  <span>
+                    {index + 1} · {sectionLabels[b.kind]}
+                    {b.hidden ? ' · скрыт' : ''}
+                  </span>
+                </button>
+              )}
+              {canvas && b.hidden ? (
+                <div className="pf-concealed">{b.title || sectionLabels[b.kind]} · скрыт</div>
+              ) : (
+                <Part
+                  key={canvas ? [b.products[0], b.variant, b.finish, b.width].join(':') : undefined}
+                  s={s}
+                  b={b}
+                />
+              )}
+              {canvas && site.blocks.length < 60 && (
+                <button
+                  className="pf-insert"
+                  aria-label={'Добавить после блока ' + (index + 1)}
+                  onClick={() => canvas.insert(index + 1)}
+                >
+                  +
+                </button>
+              )}
             </section>
           ))
         )}
       </main>
-      <footer>
+      <footer
+        onClickCapture={
+          canvas
+            ? (e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                canvas.pick('brand')
+              }
+            : undefined
+        }
+      >
         <div className="pf-row between">
           <strong>{site.name}</strong>
           <a href={'tel:' + site.phone}>{site.phone}</a>

@@ -2,6 +2,36 @@ body:has(.pf) {
   margin: 0;
   background: #f5f5f7;
 }
+.pf .pf-addresses,
+.pf .pf-address-sample {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.pf .pf-addresses .pf-address {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.pf .pf-address > div {
+  flex: 1 1 240px;
+}
+.pf .pf-address strong {
+  display: block;
+  margin-bottom: 4px;
+}
+.pf .pf-address a,
+.pf .pf-address span,
+.pf .pf-address-sample {
+  user-select: text;
+}
+.pf .pf-address-sample {
+  background: var(--hover);
+  padding: 16px;
+  border-radius: 12px;
+}
+.pf .pf-address-sample small {
+  margin-top: 10px;
+  color: #435069;
+}
 html:has(.pf-modal[open]) {
   overflow: hidden;
 }

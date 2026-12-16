@@ -109,3 +109,29 @@ test('Проверка ссылок различает недоступную с
   assert.equal(result.errors.length, 1)
   assert.equal(result.warnings.length, 1)
 })
+test('Вторая кнопка ссылается только на видимый раздел. Произвольные стили не принимаются', async (t) => {
+  const f = await platform()
+  t.after(f.close)
+  const a = await f.company(1)
+  const draft = a.draft
+  const hero = draft.blocks[0]
+  const put = (revision: number, status = 200) =>
+    a.call(a.path + '/draft', { revision, draft }, status, {}, 'PUT')
+  hero.background = 'red;display:none'
+  await put(2, 422)
+  hero.background = '#eddccb'
+  hero.align = 'right'
+  hero.second = { label: 'Связаться', target: 'contacts' }
+  const contacts = draft.blocks.find((b) => b.kind === 'contacts')!
+  contacts.hidden = true
+  await put(2)
+  await a.call(a.path + '/site', { action: 'publish', revision: 3 }, 422)
+  assert.equal((await a.site()).blocks[0].second, undefined)
+  contacts.hidden = false
+  await put(3)
+  await a.call(a.path + '/site', { action: 'publish', revision: 4 })
+  const published = (await a.site()).blocks[0]
+  assert.equal(published.align, 'right')
+  assert.equal(published.background, '#eddccb')
+  assert.deepEqual(published.second, hero.second)
+})

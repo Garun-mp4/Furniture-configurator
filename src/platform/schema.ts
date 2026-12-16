@@ -162,6 +162,20 @@ const sectionSchema = z.object({
   kind: z.enum(Object.keys(sectionLabels) as SectionKind[]),
   hidden: z.boolean(),
   look: z.enum(['plain', 'accent', 'split']),
+  align: z.enum(['left', 'center', 'right']).optional(),
+  reverse: z.boolean().optional(),
+  background: hex.optional(),
+  foreground: hex.optional(),
+  accent: hex.optional(),
+  shade: z.int().min(0).max(90).optional(),
+  hideButton: z.boolean().optional(),
+  outline: z.boolean().optional(),
+  second: z
+    .object({
+      label: text,
+      target: z.enum(['catalog', 'contacts', 'editor', 'form', 'phone']),
+    })
+    .optional(),
   title: text,
   subtitle: body,
   button: text,

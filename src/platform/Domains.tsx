@@ -4,6 +4,7 @@ import type { domainData } from '../../server/domains'
 import { api, date, useQuery, type Workplace } from './api'
 import { Field, Loading, Select, External, submit } from './common'
 import { snippet, storefrontLinks } from './widget'
+import { Addresses } from './Addresses'
 
 type DomainsData = ReturnType<typeof domainData>
 function Code({ label, body, w }: { label: string; body: string; w: Workplace }) {
@@ -78,8 +79,13 @@ export function Domains({ w }: { w: Workplace }) {
     })
   return (
     <>
+      <Addresses w={w} />
       <section className="pf-card pf-stack">
-        <h2>Адрес витрины</h2>
+        <h2>Свой домен по желанию</h2>
+        <p>
+          Можно оставить адрес Forma. Подключайте свой домен, если хотите, чтобы покупатели открывали
+          сайт по вашему адресу.
+        </p>
         <div className="pf-row between">
           <strong>{data.service}</strong>
           {data.service === data.main ? (

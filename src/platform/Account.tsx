@@ -542,12 +542,16 @@ export function NewCompany({ info, invited }: { info: Info; invited: boolean }) 
         placeholder="mebel"
         minLength={3}
         maxLength={40}
-        help={
-          info.local
-            ? info.origin + '/s/' + (slug || 'mebel')
-            : 'https://' + (slug || 'mebel') + '.' + location.host
-        }
+        help="От 3 до 40 символов. Используйте латинские буквы, цифры и дефис внутри адреса."
       />
+      <div className="pf-address-sample">
+        <strong>Домен покупать не нужно</strong>
+        <p>После публикации у вас будут две ссылки{info.local ? ' на этом компьютере' : ''}.</p>
+        <small>Сайт компании</small>
+        {info.origin}/s/{slug || 'mebel'}
+        <small>3D-конфигуратор</small>
+        {info.origin}/s/{slug || 'mebel'}/edit
+      </div>
       <Plan policy={info.policy} />
       <Check required checked={accept} on={agree}>
         Согласен с условиями для компании. Этот бизнес получает тест однократно.

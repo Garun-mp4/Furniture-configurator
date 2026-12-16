@@ -86,7 +86,7 @@ html:has(.pf-guide[open]) {
   margin-bottom: 20px;
 }
 @media (max-width: 1020px) {
-  html:has(.pf-guide[open]) .pf .pf-side nav {
+  html:has(.pf-guide[data-menu='true'][open]) .pf .pf-side nav {
     display: grid;
     position: absolute;
     top: 100%;
@@ -118,4 +118,53 @@ html:has(.pf-guide[open]) {
   .pf .pf-tip p {
     margin-bottom: 12px;
   }
+}
+.pf .pf-choose-guide button:not(.pf-link) {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 12px;
+  text-align: left;
+  padding: 20px;
+}
+.pf .pf-choose-guide button:not(.pf-link):hover {
+  border-color: var(--brand);
+  background: var(--hover);
+}
+.pf .pf-choose-guide strong {
+  font-size: 18px;
+}
+.pf .pf-choose-guide small {
+  font-size: 14px;
+  color: #475467;
+}
+.pf .pf-choose-guide svg {
+  grid-column: 2;
+  grid-row: 1/3;
+  color: var(--brand);
+}
+.pf .pf-lesson {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--wash);
+  padding: 32px clamp(12px, 5vw, 70px) 70vh;
+}
+.pf .pf-lesson > div {
+  max-width: 1140px;
+  margin: auto;
+}
+.pf .pf-guide:has(.pf-ring[hidden]) {
+  background: #14213699;
+}
+.pf .pf-guide:has(.pf-ring[hidden]) .pf-lesson {
+  filter: brightness(0.5);
+}
+.pf .pf-tip select {
+  width: 100%;
+  margin-top: 12px;
+  min-height: 36px;
+  font-size: 13px;
+  color: #18518c;
+  border-color: #cee1f4;
+  background: #f5faff;
 }

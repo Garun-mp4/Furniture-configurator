@@ -55,6 +55,7 @@ export function storefrontDraft(site: Draft): Draft {
         b.title ||
         b.subtitle ||
         b.button ||
+        b.second?.label ||
         b.media ||
         b.entries.length ||
         ['contacts', 'hero', 'catalog', 'categories', 'try', 'rooms', 'form', 'atelier'].includes(b.kind)
@@ -176,7 +177,20 @@ export function validateSite(
   for (const b of site.blocks) {
     const issue = (s: string) => problem((b.title || b.kind) + ' · ' + s, 'site')
     if (b.kind === 'atelier' && c.theme !== 'atelier') issue('Авторская тема не назначена')
-    if (b.button.length > 36 || b.menu.length > 20)
+    if (b.second) {
+      const { label, target } = b.second
+      if (!label) issue('Подпишите вторую кнопку или уберите её')
+      if (
+        (target === 'catalog' || target === 'contacts') &&
+        !site.blocks.some((x) => x.kind === target || (target === 'catalog' && x.kind === 'categories'))
+      )
+        issue(
+          target === 'catalog'
+            ? 'Для второй кнопки добавьте каталог или измените действие'
+            : 'Для второй кнопки добавьте контакты или измените действие',
+        )
+    }
+    if (b.button.length > 36 || (b.second?.label.length ?? 0) > 36 || b.menu.length > 20)
       warnings.push({ message: 'Сократите подпись в блоке «' + b.title + '»', tab: 'site' })
     for (const id of [...b.products, ...b.entries.map((x) => x.product).filter(Boolean)]) {
       if (!site.products.some((p) => p.id === id)) issue('Товар недоступен. Выберите замену.')
