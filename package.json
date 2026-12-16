@@ -10,7 +10,7 @@
     "check:launch": "node tests/launch-smoke.mjs",
     "check:interface": "tsx tests/interface-browser.ts",
     "check:workflow": "tsx tests/workflow-browser.ts && tsx tests/account-browser.ts && tsx tests/forms-browser.ts && tsx tests/report-volume.ts && tsx tests/cover-browser.ts",
-    "check:saas": "tsx tests/saas-browser.ts && tsx tests/site-browser.ts && tsx tests/blocks-browser.ts && tsx tests/showcase-browser.ts && tsx tests/channels-browser.ts && tsx tests/media-browser.ts && tsx tests/render-browser.ts && tsx tests/production-browser.ts && tsx tests/privacy-browser.ts && tsx tests/intake-browser.ts",
+    "check:saas": "tsx tests/saas-browser.ts && tsx tests/site-browser.ts && tsx tests/blocks-browser.ts && tsx tests/showcase-browser.ts && tsx tests/inline-browser.ts && tsx tests/channels-browser.ts && tsx tests/media-browser.ts && tsx tests/render-browser.ts && tsx tests/production-browser.ts && tsx tests/privacy-browser.ts && tsx tests/intake-browser.ts",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",

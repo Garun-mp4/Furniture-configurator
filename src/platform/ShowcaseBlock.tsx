@@ -26,16 +26,16 @@ export function ContactLinks({ site }: { site: Showroom }) {
       {phone && (
         <a href={'tel:' + phone}>
           <Phone />
-          <strong>{phone}</strong>
+          <strong data-edit="phone">{phone}</strong>
         </a>
       )}
       {email && (
         <a href={'mailto:' + email}>
           <Mail />
-          <strong>{email}</strong>
+          <strong data-edit="email">{email}</strong>
         </a>
       )}
-      {address && <span>{address}</span>}
+      {address && <span data-edit="address">{address}</span>}
     </div>
   )
 }
@@ -127,7 +127,7 @@ export function ShowcaseBlock({ s, b }: Props) {
             description={b.subtitle}
             tour={() => open('overview')}
             trial={{
-              design: s.design,
+              design: s.thumbnail,
               id: 'trial-' + b.id,
               button: b.button,
               href: (finish, width) => href({ finish, width: String(width) }),
@@ -165,7 +165,12 @@ export function ShowcaseBlock({ s, b }: Props) {
                 </a>
               )}
             </div>
-            <img src="/interiors/detail.webp" alt="Отделка выдвижного ящика" loading="lazy" />
+            <img
+              data-edit="media"
+              src={b.media ? s.media(b.media) : '/interiors/detail.webp'}
+              alt="Отделка выдвижного ящика"
+              loading="lazy"
+            />
           </div>
         )
     }

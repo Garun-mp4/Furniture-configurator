@@ -1,3 +1,4 @@
+import { ButtonIcon, useContent } from './BlockContent'
 import { useState, useRef, useEffect, Suspense, lazy } from 'react'
 import { Box, Layers3, Scan, ArrowUpRight, PanelsTopLeft, ZoomIn, ZoomOut } from 'lucide-react'
 import type { TrialProps } from './Trial'
@@ -25,6 +26,7 @@ export function Studio({
   heading?: string
   description?: string
 }) {
+  const content = useContent()
   const section = useRef<HTMLElement>(null)
   const [load, mount] = useState(false)
   useEffect(() => {
@@ -68,8 +70,11 @@ export function Studio({
       <div className="wrap trial">
         {title}
         <Suspense fallback={waiting}>{load || trial.design ? <Trial {...trial} /> : waiting}</Suspense>
-        <button className="tour more" onClick={tour}>
-          Обзор конфигуратора <PanelsTopLeft />
+        <button data-edit="part:tour:label" className="tour more" onClick={tour}>
+          {content.label('tour', 'Обзор конфигуратора')}{' '}
+          <ButtonIcon slot="tour">
+            <PanelsTopLeft />
+          </ButtonIcon>
         </button>
       </div>
     </section>

@@ -304,12 +304,28 @@ const replaceInDraft = (draft: Draft, id: string, next: string) => {
       ...b,
       media: change(b.media),
       poster: change(b.poster),
+      parts:
+        b.parts &&
+        Object.fromEntries(
+          Object.entries(b.parts).map(([key, v]) => [
+            key,
+            {
+              ...v,
+              image: v.image && change(v.image),
+              icon: v.icon && { ...v.icon, file: v.icon.file && change(v.icon.file) },
+            },
+          ]),
+        ),
       entries: b.entries.map((e) => ({ ...e, image: change(e.image) })),
     }))
   return {
     products: p,
     blocks: replaceBlocks(draft.blocks),
     widgets: draft.widgets?.map((w) => ({ ...w, blocks: replaceBlocks(w.blocks) })),
+    headerIcon: draft.headerIcon && {
+      ...draft.headerIcon,
+      file: draft.headerIcon.file && change(draft.headerIcon.file),
+    },
     logo: change(draft.logo),
     icon: change(draft.icon),
     cover: change(draft.cover),
@@ -321,6 +337,9 @@ export function dependencies(d: Draft, id: string) {
       const label = area + ' · ' + (i + 1) + ' · ' + (b.title || sectionLabels[b.kind])
       return [
         ...(b.media === id ? [label] : []),
+        ...Object.values(b.parts || {}).flatMap((part) =>
+          part.image === id ? [label + ' · фото'] : part.icon?.file === id ? [label + ' · иконка'] : [],
+        ),
         ...(b.poster === id ? [label + ' · постер'] : []),
         ...b.entries.flatMap((e, n) => (e.image === id ? [label + ' · карточка ' + (n + 1)] : [])),
       ]
@@ -328,6 +347,7 @@ export function dependencies(d: Draft, id: string) {
   }
   return [
     ...[
+      d.headerIcon?.file === id ? 'Иконка в шапке' : '',
       d.logo === id ? 'Логотип' : '',
       d.icon === id ? 'Иконка' : '',
       d.cover === id ? 'Обложка' : '',

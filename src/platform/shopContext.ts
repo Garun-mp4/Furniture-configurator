@@ -7,6 +7,7 @@ import { interiorUrl, type Showroom, type PublicProduct, type Quote } from './sc
 
 export type Store = {
   design?: boolean
+  thumbnail?: boolean
   widget?: boolean
   handoff?: string
   site: Showroom

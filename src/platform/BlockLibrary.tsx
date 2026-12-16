@@ -270,7 +270,7 @@ function Thumbnail({ block, store }: { block: Block; store: Store }) {
                 style={{ ...blockStyle(b), marginBlock: 0 }}
               >
                 <DraftBoundary>
-                  <Part b={b} s={store} />
+                  <Part b={b} s={{ ...store, thumbnail: true }} />
                 </DraftBoundary>
               </section>
             </main>

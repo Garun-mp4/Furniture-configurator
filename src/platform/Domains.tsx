@@ -371,6 +371,13 @@ function WidgetBuilder({
           draft: { ...w.draft, blocks: widget.blocks },
           edit: (patch) => {
             if (patch.blocks) update({ blocks: patch.blocks })
+            else if (
+              patch.labels ||
+              patch.phone !== undefined ||
+              patch.email !== undefined ||
+              patch.address !== undefined
+            )
+              w.edit(patch)
           },
         }}
       />

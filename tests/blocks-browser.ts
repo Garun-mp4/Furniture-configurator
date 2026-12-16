@@ -81,10 +81,23 @@ try {
       if (await p.getByRole('dialog', { name: 'Товары для сцены' }).isVisible())
         await button('Применить').click()
       assert.equal(await selected.getAttribute('data-kind'), kind)
-      assert.deepEqual(await images(selected), expected, name)
+      if (kind === 'try' && (await selected.getAttribute('data-showcase')) === 'true') {
+        await selected.locator('.trial canvas').waitFor({ state: 'attached' })
+      } else assert.deepEqual(await images(selected), expected, name)
       assert.deepEqual(await selected.locator(content).allTextContents(), copy, name)
       if (name === 'Добавить · Обложка журнала' || name === 'Добавить · Главный проект')
         await p.screenshot({ path: 'artifacts/saas/template-' + kind + '.png' })
+      const heading = selected.locator('h1,h2').first()
+      if (await heading.count()) {
+        await heading.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+        await heading.click({ force: true })
+        const inline = canvas.getByLabel('Заголовок на макете')
+        const newHeading = 'Пример ' + total
+        await inline.fill(newHeading)
+        await inline.press('Enter')
+        assert.equal(await heading.innerText(), newHeading, name)
+        assert.equal(await p.getByLabel('Заголовок секции').inputValue(), newHeading, name)
+      }
       await button('Удалить блок').click()
       total++
       await open()

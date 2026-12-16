@@ -4,6 +4,7 @@ import { obviousBadUrl, verifyLinks } from './links'
 import { access, checkIdentity } from './access'
 import {
   draftSchema,
+  partImages,
   allBlocks,
   interiorUrl,
   exampleProducts,
@@ -29,11 +30,12 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 
 export function activeAssets(site: Draft) {
-  const media = new Set([site.icon, site.logo, site.cover])
+  const media = new Set([site.icon, site.logo, site.cover, site.headerIcon?.file || ''])
   for (const b of allBlocks(site))
     if (!b.hidden) {
       media.add(b.media)
       media.add(b.poster)
+      for (const id of partImages(b)) media.add(id)
       for (const entry of b.entries) media.add(entry.image)
     }
   for (const p of site.products)
@@ -151,7 +153,15 @@ export function validateSite(
   }
   const image = (id: string) =>
     !id || !!interiorUrl(id) || assets.some((a) => a.id === id && a.kind === 'image')
-  if (![site.logo, site.icon, site.cover, ...site.products.map((p) => p.photo)].every(image))
+  if (
+    ![
+      site.logo,
+      site.icon,
+      site.cover,
+      site.headerIcon?.file || '',
+      ...site.products.map((p) => p.photo),
+    ].every(image)
+  )
     problem('Для логотипа, обложек и фото выберите изображения', 'site')
   if (site.chat && site.secondChat && new URL(site.chat).hostname === new URL(site.secondChat).hostname)
     problem('Укажите разные мессенджеры или оставьте одну ссылку', 'setup')
@@ -225,7 +235,7 @@ export function validateSite(
       for (const id of [...b.products, ...b.entries.map((x) => x.product).filter(Boolean)]) {
         if (!site.products.some((p) => p.id === id)) issue('Товар недоступен. Выберите замену.')
       }
-      if (![b.poster, ...b.entries.map((e) => e.image)].every(image))
+      if (![b.poster, ...partImages(b), ...b.entries.map((e) => e.image)].every(image))
         issue('Постер и карточки должны быть изображениями')
       if (b.media && (b.kind !== 'hero' || b.mode === 'photo') && !image(b.media))
         issue('Выберите фотографию')
@@ -233,6 +243,7 @@ export function validateSite(
         issue('Интерактивная модель добавляется через каталог')
       if (
         b.kind === 'gallery' &&
+        !b.showcase &&
         b.entries.some((e) => !e.image || (!e.product && !interiorUrl(e.image)))
       )
         issue('Укажите фотографию и изделие для каждой работы')

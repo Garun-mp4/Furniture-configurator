@@ -1082,3 +1082,68 @@
 .pf .pf-design-note p {
   flex: 1 1 270px;
 }
+
+.pf .pf-edit-icon {
+  width: 100%;
+  justify-content: flex-start;
+  background: #f5f6f8;
+  border-color: transparent;
+  padding-inline: 12px;
+}
+.pf .pf-edit-icon small {
+  margin-left: auto;
+}
+.pf .pf-edit-icon img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+.pf .pf-icon-dialog label {
+  display: grid;
+  gap: 8px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.pf .pf-icon-dialog input[type='range'] {
+  width: 100%;
+  accent-color: var(--brand);
+  padding: 0;
+}
+.pf .pf-icon-sample {
+  display: grid;
+  place-items: center;
+  min-height: 120px;
+  padding: 20px;
+  border-radius: 16px;
+  background-color: #f5f7fa;
+  background-image: radial-gradient(#cdd4dd 0.8px, transparent 1px);
+  background-size: 12px 12px;
+}
+.pf .pf-icon-sample > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  border-radius: 50px;
+  color: #fff;
+  padding: 14px 24px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+
+.pf .pf-symbols {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 4px;
+}
+.pf .pf-symbols button {
+  padding: 0;
+  min-width: 0;
+  min-height: 40px;
+}
+@media (max-width: 540px) {
+  .pf .pf-symbols {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}

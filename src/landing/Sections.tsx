@@ -1,3 +1,4 @@
+import { ButtonIcon, useContent } from './BlockContent'
 import { useState, useRef } from 'react'
 import { ArrowUpRight, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import type { Family } from '../core/products'
@@ -51,31 +52,38 @@ export function Collections({
   title?: string
   button?: string
 }) {
+  const content = useContent()
   return (
     <section className="catalog wrap section">
       <div className="heading" data-enter="">
         <h2>{title}</h2>
-        <button className="more" onClick={() => show(-1)}>
-          {button} <ChevronRight />
+        <button data-edit="button" className="more" onClick={() => show(-1)}>
+          {button}{' '}
+          <ButtonIcon>
+            <ChevronRight />
+          </ButtonIcon>
         </button>
       </div>
       <div className="collection" data-enter="group">
         {collections.map(
           ({ title, photo }, i) =>
             counts[i] > 0 && (
-              <button key={title} onClick={() => show(i)} aria-haspopup="dialog">
+              <button data-card={'group' + i} key={title} onClick={() => show(i)} aria-haspopup="dialog">
                 <div className="product-photo">
                   <img
-                    src={'/interiors/' + photo + '.webp'}
+                    data-edit={'part:group' + i + ':image'}
+                    src={content.image('group' + i, '/interiors/' + photo + '.webp')}
                     loading="lazy"
                     alt=""
                     width="628"
                     height="628"
                   />
                 </div>
-                <strong>
-                  {title}
-                  <Plus aria-hidden />
+                <strong data-edit={'part:group' + i + ':label'}>
+                  {content.label('group' + i, title)}
+                  <ButtonIcon slot={'group' + i}>
+                    <Plus aria-hidden />
+                  </ButtonIcon>
                 </strong>
                 <small>{count(counts[i])}</small>
               </button>
@@ -113,6 +121,7 @@ export function Ideas({
   sameTab?: boolean
   entries?: { label: string; description: string }[]
 }) {
+  const content = useContent()
   const [index, move] = useState(0)
   const start = useRef<[number, number]>([0, 0])
   const scene = rooms[index]
@@ -123,7 +132,13 @@ export function Ideas({
         <h2>{title}</h2>
         <div className="switcher" role="group" aria-label="Интерьеры">
           {rooms.map((r, i) => (
-            <button key={r.id} aria-pressed={i === index} onClick={() => move(i)}>
+            <button
+              data-select={content.design ? i : undefined}
+              data-edit={'entry:' + i + ':label'}
+              key={r.id}
+              aria-pressed={i === index}
+              onClick={() => move(i)}
+            >
               {entries?.[i]?.label || r.title}
             </button>
           ))}
@@ -160,7 +175,8 @@ export function Ideas({
                 aria-hidden={i !== index}
                 alt={r.alt}
                 loading="lazy"
-                src={photo(r.id)}
+                data-edit={index === i ? 'entry:' + i + ':image' : undefined}
+                src={content.entryImage(i) || photo(r.id)}
               />
             ))}
             {pins[index].map(([cat, x, y]) => (
@@ -188,15 +204,21 @@ export function Ideas({
         <div className="scene-caption" aria-live="polite">
           <div key={scene.id}>
             <small>{finishes[scene.finish]}</small>
-            <h3>{entries?.[index]?.label || scene.title}</h3>
-            <p>{entries?.[index]?.description ?? scene.description}</p>
+            <h3 data-edit={'entry:' + index + ':label'}>{entries?.[index]?.label || scene.title}</h3>
+            <p data-edit={'entry:' + index + ':description'}>
+              {entries?.[index]?.description ?? scene.description}
+            </p>
             <a
+              data-edit="button"
               className="more"
               href={href(scene.id)}
               target={sameTab ? undefined : '_blank'}
               rel="noopener noreferrer"
             >
-              {button} <ArrowUpRight />
+              {button}{' '}
+              <ButtonIcon>
+                <ArrowUpRight />
+              </ButtonIcon>
             </a>
           </div>
         </div>
@@ -211,6 +233,7 @@ export function Order({
   button = 'Обсудить проект',
   prefix = '',
 }: Panel) {
+  const content = useContent()
   const [step, choose] = useState(0)
   return (
     <section id={prefix ? undefined : 'process'} className="process section">
@@ -219,7 +242,13 @@ export function Order({
         <div className="album" role="img" aria-label={steps[step]?.[2]}>
           {rows.map((_, i) => (
             <div key={i} className={i === step ? 'shown' : ''}>
-              <img src="/interiors/order.webp" loading="lazy" alt="" />
+              <img
+                data-edit={step === i ? 'entry:' + i + ':image' : undefined}
+                className={content.entryImage(i) ? 'custom-step' : undefined}
+                src={content.entryImage(i) || '/interiors/order.webp'}
+                loading="lazy"
+                alt=""
+              />
             </div>
           ))}
         </div>
@@ -227,6 +256,8 @@ export function Order({
           {rows.map(([title, text], i) => (
             <div key={i} className={step === i ? 'open' : ''}>
               <button
+                data-select={content.design ? i : undefined}
+                data-edit={'entry:' + i + ':label'}
                 aria-pressed={step === i}
                 aria-controls={prefix + 'step-' + i}
                 onClick={() => choose(i)}
@@ -237,16 +268,18 @@ export function Order({
               </button>
               <div className="answer" id={prefix + 'step-' + i} aria-hidden={step !== i}>
                 <div>
-                  <p>{text}</p>
+                  <p data-edit={step === i ? 'entry:' + i + ':description' : undefined}>{text}</p>
                 </div>
               </div>
             </div>
           ))}
         </div>
         {contact && (
-          <button className="primary" onClick={contact}>
+          <button data-edit="button" className="primary" onClick={contact}>
             {button}
-            <ArrowUpRight />
+            <ButtonIcon>
+              <ArrowUpRight />
+            </ButtonIcon>
           </button>
         )}
       </div>
@@ -260,23 +293,31 @@ export function FAQ({
   button = 'Задать свой вопрос',
   prefix = '',
 }: Panel) {
+  const content = useContent()
   return (
     <section id={prefix ? undefined : 'faq'} className="faq wrap section" data-enter="">
       <h2>{heading}</h2>
       <div className="questions">
         {rows.map(([title, text], i) => (
-          <details key={i} name={prefix + 'answers'}>
-            <summary>
+          <details
+            key={i}
+            open={content.design || undefined}
+            name={content.design ? undefined : prefix + 'answers'}
+          >
+            <summary data-edit={'entry:' + i + ':label'}>
               {title}
               <Plus />
             </summary>
-            <p>{text}</p>
+            <p data-edit={'entry:' + i + ':description'}>{text}</p>
           </details>
         ))}
       </div>
       {contact && (
-        <button className="more" onClick={contact}>
-          {button} <ChevronRight />
+        <button data-edit="button" className="more" onClick={contact}>
+          {button}{' '}
+          <ButtonIcon>
+            <ChevronRight />
+          </ButtonIcon>
         </button>
       )}
     </section>

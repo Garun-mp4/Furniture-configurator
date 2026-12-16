@@ -1,3 +1,4 @@
+import { ButtonIcon, useContent } from './BlockContent'
 import { useEffect, useRef, useState } from 'react'
 import { Box, ChevronRight, Pause, Play } from 'lucide-react'
 import { finishes, samples, type Sample } from '../rooms'
@@ -29,6 +30,7 @@ export function Hero({
   catalog?: string
   sameTab?: boolean
 }) {
+  const content = useContent()
   const video = useRef<HTMLVideoElement>(null)
   const meter = useRef<SVGCircleElement>(null)
   const [playing, playState] = useState(false)
@@ -137,16 +139,20 @@ export function Hero({
         </p>
         <div className="actions">
           <a
+            data-edit="button"
             className="primary"
             href={href(finish)}
             target={sameTab ? undefined : '_blank'}
             rel="noopener noreferrer"
           >
-            <Box />
+            <ButtonIcon>
+              <Box />
+            </ButtonIcon>
             {button || 'Рассчитать в 3D'}
           </a>
           {catalog && (
             <a
+              data-edit="part:catalog:label"
               className="more"
               href={catalog}
               onClick={
@@ -159,9 +165,15 @@ export function Hero({
               }
             >
               <span>
-                Каталог<span className="suffix"> мебели</span>
+                {content.label('catalog', '') || (
+                  <>
+                    Каталог<span className="suffix"> мебели</span>
+                  </>
+                )}
               </span>
-              <ChevronRight />
+              <ButtonIcon slot="catalog">
+                <ChevronRight />
+              </ButtonIcon>
             </a>
           )}
         </div>
@@ -217,7 +229,7 @@ export function Hero({
               ))}
             </div>
             <span className="choice">
-              <small>Отделка</small>
+              <small data-edit="part:finish:label">{content.label('finish', 'Отделка')}</small>
               <span key={finish}>{finishes[finish]}</span>
             </span>
           </div>

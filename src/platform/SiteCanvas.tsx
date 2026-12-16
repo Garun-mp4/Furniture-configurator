@@ -1,3 +1,12 @@
+import {
+  CardTools,
+  InlineEdit,
+  hit,
+  blockChange,
+  isImage,
+  type CanvasTarget,
+  type InlineActions,
+} from './InlineEdit'
 import { Component, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Shop } from './Shop'
@@ -69,7 +78,10 @@ export function SiteCanvas({
   asset,
   remove,
   text,
-}: OverlayActions & {
+  choose,
+  icon,
+  siteEdit,
+}: InlineActions & { remove: (id: string) => void } & {
   store: Store
   mobile: boolean
   selected: string
@@ -81,6 +93,54 @@ export function SiteCanvas({
   const frame = useRef<HTMLIFrameElement>(null)
   const [body, mount] = useState<HTMLElement>()
   const { site } = store
+  const [editing, edit] = useState<CanvasTarget>()
+  const [picked, mark] = useState<Element>()
+  useLayoutEffect(() => {
+    if (!picked) return
+    if (picked.closest('main > section')?.id !== selected) {
+      mark(undefined)
+      return
+    }
+    picked.setAttribute('data-picked', '')
+    return () => picked.removeAttribute('data-picked')
+  }, [picked, selected])
+  function activate(t: CanvasTarget, file?: File) {
+    const { node, field, block } = t
+    const id = block?.id || 'brand'
+    const card = node.closest('[data-card]')
+    mark(card || undefined)
+    choose(id, field)
+    if (field.startsWith('card:') || (!file && card && card !== picked && isImage(field))) return
+    if (field === 'headerIcon') return icon('brand', 'header', file)
+    if (field.startsWith('icon:')) return icon(id, field.slice(5), file)
+    if (isImage(field)) return asset(id, field === 'video' ? 'video' : 'image', file, field)
+    if (file) return
+    if (node.hasAttribute('data-select') && node.getAttribute('aria-pressed') === 'false') {
+      const selector = node as HTMLElement
+      selector.click()
+      return
+    }
+    edit(t)
+  }
+  function header(node: Element) {
+    const el = node.closest('[data-site],[data-edit="headerIcon"]')
+    if (!el) return pick('brand')
+    const field = el.getAttribute('data-site') || 'headerIcon'
+    const row = field.startsWith('menu:') ? site.blocks.find((b) => b.id === field.slice(5)) : undefined
+    activate({ node: el, field: row ? 'menu' : field, block: row })
+  }
+  function save(value: string) {
+    if (!editing) return
+    const { field, block } = editing
+    if (field.startsWith('label:')) siteEdit({ labels: { ...site.labels, [field.slice(6)]: value } })
+    else if (field.startsWith('page:'))
+      siteEdit({
+        pages: site.pages.map((page) => (page.id === field.slice(5) ? { ...page, title: value } : page)),
+      })
+    else if (block && !['phone', 'email', 'address'].includes(field))
+      text(block.id, blockChange(block, field, value))
+    else siteEdit({ [field]: value })
+  }
   useLayoutEffect(() => {
     const box = wrap.current!,
       el = frame.current!
@@ -109,7 +169,7 @@ export function SiteCanvas({
       const tools = target.querySelector('.pf-on-canvas')?.getBoundingClientRect().top ?? top
       win.scrollTo({ top: win.scrollY + Math.min(top, tools) - header - 10, behavior: 'instant' })
     }
-  }, [body, reveal, selected])
+  }, [body, reveal])
   const resetKey = JSON.stringify([
     site.products,
     site.models,
@@ -136,19 +196,34 @@ export function SiteCanvas({
               <Shop
                 store={store}
                 canvas={{
+                  header,
+                  editor: editing && (
+                    <InlineEdit target={editing} save={save} close={() => edit(undefined)} />
+                  ),
                   selected,
-                  pick,
                   insert,
                   overlay: (block, index) => (
-                    <CanvasOverlay
-                      block={block}
-                      index={index}
-                      selected={block.id === selected}
-                      pick={pick}
-                      asset={asset}
-                      remove={remove}
-                      text={text}
-                    />
+                    <>
+                      {picked &&
+                        !editing &&
+                        block.id === selected &&
+                        picked.closest('main > section')?.id === block.id && (
+                          <CardTools card={picked} block={block} activate={activate} />
+                        )}
+                      <CanvasOverlay
+                        block={block}
+                        index={index}
+                        selected={block.id === selected}
+                        pick={(id) => {
+                          mark(undefined)
+                          pick(id)
+                        }}
+                        asset={asset}
+                        remove={remove}
+                        activate={activate}
+                        editing={editing?.block?.id === block.id}
+                      />
+                    </>
                   ),
                 }}
               />
@@ -158,17 +233,17 @@ export function SiteCanvas({
       </div>
       <small>
         {!site.examples
-          ? 'Модели показаны на фото. Проверьте 3D и расчёт цены в предпросмотре.'
+          ? 'Нажмите на текст, фото или иконку для правки. Ссылки и расчёт работают в предпросмотре.'
           : 'В макете показаны примеры. Добавьте свои товары в «Каталог и цены».'}
       </small>
     </div>
   )
 }
 
-type OverlayActions = {
+type OverlayActions = Pick<InlineActions, 'asset'> & {
   remove: (id: string) => void
-  asset: (id: string, kind: 'image' | 'video', file?: File) => void
-  text: (id: string, data: Partial<Pick<Block, 'title' | 'subtitle'>>) => void
+  activate: (target: CanvasTarget, file?: File) => void
+  editing: boolean
 }
 function CanvasOverlay({
   block: b,
@@ -177,7 +252,8 @@ function CanvasOverlay({
   pick,
   asset,
   remove,
-  text,
+  activate,
+  editing,
 }: OverlayActions & {
   block: Block
   index: number
@@ -185,46 +261,23 @@ function CanvasOverlay({
   pick: (id: string) => void
 }) {
   const button = useRef<HTMLButtonElement>(null)
-  const field = useRef<HTMLTextAreaElement>(null)
-  const [editing, edit] = useState<'title' | 'subtitle'>()
+  const hover = useRef<Element | null>(null)
+  function highlightTarget(target?: CanvasTarget) {
+    if (hover.current === target?.node) return
+    hover.current?.removeAttribute('data-hover')
+    hover.current = target?.node || null
+    if (target)
+      target.node.setAttribute(
+        'data-hover',
+        isImage(target.field) || target.field.startsWith('icon:') ? 'image' : 'text',
+      )
+  }
+  function locate(x: number, y: number) {
+    return b.hidden ? undefined : hit(button.current!.parentElement!, x, y, b)
+  }
   const [drag, highlight] = useState(false)
   const hero = !b.showcase && b.kind === 'hero'
   const media = !b.showcase && !b.hidden && !['catalog', 'categories', 'try', 'faq'].includes(b.kind)
-  function find(key: 'title' | 'subtitle') {
-    const section = button.current!.parentElement!
-    return section.querySelector<HTMLElement>(
-      key === 'title' ? 'h1,h2' : '.pf-stack > p,.pitch > p,.bottom .wrap > p,.studio-title > p',
-    )
-  }
-  useLayoutEffect(() => {
-    if (!editing) return
-    const input = field.current!
-    const section = button.current!.parentElement!
-    const label = find(editing)
-    function position() {
-      const r = section.getBoundingClientRect()
-      const rect = label?.getBoundingClientRect()
-      if (label && rect && rect.width) {
-        const css = label.ownerDocument.defaultView!.getComputedStyle(label)
-        Object.assign(input.style, {
-          top: rect.top - r.top + 'px',
-          left: rect.left - r.left + 'px',
-          width: rect.width + 'px',
-          font: css.font,
-          letterSpacing: css.letterSpacing,
-          lineHeight: css.lineHeight,
-          textAlign: css.textAlign,
-          minHeight: rect.height + 'px',
-        })
-      }
-    }
-    const observer = new ResizeObserver(position)
-    observer.observe(section)
-    position()
-    input.focus()
-    input.select()
-    return () => observer.disconnect()
-  }, [editing])
   return (
     <>
       <button
@@ -232,23 +285,23 @@ function CanvasOverlay({
         className="pf-pick-block"
         data-drag={drag}
         aria-label={'Изменить блок ' + (index + 1) + ' · ' + sectionLabels[b.kind]}
-        title={b.hidden ? undefined : 'Дважды нажмите на заголовок или описание, чтобы изменить текст'}
-        onClick={() => pick(b.id)}
-        onDoubleClick={(e) => {
-          if (b.hidden) return
-          for (const key of ['title', 'subtitle'] as const) {
-            const rect = find(key)?.getBoundingClientRect()
-            if (
-              rect &&
-              e.clientY >= rect.top &&
-              e.clientY <= rect.bottom &&
-              e.clientX >= rect.left &&
-              e.clientX <= rect.right
-            ) {
-              edit(key)
-              break
-            }
-          }
+        onPointerMove={(e) => {
+          const target = locate(e.clientX, e.clientY)
+          highlightTarget(target)
+          e.currentTarget.style.cursor =
+            target &&
+            !isImage(target.field) &&
+            !target.field.startsWith('icon:') &&
+            !target.field.startsWith('card:')
+              ? 'text'
+              : 'pointer'
+        }}
+        onPointerLeave={() => highlightTarget()}
+        onClick={(e) => {
+          const target = locate(e.clientX, e.clientY)
+          highlightTarget()
+          if (target) activate(target)
+          else pick(b.id)
         }}
         onDragOver={(e) => {
           e.preventDefault()
@@ -259,6 +312,9 @@ function CanvasOverlay({
           e.preventDefault()
           highlight(false)
           const file = e.dataTransfer.files[0]
+          const t = locate(e.clientX, e.clientY)
+          if (file && t && (t.field.endsWith(':image') || t.field.startsWith('icon:')))
+            return activate(t, file)
           if (media && file) asset(b.id, hero && /\.mp4$/i.test(file.name) ? 'video' : 'image', file)
         }}
       >
@@ -275,7 +331,10 @@ function CanvasOverlay({
               <button
                 aria-label="Изменить заголовок на макете"
                 title="Изменить заголовок"
-                onClick={() => edit('title')}
+                onClick={() => {
+                  const node = button.current?.parentElement?.querySelector('h1,h2')
+                  if (node) activate({ node, block: b, field: 'title' })
+                }}
               >
                 <Pencil />
               </button>
@@ -310,35 +369,6 @@ function CanvasOverlay({
             <Trash2 />
           </button>
         </div>
-      )}
-      {editing && (
-        <textarea
-          ref={field}
-          rows={1}
-          className="pf-inline-copy"
-          aria-label={editing === 'title' ? 'Заголовок на макете' : 'Описание на макете'}
-          maxLength={editing === 'title' ? 160 : 5000}
-          defaultValue={b[editing]}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.currentTarget.value = b[editing]
-              e.currentTarget.blur()
-            }
-            if (
-              e.key === 'Enter' &&
-              (editing === 'title' || !e.shiftKey) &&
-              !e.nativeEvent.isComposing
-            ) {
-              e.preventDefault()
-              e.currentTarget.blur()
-            }
-          }}
-          onBlur={(e) => {
-            const value = e.target.value.trim()
-            if (value !== b[editing]) text(b.id, { [editing]: value })
-            edit(undefined)
-          }}
-        />
       )}
     </>
   )

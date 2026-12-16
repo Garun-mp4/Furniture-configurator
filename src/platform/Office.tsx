@@ -270,7 +270,8 @@ function Workspace({
   const company = data.company
   // Older servers strip unrecognized section fields when saving a draft.
   if (
-    ((!company.blockLayouts || !company.showcaseBlocks) && (tab === 'site' || tab === 'domains')) ||
+    ((!company.blockLayouts || !company.showcaseBlocks || !company.inlineEditing) &&
+      (tab === 'site' || tab === 'domains')) ||
     typeof company.pageLive !== 'boolean'
   )
     return (

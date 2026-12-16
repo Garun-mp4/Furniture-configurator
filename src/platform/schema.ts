@@ -172,11 +172,31 @@ export type SectionKind = keyof typeof sectionLabels
 export const validButtonLink = (v: string) =>
   !v ||
   (/^https:\/\/[^\s]+$/i.test(v) && URL.canParse(v) && !new URL(v).username && !new URL(v).password)
+const graphic = z.object({
+  symbol: z
+    .enum(['box', 'plus', 'arrow', 'next', 'door', 'layout', 'phone', 'chat', 'image', 'check'])
+    .optional(),
+  file: asset.optional(),
+  size: z.int().min(12).max(56).optional(),
+  hidden: z.boolean().optional(),
+})
+export type Graphic = z.infer<typeof graphic>
+const part = z.object({
+  label: text.optional(),
+  description: body.optional(),
+  image: blockImage.optional(),
+  icon: graphic.optional(),
+})
+export type BlockPart = z.infer<typeof part>
 const sectionSchema = z.object({
   id: key,
   kind: z.enum(Object.keys(sectionLabels) as SectionKind[]),
   hidden: z.boolean(),
   showcase: z.boolean().optional(),
+  parts: z
+    .record(z.string().regex(/^[a-zA-Z][\w-]{0,71}$/), part)
+    .refine((rows) => Object.keys(rows).length <= 640)
+    .optional(),
   layout: z.enum(['classic', 'feature', 'compact']).optional(),
   look: z.enum(['plain', 'accent', 'split']),
   align: z.enum(['left', 'center', 'right']).optional(),
@@ -221,6 +241,12 @@ const sectionSchema = z.object({
   link: z.string().max(300).refine(validButtonLink, 'Нужна ссылка HTTPS'),
 })
 export type Block = z.infer<typeof sectionSchema>
+export function partImages(b: Block) {
+  return Object.values(b.parts || {}).flatMap((v) => [v.image || '', v.icon?.file || ''])
+}
+export function changePart(b: Block, key: string, patch: BlockPart): Partial<Block> {
+  return { parts: { ...b.parts, [key]: { ...b.parts?.[key], ...patch } } }
+}
 // Older photo layouts didn't store the template photo. Respect explicit removal
 // and product photos, but don't stretch the catalog's small 3D icon to fill a cover.
 export function withCover(b: Block, products: PublicProduct[]) {
@@ -407,6 +433,7 @@ export const draftSchema = z.object({
     .max(20),
   experiment: z.enum(['off', 'form', 'configurator', 'split']),
   cta: text,
+  headerIcon: graphic.optional(),
   contactCta: z.boolean().optional(),
   chat: messenger,
   secondChat: messenger.optional(),

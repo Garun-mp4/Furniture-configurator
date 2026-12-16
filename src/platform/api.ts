@@ -96,6 +96,7 @@ export type Dash = {
     pageLive: boolean
     blockLayouts: boolean
     showcaseBlocks: boolean
+    inlineEditing: boolean
     timezone: string
     theme: string
     paidUntil: number

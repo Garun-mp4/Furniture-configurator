@@ -1,3 +1,4 @@
+import { ButtonIcon, useContent } from './BlockContent'
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { ArrowUpRight, Rotate3d, DoorOpen, DoorClosed } from 'lucide-react'
 import { trialCabinet, trialRange } from '../core/trial'
@@ -16,6 +17,7 @@ export type TrialProps = {
   design?: boolean
 }
 export default function Trial({ href, price, button, design, id }: TrialProps) {
+  const content = useContent()
   const [width, resize] = useState(initial)
   const [finish, select] = useState<Sample>('ash')
   const [open, toggle] = useState(false)
@@ -91,9 +93,12 @@ export default function Trial({ href, price, button, design, id }: TrialProps) {
         </div>
         {state === 'ready' && (
           <div className="turn-controls">
-            <button onClick={() => toggle(!open)}>
-              {open ? <DoorClosed /> : <DoorOpen />}
-              {open ? 'Закрыть двери' : 'Открыть двери'}
+            <button
+              data-edit={open ? 'part:close:label' : 'part:open:label'}
+              onClick={() => toggle(!open)}
+            >
+              <ButtonIcon slot="doors">{open ? <DoorClosed /> : <DoorOpen />}</ButtonIcon>
+              {open ? content.label('close', 'Закрыть двери') : content.label('open', 'Открыть двери')}
             </button>
             <button
               aria-label="Повернуть шкаф"
@@ -107,7 +112,8 @@ export default function Trial({ href, price, button, design, id }: TrialProps) {
       </div>
       <div className="adjust">
         <label htmlFor={id}>
-          Ширина <strong>{fmt(width)} мм</strong>
+          <span data-edit="part:width:label">{content.label('width', 'Ширина')}</span>{' '}
+          <strong>{fmt(width)} мм</strong>
         </label>
         <div className="width-slider">
           <div style={{ width: (100 * (width - min)) / (max - min) + '%' }} />
@@ -123,7 +129,8 @@ export default function Trial({ href, price, button, design, id }: TrialProps) {
           />
         </div>
         <div className="material-label">
-          Отделка <strong>{finishes[finish]}</strong>
+          <span data-edit="part:finish:label">{content.label('finish', 'Отделка')}</span>{' '}
+          <strong>{finishes[finish]}</strong>
         </div>
         <div className="samples" role="group" aria-label="Отделка шкафа">
           {samples.map((id) => (
@@ -140,16 +147,20 @@ export default function Trial({ href, price, button, design, id }: TrialProps) {
         </div>
         <div className="trial-cost">
           <div>
-            <small>Предварительно</small>
+            <small data-edit="part:estimate:label">{content.label('estimate', 'Предварительно')}</small>
             <output htmlFor={id}>{price ? price(finish, width) : rub(cost(model).total)}</output>
           </div>
           <a
+            data-edit="button"
             className="primary"
             href={href(finish, width)}
             target={price ? undefined : '_blank'}
             rel="noopener noreferrer"
           >
-            {button || 'В конфигуратор'} <ArrowUpRight />
+            {button || 'В конфигуратор'}{' '}
+            <ButtonIcon>
+              <ArrowUpRight />
+            </ButtonIcon>
           </a>
         </div>
       </div>

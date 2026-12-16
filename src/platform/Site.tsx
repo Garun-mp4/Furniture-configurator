@@ -1,3 +1,6 @@
+import { IconDialog, IconField, CardSettings, ExtraLabels } from './ElementSettings'
+import { blockValue, blockChange, type InlineActions } from './InlineEdit'
+import { changePart } from './schema'
 import { prepareShowcase, supported, showcaseNames, type ShowcaseKind } from './showcase'
 import { useRef, useState, type ReactNode } from 'react'
 import {
@@ -48,6 +51,9 @@ import { Publish } from './Setup'
 import { Library, layoutOptions } from './BlockLibrary'
 
 export type Designer = Pick<Workplace, 'path' | 'draft' | 'edit' | 'go'> & {
+  card?: string
+  editingButton?: boolean
+  editIcon?: InlineActions['icon']
   theme: string
   canUpload?: boolean
   libraryDraft?: Workplace['draft']
@@ -62,8 +68,8 @@ export function Site({ w }: { w: Workplace }) {
     <>
       <div className="pf-row between pf-design-note">
         <p>
-          {w.data.company.theme === 'atelier' ? 'Atelier, индивидуальная тема. ' : ''}Дважды нажмите на
-          текст, чтобы изменить его. Фото или видео можно перетащить на обложку.
+          {w.data.company.theme === 'atelier' ? 'Atelier, индивидуальная тема. ' : ''}Нажмите на текст
+          или иконку прямо на макете. Чтобы заменить фото, нажмите на него или перетащите файл.
         </p>
         <div className="pf-row">
           <button disabled={w.busy || !w.data.access.edit} onClick={() => build(true)}>
@@ -116,6 +122,7 @@ function BrandFields({ w }: { w: Designer }) {
             on={(icon) => w.edit({ icon })}
           />
         </div>
+        <IconField w={w} slot="header" label="Иконка в шапке" />
         <Check
           checked={!!d.contactCta}
           on={(contactCta) => w.edit({ contactCta, cta: contactCta ? 'Связаться' : 'Открыть в 3D' })}
@@ -164,7 +171,7 @@ function BrandFields({ w }: { w: Designer }) {
       <Group label="Подвал">
         <Text label="Текст подвала" value={d.footer} on={(footer) => w.edit({ footer })} />
       </Group>
-      <Group label="Подписи кнопок и подсказки">
+      <Group label="Подписи кнопок и подсказки" expanded={w.card === 'labels'}>
         <div className="pf-grid">
           {(Object.keys(defaultLabels) as ShopLabel[]).map((k) => (
             <Field
@@ -308,7 +315,15 @@ export function Design({
   const [pending, confirmBlock] = useState<{ block: Block; position: number; repair?: boolean }>()
   const { w, sample, undo, redo, removed, rebuilt } = useDesignHistory(source)
   const store = useCanvasStore(sample ? { ...w, draft: { ...w.draft, ...sample } } : w)
-  const [asset, request] = useState<{ id: string; kind: 'image' | 'video'; file?: File }>()
+  const [asset, request] = useState<{
+    id: string
+    kind: 'image' | 'video'
+    file?: File
+    field?: string
+  }>()
+  const [graphic, openIcon] = useState<{ id: string; slot: string; file?: File }>()
+  const [selection, mark] = useState<{ id: string; field: string }>()
+  w.editIcon = (id, slot, file) => openIcon({ id, slot, file })
   const [mode, show] = useState('blocks')
   const rows = w.draft.blocks
   const [id, select] = useState(rows.find((b) => !b.hidden)?.id || rows[0]?.id)
@@ -323,9 +338,21 @@ export function Design({
   )
   const current = rows[i]
   const target = rows.find((row) => row.id === asset?.id)
+  const iconBlock = rows.find((row) => row.id === graphic?.id)
+  const field = current?.id === selection?.id ? selection?.field : ''
+  const [type, key] = field?.split(':') || []
+  w.editingButton = type === 'button' || type === 'second'
+  w.card =
+    type === 'part' || type === 'card' || (type === 'icon' && key.startsWith('group'))
+      ? key
+      : type === 'entry'
+        ? 'entry-' + key
+        : undefined
+  if (selection?.field.startsWith('label:')) w.card = 'labels'
   const set = (blocks: Block[]) => w.edit({ blocks })
   const patch = (data: Partial<Block>) => set(rows.map((b) => (b === current ? { ...b, ...data } : b)))
   function focus(next: string) {
+    mark(undefined)
     if (next === 'brand') show('brand')
     else {
       select(next)
@@ -457,9 +484,18 @@ export function Design({
       <div className="pf-stage">
         <SiteCanvas
           store={store}
-          asset={(id, kind, file) => {
+          siteEdit={w.edit}
+          icon={w.editIcon}
+          choose={(id, field) => {
             focus(id)
-            request({ id, kind, file })
+            if (field.startsWith('page:')) show('pages')
+            if (!w.widget && field.startsWith('label:')) show('brand')
+            mark({ id, field })
+          }}
+          asset={(id, kind, file, field) => {
+            focus(id)
+            if (field) mark({ id, field })
+            request({ id, kind, file, field })
           }}
           text={(id, data) => set(rows.map((row) => (row.id === id ? { ...row, ...data } : row)))}
           mobile={mobile}
@@ -543,7 +579,56 @@ export function Design({
           </div>
         </aside>
       </div>
-      {asset && target && (
+      {graphic && (
+        <IconDialog
+          w={w}
+          b={iconBlock}
+          slot={graphic.slot}
+          file={graphic.file}
+          close={() => openIcon(undefined)}
+          apply={(icon) => {
+            if (iconBlock)
+              set(
+                rows.map((row) =>
+                  row === iconBlock ? { ...row, ...changePart(row, graphic.slot, { icon }) } : row,
+                ),
+              )
+            else if (graphic.id === 'brand') w.edit({ headerIcon: icon })
+            openIcon(undefined)
+          }}
+        />
+      )}
+      {asset?.field === 'logo' && (
+        <AssetDialog
+          w={w}
+          kind="image"
+          value={w.draft.logo}
+          label="Логотип"
+          close={() => request(undefined)}
+          remove={() => w.edit({ logo: '' })}
+          on={(logo) => {
+            w.edit({ logo })
+            request(undefined)
+          }}
+        />
+      )}
+      {asset?.field?.endsWith(':image') && target && (
+        <AssetDialog
+          w={w}
+          kind="image"
+          templates
+          label="Фото карточки"
+          file={asset.file}
+          value={blockValue(target, asset.field) || ''}
+          close={() => request(undefined)}
+          remove={() => patch(blockChange(target, asset.field!, ''))}
+          on={(image) => {
+            patch(blockChange(target, asset.field!, image))
+            request(undefined)
+          }}
+        />
+      )}
+      {asset && target && !asset.field?.endsWith(':image') && (
         <AssetDialog
           w={w}
           kind={asset.kind}
@@ -988,6 +1073,7 @@ function Buttons({ w, b, patch }: Settings) {
     )
   return (
     <Group
+      expanded={w.editingButton}
       className="pf-actions-editor"
       label={goods ? 'Карточка товара' : 'Кнопки'}
       hint={goods ? 'Подпись' : visible ? (extra ? 'Две' : 'Одна') : 'Нет'}
@@ -1007,6 +1093,7 @@ function Buttons({ w, b, patch }: Settings) {
       )}
       {(visible || goods) && (
         <>
+          <IconField w={w} b={b} />
           <Field
             label="Подпись кнопки"
             value={b.button}
@@ -1021,6 +1108,7 @@ function Buttons({ w, b, patch }: Settings) {
               )}
               {extra ? (
                 <>
+                  <IconField w={w} b={b} slot="second" label="Иконка второй кнопки" />
                   <Field
                     label="Вторая кнопка"
                     value={extra.label}
@@ -1148,6 +1236,28 @@ function BlockSettings({ w, b, patch, repair }: Settings & { repair: () => void 
         />
         <Layout w={w} b={b} patch={patch} />
       </div>
+      {(b.kind === 'try' || (hero && b.mode === 'interactive')) && (
+        <Group label="Подписи модели">
+          <Field
+            label="Название на сайте"
+            value={b.parts?.model?.label ?? first?.name ?? ''}
+            maxLength={160}
+            on={(label) => patch(changePart(b, 'model', { label }))}
+          />
+          <Field
+            label="Категория на сайте"
+            value={b.parts?.category?.label ?? first?.category ?? ''}
+            maxLength={160}
+            on={(label) => patch(changePart(b, 'category', { label }))}
+          />
+        </Group>
+      )}
+      {['catalog', 'categories'].includes(b.kind) && (
+        <Group label="Тексты и фото карточек" expanded={!!w.card}>
+          <CardSettings key={w.card} b={b} w={w} patch={patch} />
+        </Group>
+      )}
+      {b.kind === 'contacts' && !w.widget && <ContactSettings w={w} />}
       {entries && (
         <Group
           label={
@@ -1160,7 +1270,7 @@ function BlockSettings({ w, b, patch, repair }: Settings & { repair: () => void 
           hint={String(b.entries.length)}
           expanded
         >
-          <Entries w={w} b={b} patch={patch} />
+          <Entries key={w.card} w={w} b={b} patch={patch} />
         </Group>
       )}
       <Colors w={w} b={b} patch={patch} />
@@ -1414,7 +1524,7 @@ function Entries({ w, b, patch }: Settings) {
       .filter((p) => p.status === 'available' && (!room || b.products.includes(p.id)))
       .map((p) => [p.id, p.name + ' · ' + p.sku]),
   )
-  const [active, pick] = useState(0)
+  const [active, pick] = useState(() => (w.card?.startsWith('entry-') ? Number(w.card.slice(6)) : 0))
   return (
     <>
       {room && !b.products.length && (
@@ -1565,6 +1675,21 @@ function Entries({ w, b, patch }: Settings) {
                     on={(description) => edit({ description })}
                   />
                 )}
+                {entry.product && !room && (
+                  <>
+                    <Field
+                      label="Подпись ссылки на товар"
+                      value={
+                        b.parts?.['item-' + entry.product]?.label ??
+                        options[entry.product]?.split(' · ')[0] ??
+                        ''
+                      }
+                      maxLength={160}
+                      on={(label) => patch(changePart(b, 'item-' + entry.product, { label }))}
+                    />
+                    <IconField w={w} b={b} slot={'item-' + entry.product} />
+                  </>
+                )}
                 {b.kind !== 'faq' && (
                   <>
                     {!room && (
@@ -1692,9 +1817,7 @@ function ShowcaseSettings({ w, b, patch, repair }: Settings & { repair: () => vo
             Для своего видео добавьте обычную обложку.
           </small>
         )}
-        {b.kind === 'contacts' && (
-          <button onClick={() => w.go('setup')}>Заполнить контакты компании</button>
-        )}
+
         {!supported(b, w.draft.products) && (
           <>
             <small className="pf-red">Товары или отделки недоступны.</small>
@@ -1715,6 +1838,18 @@ function ShowcaseSettings({ w, b, patch, repair }: Settings & { repair: () => vo
             on={(subtitle) => patch({ subtitle })}
           />
         )}
+        {b.kind === 'contacts' ? (
+          <SiteAsset
+            w={w}
+            kind="image"
+            label="Фото блока"
+            templates
+            value={b.media}
+            on={(media) => patch({ media })}
+          />
+        ) : (
+          <IconField w={w} b={b} />
+        )}
         {b.kind !== 'contacts' && (
           <Field
             label="Подпись кнопки"
@@ -1731,16 +1866,35 @@ function ShowcaseSettings({ w, b, patch, repair }: Settings & { repair: () => vo
           on={(menu) => patch({ menu })}
         />
       </div>
+      {b.kind === 'contacts' && !w.widget && <ContactSettings w={w} />}
+      {b.kind === 'catalog' && (
+        <Group label="Карточки коллекций" expanded>
+          <CardSettings key={w.card} w={w} b={b} patch={patch} />
+        </Group>
+      )}
+      {['hero', 'try'].includes(b.kind) && (
+        <Group label="Другие надписи и иконки">
+          <ExtraLabels w={w} b={b} patch={patch} />
+        </Group>
+      )}
       {b.kind === 'faq' ? (
         <Group label="Вопросы и ответы" expanded>
-          <Entries b={b} w={w} patch={patch} />
+          <Entries key={w.card} b={b} w={w} patch={patch} />
         </Group>
       ) : (
         b.entries.map((e, i) => {
           const change = (data: Partial<typeof e>) =>
             patch({ entries: b.entries.map((v, j) => (i === j ? { ...v, ...data } : v)) })
           return (
-            <Group key={i} label={i + 1 + ' · ' + e.label}>
+            <Group key={i} label={i + 1 + ' · ' + e.label} expanded={w.card === 'entry-' + i}>
+              <SiteAsset
+                w={w}
+                kind="image"
+                templates
+                label="Фото карточки"
+                value={e.image}
+                on={(image) => change({ image })}
+              />
               <Field label="Подпись" maxLength={160} value={e.label} on={(label) => change({ label })} />
               <Text
                 label="Описание"
@@ -1752,5 +1906,32 @@ function ShowcaseSettings({ w, b, patch, repair }: Settings & { repair: () => vo
         })
       )}
     </section>
+  )
+}
+
+function ContactSettings({ w }: { w: Designer }) {
+  return (
+    <Group label="Контакты компании" expanded>
+      <small>Эти данные используются на всём сайте.</small>
+      <Field
+        label="Телефон компании"
+        maxLength={32}
+        value={w.draft.phone}
+        on={(phone) => w.edit({ phone })}
+      />
+      <Field
+        label="Почта компании"
+        maxLength={160}
+        value={w.draft.email}
+        on={(email) => w.edit({ email })}
+      />
+      <Field
+        label="Адрес или часы работы"
+        maxLength={160}
+        value={w.draft.address}
+        on={(address) => w.edit({ address })}
+      />
+      <button onClick={() => w.go('setup')}>Настроить мессенджеры</button>
+    </Group>
   )
 }
