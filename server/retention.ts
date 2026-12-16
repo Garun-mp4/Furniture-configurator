@@ -65,6 +65,14 @@ function oldTransactions(db: DB) {
   return payments.length
 }
 
+// Shared by retention and explicit removal. Include hidden blocks, disabled widgets and past renders.
+export const unreferencedMedia = `instr(c.draft,a.id)=0
+    AND NOT EXISTS(SELECT 1 FROM releases r WHERE r.company=a.company AND instr(r.snapshot,a.id)>0)
+    AND NOT EXISTS(SELECT 1 FROM catalogs p WHERE p.company=a.company AND instr(p.snapshot,a.id)>0)
+    AND NOT EXISTS(SELECT 1 FROM links l WHERE l.company=a.company AND instr(l.target,a.id)>0)
+    AND NOT EXISTS(SELECT 1 FROM orders o WHERE o.company=a.company AND instr(o.files,a.id)>0)
+    AND NOT EXISTS(SELECT 1 FROM deliveries d WHERE d.company=a.company AND instr(d.payload,a.id)>0)`
+
 function oldCatalog(db: DB) {
   // Never discard a release needed by a project or a file needed by any current or historical rendering.
   const before = db.now - 365 * day
@@ -91,12 +99,7 @@ function oldCatalog(db: DB) {
     `SELECT a.id,a.company FROM assets a JOIN companies c ON c.id=a.company
     WHERE (a.archived<? OR (a.created<? AND a.state IN ('failed','cancelled')) OR
       (a.production IS NOT NULL AND NOT EXISTS(SELECT 1 FROM orders o WHERE o.id=a.production AND o.company=a.company)))
-    AND instr(c.draft,a.id)=0
-    AND NOT EXISTS(SELECT 1 FROM releases r WHERE r.company=a.company AND instr(r.snapshot,a.id)>0)
-    AND NOT EXISTS(SELECT 1 FROM catalogs p WHERE p.company=a.company AND instr(p.snapshot,a.id)>0)
-    AND NOT EXISTS(SELECT 1 FROM links l WHERE l.company=a.company AND instr(l.target,a.id)>0)
-    AND NOT EXISTS(SELECT 1 FROM orders o WHERE o.company=a.company AND instr(o.files,a.id)>0)
-    AND NOT EXISTS(SELECT 1 FROM deliveries d WHERE d.company=a.company AND instr(d.payload,a.id)>0)
+    AND ${unreferencedMedia}
     LIMIT 15`,
     db.now - 30 * day,
     db.now - 7 * day,

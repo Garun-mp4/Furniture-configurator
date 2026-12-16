@@ -4,6 +4,7 @@ import sharp from 'sharp'
 import { platform, type Platform } from './platform-fixture'
 import { saleReady, type Shop } from './requests'
 import { identity, MiB, geometry } from '../src/platform/calibration'
+import { newWidget } from '../src/platform/schema'
 import { processAsset } from '../server/assetWorker'
 import {
   asset,
@@ -40,6 +41,7 @@ test('Двоичный GLB, три оси, нормализация, подтв�
   const item = await asset(a, id)
   assert.equal(item.state, 'ready', item.error)
   assert(!item.confirmed)
+  await a.call(a.path + '/assets/' + id, { action: 'delete' }, 409)
   assert.deepEqual(item.meta.size, [1400, 750, 800])
   assert.equal(item.meta.slots.length, 3)
   assert.equal((await media(f, a.path, id, 'web', b)).statusCode, 403)
@@ -206,6 +208,13 @@ test('Фото и видео, чистая веб-версия, диапазон
   await a.call(a.path + '/site', { action: 'publish', revision: 4 })
   assert.equal((await media(f, a.shop, video.id, 'web', undefined, 'bytes=9000000-')).statusCode, 416)
   assert.equal((await media(f, a.shop, video.id)).headers['content-type'], 'video/mp4')
+  Object.assign(hero, { mode: 'photo', poster: '', media: '', frames: [] })
+  await a.call(a.path + '/draft', { draft: a.draft, revision: 4 }, 200, {}, 'PUT')
+  for (const id of [image.id, video.id]) {
+    await a.call(a.path + '/assets/' + id, { action: 'delete' }, 409)
+    await a.call(a.path + '/assets/' + id, { action: 'archive' })
+    assert.equal((await media(f, a.shop, id)).statusCode, 200)
+  }
 })
 
 test('Поворот, привязка, препятствия, настенное крепление, варианты и бюджет комнаты', async () => {
@@ -249,4 +258,33 @@ test('Поворот, привязка, препятствия, настенно
   )
   assert(complexity(Array(6).fill(o), { [id]: { ...meta, triangles: 120000 } }))
   assert(!complexity(Array(5).fill(o), { [id]: { ...meta, triangles: 120000, memory: 80 * MiB } }))
+})
+
+test('Медиатека защищает чужие файлы и скрытые виджеты, очищает фото и видео без связей', async (t) => {
+  const f = await platform()
+  t.after(f.close)
+  const a = await f.company(1),
+    other = await f.company(2)
+  const image = await upload(a, 'sample.jpg', await testPhoto())
+  const path = a.path + '/assets/' + image.id
+  await a.call(path, { action: 'delete' }, 409)
+  await processAsset(f.db)
+  await other.call(other.path + '/assets/' + image.id, { action: 'delete' }, 404)
+  const widget = newWidget(true)
+  widget.enabled = false
+  widget.blocks[1].hidden = true
+  widget.blocks[1].entries[0].image = image.id
+  a.draft.widgets = [widget]
+  await a.call(a.path + '/draft', { draft: a.draft, revision: 2 }, 200, {}, 'PUT')
+  await a.call(path, { action: 'delete' }, 409)
+  await a.call(path, { action: 'archive' }, 409)
+  widget.blocks[1].entries[0].image = ''
+  await a.call(a.path + '/draft', { draft: a.draft, revision: 3 }, 200, {}, 'PUT')
+  await a.call(path, { action: 'delete' })
+  assert.equal((await media(f, a.path, image.id, 'source', a)).statusCode, 404)
+  const video = await upload(a, 'video.mp4', testMovie())
+  await processAsset(f.db)
+  await a.call(a.path + '/assets/' + video.id, { action: 'archive' })
+  await a.call(a.path + '/assets/' + video.id, { action: 'delete' })
+  assert.equal(await asset(a, video.id), undefined)
 })

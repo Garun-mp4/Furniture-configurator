@@ -367,6 +367,7 @@ function WidgetBuilder({
           theme: w.data.company.theme,
           canUpload: w.data.access.upload,
           widget: true,
+          libraryDraft: w.draft,
           draft: { ...w.draft, blocks: widget.blocks },
           edit: (patch) => {
             if (patch.blocks) update({ blocks: patch.blocks })

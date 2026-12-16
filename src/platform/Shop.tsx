@@ -396,7 +396,7 @@ function Goods({ s, b }: { s: Store; b: Block }) {
   )
 }
 function Actions({ s, b, href }: { s: Store; b: Block; href: string }) {
-  const extra = b.second
+  const extra = b.hideButton ? undefined : b.second
   const destination = s.site.blocks.find(
     (x) =>
       !x.hidden &&
@@ -456,7 +456,7 @@ function Hero({ s, p, b }: { s: Store; p: PublicProduct; b: Block }) {
   const video = b.mode === 'video'
   const [mat, select] = useState(b.finish || b.frames[0]?.finish || p.finishes[0])
   const [play, playing] = useState(false)
-  const poster = video ? s.media(b.poster) : b.media ? s.media(b.media) : photo(s, p)
+  const poster = video ? s.media(b.poster) : b.media ? s.media(b.media) : b.noPhoto ? '' : photo(s, p)
   const params = new URLSearchParams({ finish: mat })
   if (b.variant) params.set('variant', b.variant)
   if (b.width) params.set('w', String(b.width))
@@ -633,7 +633,12 @@ function blockStyle(b: Block) {
     '--paper': b.background,
     '--section-bg': b.background,
     '--section-ink': b.foreground,
-    '--shade': b.shade === undefined ? undefined : b.shade / 100,
+    '--shade':
+      b.mode === 'photo' && !b.media && b.noPhoto
+        ? 0
+        : b.shade === undefined
+          ? undefined
+          : b.shade / 100,
     textAlign: b.align,
 
     color: b.foreground,

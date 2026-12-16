@@ -13,6 +13,14 @@ export function useDesignHistory(source: Designer) {
   const w: Designer = {
     ...source,
     preview,
+    forgetAsset(id) {
+      // Only keep the contiguous range of undo/redo actions that cannot restore a removed file.
+      const keep = (steps: Change[]) =>
+        steps.slice(steps.findLastIndex((step) => JSON.stringify(step).includes(id)) + 1)
+      save(keep)
+      store(keep)
+      typing.current = undefined
+    },
     edit(after) {
       const field = document.activeElement
       const time = Date.now()

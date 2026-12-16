@@ -1,0 +1,155 @@
+.pf .pf-crop {
+  display: grid;
+  gap: 12px;
+  font-size: 14px;
+}
+.pf .pf-crop-stage {
+  display: grid;
+  place-items: center;
+  position: relative;
+  padding: 14px;
+  min-height: 180px;
+  overflow: hidden;
+  background: #212630;
+  border-radius: 12px;
+  color: #fff;
+}
+.pf .pf-crop-stage > span {
+  position: absolute;
+}
+.pf .pf-crop-frame {
+  position: relative;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  isolation: isolate;
+}
+.pf .pf-crop-frame:active {
+  cursor: grabbing;
+}
+.pf .pf-crop-frame img {
+  display: block;
+  position: absolute;
+  max-width: none;
+  max-height: none;
+  pointer-events: none;
+}
+.pf .pf-crop-frame:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow:
+    0 0 0 1.5px white,
+    0 0 0 1000px #0e1620b8;
+  background:
+    linear-gradient(
+      to right,
+      transparent 33%,
+      #fff8 33%,
+      #fff8 33.3%,
+      transparent 33.3%,
+      transparent 66.6%,
+      #fff8 66.6%,
+      #fff8 66.9%,
+      transparent 66.9%
+    ),
+    linear-gradient(
+      to bottom,
+      transparent 33%,
+      #fff8 33%,
+      #fff8 33.3%,
+      transparent 33.3%,
+      transparent 66.6%,
+      #fff8 66.6%,
+      #fff8 66.9%,
+      transparent 66.9%
+    );
+}
+.pf .pf-crop-formats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.pf .pf-crop-formats button {
+  flex: auto;
+  padding: 6px;
+  min-height: 34px;
+  border-radius: 7px;
+  font-size: 13px;
+}
+.pf .pf-crop-scale,
+.pf .pf-crop-size {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.pf .pf-crop-scale input[type='range'] {
+  flex: 1;
+  padding: 0;
+  min-height: 32px;
+  accent-color: var(--brand);
+}
+.pf .pf-crop-scale output {
+  min-width: 42px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.pf .pf-crop-size button {
+  padding: 8px;
+  align-self: end;
+}
+.pf .pf-crop small {
+  font-size: 13px;
+}
+.pf .pf-crop-size .pf-field span {
+  font-size: 13px;
+}
+@media (max-width: 480px) {
+  .pf .pf-crop > .pf-row button {
+    flex: auto;
+    font-size: 13px;
+    padding: 6px;
+  }
+}
+
+.pf .pf-crop > .pf-row:last-of-type {
+  position: sticky;
+  bottom: -18px;
+  z-index: 1;
+  background: white;
+  padding: 8px 0;
+  margin-bottom: -8px;
+}
+@media (max-width: 540px) {
+  .pf .pf-modal:has(> .pf-crop) {
+    padding: 12px;
+    max-height: 96svh;
+  }
+  .pf .pf-modal:has(> .pf-crop) > .pf-row:first-child {
+    top: -12px;
+    margin-bottom: 0;
+  }
+  .pf .pf-crop {
+    gap: 8px;
+  }
+  .pf .pf-crop-formats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .pf .pf-crop .pf-crop-formats button {
+    min-height: 32px;
+    padding: 4px;
+  }
+  .pf .pf-crop > .pf-row:last-of-type {
+    bottom: -12px;
+    gap: 4px;
+  }
+  .pf .pf-crop small {
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .pf .pf-crop-stage {
+    padding: 8px;
+    min-height: 140px;
+  }
+}

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Archive, Box, FileUp, Download, Images, RefreshCw, Plus } from 'lucide-react'
+import { ImageCrop } from './ImageCrop'
+import { Crop, Trash2, X, Archive, Box, FileUp, Download, Images, RefreshCw, Plus } from 'lucide-react'
 import { Field, Check, Select, Feedback, Loading, Modal } from './common'
 import { api, date, useQuery, type Workplace } from './api'
 import { limits, MiB } from './calibration'
-import { starter, type Draft } from './schema'
+import { starter, sectionLabels, type Draft } from './schema'
 import type { Asset } from './Media'
 import { CalibrationDialog } from './ModelPreview'
 import './media.css'
@@ -16,7 +17,7 @@ const stages: Record<string, string> = {
   failed: 'Ошибка обработки',
   cancelled: 'Отменено',
 }
-const mb = (n: number) =>
+export const mb = (n: number) =>
   n < 1024
     ? n + ' Б'
     : n < MiB
@@ -50,6 +51,8 @@ export function Upload({
   enabled = true,
   only,
   initialFile,
+  onStage,
+  onBusy,
 }: {
   path: string
   previous?: Asset
@@ -58,7 +61,10 @@ export function Upload({
   enabled?: boolean
   only?: 'image' | 'video'
   initialFile?: File
+  onStage?: (file?: File) => void
+  onBusy?: (busy: boolean) => void
 }) {
+  const [cropping, crop] = useState(false)
   const [rights, accept] = useState(false),
     [file, choose] = useState<File | undefined>(initialFile),
     [error, fail] = useState('')
@@ -83,6 +89,7 @@ export function Upload({
   function pick(f?: File) {
     if (!f || loaded !== undefined || !enabled) return
     choose(f)
+    onStage?.(f)
     accept(false)
     fail('')
   }
@@ -93,6 +100,7 @@ export function Upload({
     request.current = x
     fail('')
     set(0)
+    onBusy?.(true)
     x.open('POST', '/api/' + path + '/assets')
     x.setRequestHeader('content-type', 'application/octet-stream')
     x.setRequestHeader('x-file', encodeURIComponent(file.name))
@@ -122,6 +130,7 @@ export function Upload({
       done(x.response.id)
     }
     x.onloadend = () => {
+      onBusy?.(false)
       request.current = null
     }
     x.send(file)
@@ -214,6 +223,39 @@ export function Upload({
           {file.name} · {mb(file.size)}
         </small>
       )}
+      {only && file && loaded === undefined && (
+        <div className="pf-row between">
+          {only === 'image' && !problem && (
+            <button onClick={() => crop(true)}>
+              <Crop />
+              Обрезать и изменить размер
+            </button>
+          )}
+          <button
+            onClick={() => {
+              choose(undefined)
+              onStage?.()
+              fail('')
+              accept(false)
+              if (input.current) input.current.value = ''
+            }}
+          >
+            <X />
+            Убрать файл
+          </button>
+          {cropping && (
+            <ImageCrop
+              source={file}
+              name={file.name}
+              close={() => crop(false)}
+              apply={(f) => {
+                pick(f)
+                crop(false)
+              }}
+            />
+          )}
+        </div>
+      )}
       {only && problem && <Feedback error={problem} />}
       {(!only || (file && !problem)) && (
         <>
@@ -258,21 +300,33 @@ const replaceInDraft = (draft: Draft, id: string, next: string) => {
     photo: change(p.photo),
     variants: p.variants.map((v) => ({ ...v, asset: change(v.asset) })),
   }))
-  const blocks = draft.blocks.map((b) => ({
-    ...b,
-    media: change(b.media),
-    poster: change(b.poster),
-    entries: b.entries.map((e) => ({ ...e, image: change(e.image) })),
-  }))
+  const replaceBlocks = (rows: Draft['blocks']) =>
+    rows.map((b) => ({
+      ...b,
+      media: change(b.media),
+      poster: change(b.poster),
+      entries: b.entries.map((e) => ({ ...e, image: change(e.image) })),
+    }))
   return {
     products: p,
-    blocks,
+    blocks: replaceBlocks(draft.blocks),
+    widgets: draft.widgets?.map((w) => ({ ...w, blocks: replaceBlocks(w.blocks) })),
     logo: change(draft.logo),
     icon: change(draft.icon),
     cover: change(draft.cover),
   }
 }
-function dependencies(d: Draft, id: string) {
+export function dependencies(d: Draft, id: string) {
+  function blockRefs(rows: Draft['blocks'], area: string) {
+    return rows.flatMap((b, i) => {
+      const label = area + ' · ' + (i + 1) + ' · ' + (b.title || sectionLabels[b.kind])
+      return [
+        ...(b.media === id ? [label] : []),
+        ...(b.poster === id ? [label + ' · постер'] : []),
+        ...b.entries.flatMap((e, n) => (e.image === id ? [label + ' · карточка ' + (n + 1)] : [])),
+      ]
+    })
+  }
   return [
     ...[
       d.logo === id ? 'Логотип' : '',
@@ -282,9 +336,8 @@ function dependencies(d: Draft, id: string) {
     ...d.products
       .filter((p) => p.asset === id || p.photo === id || p.variants.some((v) => v.asset === id))
       .map((p) => 'Товар · ' + (p.name || p.sku)),
-    ...d.blocks
-      .filter((b) => b.media === id || b.poster === id || b.entries.some((e) => e.image === id))
-      .map((b) => 'Секция · ' + (b.title || b.kind)),
+    ...blockRefs(d.blocks, 'Сайт'),
+    ...(d.widgets || []).flatMap((w) => blockRefs(w.blocks, 'Виджет «' + w.name + '»')),
   ]
 }
 export function MediaLibrary({ w }: { w: Workplace }) {
@@ -313,7 +366,7 @@ export function MediaLibrary({ w }: { w: Workplace }) {
   }
   function action(a: Asset, action: string) {
     if (
-      ['archive', 'cancel', 'discard'].includes(action) &&
+      ['archive', 'cancel', 'discard', 'delete'].includes(action) &&
       !confirm(
         (
           {
@@ -321,6 +374,7 @@ export function MediaLibrary({ w }: { w: Workplace }) {
               'Убрать файл в архив? Ранее отправленные проекты и опубликованные версии сохранят доступ.',
             cancel: 'Отменить обработку?',
             discard: 'Удалить запись о неудачной загрузке и файл?',
+            delete: 'Удалить «' + a.name + '» навсегда? Восстановить файл будет нельзя.',
           } as Record<string, string>
         )[action],
       )
@@ -530,10 +584,26 @@ export function MediaLibrary({ w }: { w: Workplace }) {
               <p>В черновике нет привязок к файлу.</p>
             )}
             <small>Предыдущие публикации и заявки сохраняют свою версию на срок хранения.</small>
-            <button disabled={!can} onClick={() => action(row, archived ? 'restore' : 'archive')}>
+            <button
+              disabled={!can || (!archived && refs.length > 0 && row.kind !== 'glb')}
+              onClick={() => action(row, archived ? 'restore' : 'archive')}
+            >
               <Archive />
               {archived ? 'Вернуть из архива' : 'В архив'}
             </button>
+            {row.kind !== 'glb' && can && (
+              <>
+                <button
+                  className="pf-danger"
+                  disabled={!!refs.length}
+                  onClick={() => action(row, 'delete')}
+                >
+                  <Trash2 />
+                  Удалить навсегда
+                </button>
+                {refs.length > 0 && <small>Сначала уберите файл из всех мест в черновике.</small>}
+              </>
+            )}
           </div>
         </Modal>
       )}

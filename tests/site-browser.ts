@@ -1,9 +1,9 @@
 import { embedOnHost } from './widget-fixture'
 import assert from 'node:assert/strict'
 import { processAsset } from '../server/assetWorker'
-import { testPhoto, testMovie } from './media-fixture'
+import { testMovie } from './media-fixture'
 import { chromium } from 'playwright'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { platform, secret } from './platform-fixture'
 const origin = 'http://127.0.0.1:3188',
   root = 'artifacts/saas'
@@ -104,6 +104,9 @@ try {
   await click('По центру')
   await page.locator('.pf-actions-editor summary').click()
   await click('Добавить вторую кнопку')
+  await page.getByLabel('Показать кнопку').uncheck()
+  await page.getByLabel('Показать кнопку').check()
+  assert.equal(await page.getByLabel('Вторая кнопка', { exact: true }).inputValue(), 'Смотреть каталог')
   await shot('editing')
   await page.getByLabel('Акцент', { exact: true }).fill('#653320')
   await page.getByLabel('Выделить вторую кнопку').check()
@@ -125,7 +128,7 @@ try {
     await click('Загрузить и применить')
     assert.equal((await uploaded).status(), 200)
     await processAsset(f.db)
-    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await page.getByRole('dialog').first().waitFor({ state: 'hidden' })
   }
   await canvas
     .locator('[data-kind=hero] .pf-pick-block')
@@ -133,21 +136,74 @@ try {
     .evaluate(
       (el, bytes) => {
         const dataTransfer = new DataTransfer()
-        dataTransfer.items.add(new File([new Uint8Array(bytes)], 'cover.jpg', { type: 'image/jpeg' }))
+        dataTransfer.items.add(new File([new Uint8Array(bytes)], 'cover.webp', { type: 'image/webp' }))
         for (const type of ['dragover', 'drop'])
           el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }))
       },
-      Array.from(await testPhoto()),
+      Array.from(readFileSync('public/interiors/forma-sand.webp')),
     )
   await page
     .getByRole('dialog', { name: 'Фото на обложке' })
-    .getByText(/cover.jpg/)
+    .getByText(/cover.webp/)
     .waitFor()
   await shot('inspector-drop')
+  await click('Обрезать и изменить размер')
+  await click('4:3')
+  await page
+    .getByRole('dialog', { name: 'Обрезка и размер' })
+    .getByRole('button', { name: 'Закрыть' })
+    .click()
   await upload()
   await canvas.locator('.pf-shop-hero img[src*="/media/"]').waitFor()
   await click('Изображение')
-  await click('cover.jpg')
+  await shot('file-grid')
+  await click('cover.webp')
+  await page.locator('.pf-file-preview img').evaluate((el) => (el as HTMLImageElement).decode())
+  await shot('file-menu')
+  const remove = page.getByRole('button', { name: 'Удалить из библиотеки' })
+  assert(await remove.isDisabled())
+  await click('Обрезать и изменить размер')
+  await click('1:1')
+  await page.getByLabel('Масштаб фото').fill('1.5')
+  await page.getByLabel('Ширина, пикс.').fill('210')
+  await page.getByLabel('Ширина, пикс.').press('Enter')
+  assert.equal(await page.getByLabel('Высота, пикс.').inputValue(), '210')
+  const frame = page.locator('.pf-crop-frame')
+  const before = await frame.locator('img').evaluate((el) => el.style.left)
+  await frame.press('ArrowLeft')
+  assert.notEqual(await frame.locator('img').evaluate((el) => el.style.left), before)
+  await shot('crop-edit')
+  await page.setViewportSize({ width: 360, height: 740 })
+  await shot('crop-edit-mobile')
+  await page.setViewportSize({ width: 1440, height: 940 })
+  await click('Применить обрезку')
+  await page.getByText(/cover-crop.webp/).waitFor()
+  await upload()
+  await click('Изображение')
+  await click('cover-crop.webp')
+  await page.getByText(/210 × 210 пикс/).waitFor()
+  await click('Убрать из макета')
+  assert.equal(await canvas.locator('.pf-shop-hero img').count(), 0)
+  await remove.click()
+  await click('Отмена')
+  await remove.click()
+  await click('Удалить навсегда')
+  await page.getByText('Файл удалён.').waitFor()
+  await page.getByRole('button', { name: 'cover-crop.webp' }).waitFor({ state: 'hidden' })
+  assert.equal(
+    f.db.value("SELECT COUNT(*) FROM assets WHERE company=? AND name='cover-crop.webp'", a.id),
+    0,
+  )
+  await click('cover.webp')
+  await click('В архив')
+  await page.getByText(/Файл в архиве/).waitFor()
+  await click('Архив')
+  await click('cover.webp')
+  await click('Вернуть в библиотеку')
+  await page.getByText('Файл снова в библиотеке.').waitFor()
+  await click('cover.webp')
+  await click('Использовать')
+  await canvas.locator('.pf-shop-hero img[src*="/media/"]').waitFor()
   await page.getByLabel('Затемнение фона, %').fill('64')
   assert.equal(
     await canvas
@@ -157,6 +213,14 @@ try {
     '0.64',
   )
   await shot('inspector-photo')
+  const link = page.getByLabel('Внешняя ссылка для кнопки')
+  await link.fill('example.com/order')
+  await link.press('Enter')
+  assert.equal(await link.inputValue(), 'https://example.com/order')
+  await link.fill('http://')
+  await link.press('Escape')
+  assert.equal(await link.inputValue(), 'https://example.com/order')
+  await link.fill('')
   await click('Видео')
   await click('Видео MP4')
   await page
@@ -164,10 +228,35 @@ try {
     .setInputFiles({ name: 'cover.mp4', mimeType: 'video/mp4', buffer: testMovie() })
   await upload()
   await canvas.locator('.pf-shop-hero video').waitFor()
+  await click('Видео MP4')
+  await click('cover.mp4')
+  await page.locator('.pf-file-preview video').waitFor()
+  await click('Убрать из макета')
+  assert(await remove.isEnabled())
+  await click('Использовать')
+  await canvas.locator('.pf-shop-hero video').waitFor()
+  await click('Выбрать кадр из видео')
+  await click('Взять этот кадр')
+  await page.getByText(/poster-.*jpg/).waitFor()
+  await upload()
+  await page.getByText('Отделки в ролике', { exact: false }).first().click()
+  await click('Добавить кадр')
+  await click('Добавить кадр')
+  assert.equal(await page.getByLabel('Время, с').first().inputValue(), '0')
+  await page.getByRole('button', { name: 'Убрать кадр' }).first().click()
+  assert.equal(await page.getByLabel('Время, с').first().inputValue(), '0')
+  await click('Убрать кадр')
   await canvas.getByRole('button', { name: 'Добавить после блока 1' }).click()
   await click('Частые вопросы')
   await page.getByLabel('Вопрос', { exact: true }).fill('Как сделать заказ?')
   await page.getByLabel('Ответ', { exact: true }).fill('Сохраните проект и отправьте его на расчёт.')
+  await click('Копировать карточку')
+  await page.getByLabel('Вопрос', { exact: true }).fill('Есть ли доставка?')
+  await page.getByRole('button', { name: 'Поднять карточку' }).last().click()
+  assert.equal(await page.getByLabel('Вопрос', { exact: true }).inputValue(), 'Есть ли доставка?')
+  await page.getByRole('button', { name: 'Опустить карточку' }).first().click()
+  await page.getByRole('button', { name: 'Удалить карточку' }).last().click()
+  assert.equal(await page.getByLabel('Вопрос', { exact: true }).inputValue(), 'Как сделать заказ?')
   await page.getByText('Черновик сохранён').waitFor()
   assert.notEqual((await a.site()).blocks[0].title, 'Мебель для вашего дома')
   await shot('site-builder')

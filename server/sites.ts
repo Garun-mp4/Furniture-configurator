@@ -49,6 +49,7 @@ export function storefrontDraft(site: Draft): Draft {
       .filter((b) => !b.hidden)
       .map((b) => ({
         ...b,
+        ...(b.hideButton ? { second: undefined, link: '', outline: false } : {}),
         entries: b.entries.filter((e) => e.label || e.image || e.product || e.description),
       }))
       .filter((b) => {

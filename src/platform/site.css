@@ -827,3 +827,148 @@
 .pf .pf-entry > .pf-stack {
   padding: 8px 4px 4px;
 }
+
+.pf .pf-picker {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.pf .pf-picker small {
+  display: block;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #596372;
+  margin-top: 3px;
+}
+.pf .pf-picker :is(button, .pf-btn) {
+  min-height: 38px;
+  border-radius: 9px;
+  padding: 8px 11px;
+  font-size: 13px;
+}
+.pf .pf-picker .pf-picker-tools button {
+  border: 0;
+  min-height: 32px;
+  padding: 6px;
+  gap: 6px;
+}
+.pf .pf-picker-tools > .pf-row {
+  gap: 4px;
+}
+.pf .pf-picker .pf-assets-grid button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22px;
+  gap: 6px;
+  align-items: center;
+  text-align: left;
+}
+.pf .pf-assets-grid img {
+  grid-column: 1/-1;
+}
+.pf .pf-assets-grid button svg:last-child {
+  position: static;
+  background: none;
+  color: #536278;
+  padding: 0;
+  width: 20px;
+}
+.pf .pf-picker .pf-assets-grid button > span {
+  min-width: 0;
+}
+.pf .pf-file-preview {
+  background: #f1f3f6;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 10px;
+}
+.pf .pf-file-preview :is(video, img) {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: min(33vh, 290px);
+  object-fit: contain;
+}
+.pf .pf-picker .pf-file-actions {
+  gap: 6px;
+}
+.pf .pf-picker .pf-file-actions :is(a, button) {
+  flex: auto;
+  gap: 6px;
+}
+.pf .pf-picker .pf-file-actions button.pf-danger:enabled:hover {
+  border-color: #bf4242;
+  background: #fff2f2;
+}
+.pf .pf-picker .pf-usage,
+.pf .pf-picker .pf-delete-file,
+.pf .pf-asset-note {
+  border-radius: 10px;
+  background: #f4f6f9;
+  padding: 12px;
+  font-size: 13px;
+}
+.pf .pf-picker .pf-delete-file {
+  display: grid;
+  gap: 10px;
+  background: #fff1f1;
+  color: #722426;
+}
+.pf .pf-picker .pf-delete-file button.pf-danger {
+  background: #bb2634;
+  color: white;
+  border: 0;
+}
+.pf .pf-picker .pf-usage ul {
+  margin: 5px 0;
+  padding-left: 18px;
+  max-height: 120px;
+  overflow: auto;
+}
+.pf .pf-asset-note {
+  background: #e7f6ef;
+  color: #135b40;
+}
+.pf .pf-picker .pf-drop > :not(input) {
+  pointer-events: none;
+}
+@media (max-width: 480px) {
+  .pf .pf-assets-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pf .pf-picker .pf-file-actions :is(a, button) {
+    min-height: 42px;
+  }
+}
+
+.pf .pf-file-preview {
+  max-height: min(33vh, 290px);
+  width: 100%;
+}
+.pf .pf-file-preview img {
+  height: 100%;
+}
+.pf .pf-properties .pf-entry > .pf-row > button {
+  min-width: 28px;
+  min-height: 32px;
+}
+.pf .pf-properties .pf-entry > .pf-row > button:first-child {
+  min-width: 0;
+}
+.pf .pf-properties .pf-marker-map button {
+  width: 32px;
+  min-height: 32px;
+  border-radius: 50%;
+}
+.pf .pf-marker-map {
+  margin: 14px;
+}
+.pf .pf-marker-map button[aria-pressed='true'] {
+  background: var(--brand);
+  color: white;
+}
+.pf .pf-properties .pf-fold-body .pf-field input[type='search'] {
+  padding-left: 38px;
+}
+.pf .pf-properties .pf-fold-body .pf-field input:disabled {
+  opacity: 0.65;
+}

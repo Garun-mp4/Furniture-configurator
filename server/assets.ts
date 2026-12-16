@@ -6,6 +6,7 @@ import { day, hour, uid } from './config'
 import { access } from './access'
 import { assetUsage } from './assetWorker'
 import type { Kind } from './assetTypes'
+import { unreferencedMedia } from './retention'
 import { activeAssets } from './sites'
 import { release, type Snapshot } from './pricing'
 import { storefront } from './http'
@@ -25,7 +26,7 @@ const path = '/api/team/:company'
 const turn = z.int().min(0).max(3)
 const measured = z.int().min(5).max(12000)
 export const assetInput = z.object({
-  action: z.enum(['retry', 'cancel', 'discard', 'archive', 'restore', 'confirm']),
+  action: z.enum(['retry', 'cancel', 'discard', 'archive', 'restore', 'confirm', 'delete']),
   calibration: z
     .object({
       rot: z.tuple([turn, turn, turn]),
@@ -209,12 +210,36 @@ export function assetAction(
     ensure(state === 'failed' || state === 'cancelled', 'Готовый файл можно убрать в архив.', 409)
     db.run('DELETE FROM assets WHERE company=? AND id=?', c.id, id)
   }
+  if (d.action === 'delete') {
+    ensure(
+      !production && kind !== 'glb' && state === 'ready',
+      'Можно удалить только готовое фото или видео из медиатеки компании.',
+      409,
+    )
+    ensure(
+      !db.one('SELECT 1 FROM legal_holds WHERE company=? AND expires>?', c.id, db.now),
+      'Удаление временно ограничено для этой компании.',
+      423,
+    )
+    ensure(
+      db.one(
+        `SELECT 1 FROM assets a JOIN companies c ON c.id=a.company
+        WHERE a.company=? AND a.id=? AND ${unreferencedMedia}`,
+        c.id,
+        id,
+      ),
+      'Файл нужен черновику, публикации, версии каталога, ссылке или заказу. Замените его в черновике и уберите в архив, чтобы сохранить доступ в старых версиях.',
+      409,
+    )
+    db.run('UPDATE assets SET previous=NULL WHERE company=? AND previous=?', c.id, id)
+    db.run('DELETE FROM assets WHERE company=? AND id=?', c.id, id)
+  }
   if (d.action === 'archive' || d.action === 'restore') {
     ensure(state === 'ready', 'Дождитесь обработки файла', 409)
     if (d.action === 'archive')
       ensure(
-        !activeAssets(decode<Draft>(c.draft)).has(id),
-        'Сначала замените файл в активных товарах или секциях черновика.',
+        kind === 'glb' ? !activeAssets(decode<Draft>(c.draft)).has(id) : !c.draft.includes(id),
+        'Сначала замените файл в товарах, виджетах или секциях черновика.',
         409,
       )
     db.run(

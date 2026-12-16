@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import {
   ArrowDown,
   ArrowUp,
@@ -40,7 +40,7 @@ import { finishes, uid, type Finish } from '../core/model'
 import { type Workplace } from './api'
 import { SiteCanvas } from './SiteCanvas'
 import { Field, Check, Select, Text, Modal } from './common'
-import { SiteAsset, AssetDialog } from './SiteAsset'
+import { SiteAsset, AssetDialog, VideoPoster } from './SiteAsset'
 import { InspectorColor } from './InspectorColor'
 import { useDesignHistory } from './useDesignHistory'
 import {
@@ -48,6 +48,7 @@ import {
   contrast,
   defaultLabels,
   sectionLabels,
+  validButtonLink,
   type Block,
   type SectionKind,
   type ShopLabel,
@@ -59,6 +60,9 @@ import './site.css'
 export type Designer = Pick<Workplace, 'path' | 'draft' | 'edit' | 'go'> & {
   theme: string
   canUpload?: boolean
+  libraryDraft?: Workplace['draft']
+  flush?: Workplace['flush']
+  forgetAsset?: (id: string) => void
   widget?: boolean
   preview?: (data?: Partial<Designer['draft']>) => void
 }
@@ -227,6 +231,30 @@ function Pages({ w }: { w: Designer }) {
                   <ArrowUp />
                 </button>
                 <button
+                  disabled={i === d.pages.length - 1}
+                  aria-label="Опустить страницу"
+                  title="Опустить страницу"
+                  onClick={() => w.edit({ pages: move(d.pages, i, i + 1) })}
+                >
+                  <ArrowDown />
+                </button>
+                <button
+                  disabled={d.pages.length >= 30}
+                  aria-label="Копировать страницу"
+                  title="Копировать страницу"
+                  onClick={() => {
+                    const pages = d.pages.slice()
+                    pages.splice(i + 1, 0, {
+                      ...page,
+                      id: uid(),
+                      title: (page.title + ' · копия').slice(0, 160),
+                    })
+                    w.edit({ pages })
+                  }}
+                >
+                  <Copy />
+                </button>
+                <button
                   aria-label="Удалить страницу"
                   onClick={() => {
                     if (confirm('Убрать страницу из следующей версии?'))
@@ -243,6 +271,9 @@ function Pages({ w }: { w: Designer }) {
                 on={(body) => patch({ body })}
                 maxLength={30000}
               />
+              {(!page.title.trim() || !page.body.trim()) && (
+                <small className="pf-red">Для публикации заполните заголовок и текст страницы.</small>
+              )}
               <small>/page/{page.id}</small>
             </div>
           )
@@ -542,13 +573,20 @@ export function Design({ w: source }: { w: Designer }) {
                 ? 'Фото на обложке'
                 : 'Изображение'
           }
-          value={asset.kind === 'image' && target.mode === 'video' ? target.poster : target.media}
+          value={(asset.kind === 'video') === (target.mode === 'video') ? target.media : ''}
+          remove={() =>
+            set(rows.map((row) => (row === target ? { ...row, ...setMedia(row, '') } : row)))
+          }
           close={() => request(undefined)}
           on={(media) => {
             const mode = asset.kind === 'video' ? 'video' : 'photo'
             const next = target.kind === 'hero' ? switchMode(target, mode) : {}
             if (media !== target.media || next.mode)
-              set(rows.map((row) => (row === target ? { ...row, ...next, media, frames: [] } : row)))
+              set(
+                rows.map((row) =>
+                  row === target ? { ...row, ...next, media, noPhoto: undefined, frames: [] } : row,
+                ),
+              )
             request(undefined)
           }}
         />
@@ -651,12 +689,18 @@ function switchMode(b: Block, mode: Block['mode']): Partial<Block> {
   if (b.mode === mode) return {}
   return {
     mode,
+    noPhoto: undefined,
     media: mode === 'photo' ? b.poster : '',
     frames: [],
     poster: mode === 'video' && b.mode === 'photo' ? b.media : '',
     link: mode === 'interactive' ? '' : b.link,
     foreground: b.mode === 'interactive' || mode === 'interactive' ? undefined : b.foreground,
   }
+}
+function setMedia(b: Block, media: string): Partial<Block> {
+  if (b.kind !== 'hero') return { media }
+  if (b.mode === 'video') return { media, frames: [] }
+  return { media, noPhoto: media ? undefined : true }
 }
 function Layout({ w, b, patch }: Settings) {
   const hero = b.kind === 'hero'
@@ -750,12 +794,18 @@ function Layout({ w, b, patch }: Settings) {
           label={video ? 'Видео MP4' : b.kind === 'rooms' ? 'Фото комнаты' : 'Изображение'}
           value={b.media}
           on={(media) => {
-            if (media !== b.media) patch({ media, ...(video ? { frames: [] } : {}) })
+            if (media !== b.media) patch(setMedia(b, media))
           }}
         />
       )}
+      {hero && b.mode === 'photo' && !b.media && (
+        <Check checked={!b.noPhoto} on={(v) => patch({ noPhoto: !v })}>
+          Показывать фото товара
+        </Check>
+      )}
       {video && (
         <>
+          {!b.media && <small>Выберите видео или переключите обложку на «Фото».</small>}
           <SiteAsset
             w={w}
             kind="image"
@@ -763,10 +813,19 @@ function Layout({ w, b, patch }: Settings) {
             value={b.poster}
             on={(poster) => patch({ poster })}
           />
+          {b.media && w.canUpload !== false && (
+            <VideoPoster
+              key={b.media}
+              w={w}
+              video={b.media}
+              value={b.poster}
+              on={(poster) => patch({ poster })}
+            />
+          )}
           {!b.poster && <small>Выберите фото для тех, у кого видео не запускается автоматически.</small>}
         </>
       )}
-      {hero && !model && (
+      {hero && !model && !(b.mode === 'photo' && !b.media && b.noPhoto) && (
         <label className="pf-shade">
           Затемнение
           <input
@@ -784,7 +843,9 @@ function Layout({ w, b, patch }: Settings) {
   )
 }
 function Colors({ w, b, patch }: Settings) {
-  const photo = b.kind === 'hero' && b.mode !== 'interactive'
+  const cover = b.kind === 'hero' && b.mode !== 'interactive'
+  const plain = cover && b.mode === 'photo' && !b.media && b.noPhoto
+  const photo = cover && !plain
   const d = w.draft
   // Match the default 93% paper tint applied to the hero and inset sections in shop.css.
   const tint =
@@ -806,8 +867,8 @@ function Colors({ w, b, patch }: Settings) {
         .join('')
     : d.paper
   const values = {
-    background: b.background || background,
-    foreground: b.foreground || (photo ? '#ffffff' : d.ink),
+    background: b.background || (plain ? '#211b16' : background),
+    foreground: b.foreground || (cover ? '#ffffff' : d.ink),
     accent: b.accent || d.accent,
   }
   const keys = ['background', 'foreground', 'accent'] as const
@@ -844,11 +905,59 @@ function Colors({ w, b, patch }: Settings) {
     </Group>
   )
 }
+function ButtonLink({ value, on }: { value: string; on: (url: string) => void }) {
+  const [pending, type] = useState<string>()
+  function commit(text: string) {
+    const trimmed = text.trim()
+    const url = /^[^/:?#\s]+\.[^/:?#\s]+(?:[/?#]|$)/.test(trimmed) ? 'https://' + trimmed : trimmed
+    if (!validButtonLink(url) || url.length > 300) return
+    if (url !== value) on(url)
+    type(undefined)
+  }
+  return (
+    <>
+      <Field
+        type="url"
+        label="Внешняя ссылка для кнопки"
+        maxLength={300}
+        value={pending ?? value}
+        on={(text) => {
+          if (validButtonLink(text)) {
+            on(text)
+            type(undefined)
+          } else type(text)
+        }}
+        onBlur={() => {
+          if (pending !== undefined) commit(pending)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') type(undefined)
+          if (e.key === 'Enter') e.currentTarget.blur()
+        }}
+        placeholder="https://…"
+        help="Оставьте пустой, чтобы открыть конфигуратор."
+      />
+      {pending !== undefined && (
+        <small className="pf-red">
+          Ссылка пока не сохранена. Укажите адрес с https:// или нажмите Esc для отмены.
+        </small>
+      )}
+    </>
+  )
+}
 function Buttons({ w, b, patch }: Settings) {
   const goods = ['catalog', 'categories'].includes(b.kind)
   const automatic = goods || ['hero', 'try', 'form', 'rooms', 'atelier'].includes(b.kind)
   const visible = !b.hideButton && (automatic || !!b.button || b.hideButton === false)
   const extra = b.second
+  const destinationMissing =
+    extra &&
+    (extra.target === 'contacts' || extra.target === 'catalog') &&
+    !w.draft.blocks.some(
+      (row) =>
+        !row.hidden &&
+        (row.kind === extra.target || (extra.target === 'catalog' && row.kind === 'categories')),
+    )
   return (
     <Group
       className="pf-actions-editor"
@@ -862,7 +971,6 @@ function Buttons({ w, b, patch }: Settings) {
             patch({
               hideButton: !v,
               button: v && !automatic && !b.button ? w.draft.cta : b.button,
-              ...(!v ? { second: undefined, outline: false, link: '' } : {}),
             })
           }
         >
@@ -881,15 +989,7 @@ function Buttons({ w, b, patch }: Settings) {
           {!goods && (
             <>
               {b.kind !== 'try' && !(b.kind === 'hero' && b.mode === 'interactive') && (
-                <Field
-                  type="url"
-                  label="Внешняя ссылка для кнопки"
-                  maxLength={300}
-                  value={b.link}
-                  on={(link) => patch({ link })}
-                  placeholder="https://…"
-                  help="Оставьте пустой, чтобы открыть конфигуратор."
-                />
+                <ButtonLink value={b.link} on={(link) => patch({ link })} />
               )}
               {extra ? (
                 <>
@@ -911,7 +1011,17 @@ function Buttons({ w, b, patch }: Settings) {
                       phone: 'Позвонить',
                     }}
                   />
-                  <button onClick={() => patch({ second: undefined })}>Убрать вторую кнопку</button>
+                  {!extra.label.trim() && <small className="pf-red">Подпишите вторую кнопку.</small>}
+                  {destinationMissing && (
+                    <small className="pf-red">
+                      {extra.target === 'contacts'
+                        ? 'Добавьте блок контактов или смените действие.'
+                        : 'Добавьте блок каталога или смените действие.'}
+                    </small>
+                  )}
+                  <button onClick={() => patch({ second: undefined, outline: false })}>
+                    Убрать вторую кнопку
+                  </button>
                 </>
               ) : (
                 <button
@@ -943,8 +1053,20 @@ function Buttons({ w, b, patch }: Settings) {
   )
 }
 
+function frameTime(b: Block, video: HTMLVideoElement | null) {
+  const last = b.frames.at(-1)!.time
+  const next = video && video.currentTime > last + 0.01 ? video.currentTime : last + 1
+  const end = video?.duration && Number.isFinite(video.duration) ? video.duration : 600
+  return Math.max(0, Math.floor(Math.min(end - 0.01, next) * 100) / 100)
+}
 function BlockSettings({ w, b, patch }: Settings) {
   const products = w.draft.products.filter((p) => p.status === 'available')
+  const [query, filter] = useState('')
+  const shown = products.filter((p) =>
+    (p.name + ' ' + p.sku).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+  )
+  const clip = useRef<HTMLVideoElement>(null)
+  const [duration, readDuration] = useState<number>(0)
   const hero = b.kind === 'hero',
     interactive = b.kind === 'try' || hero
   const many = ['catalog', 'categories', 'rooms'].includes(b.kind)
@@ -1043,8 +1165,19 @@ function BlockSettings({ w, b, patch }: Settings) {
                   Убрать недоступный товар {id.slice(0, 8)}
                 </button>
               ))}
+            {b.kind !== 'rooms' && !!b.products.length && (
+              <button onClick={() => patch({ products: [] })}>Показать весь каталог</button>
+            )}
+            {(products.length > 5 || query) && (
+              <Field type="search" label="Название или артикул" value={query} on={filter} />
+            )}
+            {!shown.length && (
+              <small>
+                {query ? 'По этому запросу нет товаров.' : 'В каталоге пока нет доступных товаров.'}
+              </small>
+            )}
             <div className="pf-stack">
-              {products.map((p) => (
+              {shown.map((p) => (
                 <Check
                   key={p.id}
                   checked={b.products.includes(p.id)}
@@ -1149,13 +1282,17 @@ function BlockSettings({ w, b, patch }: Settings) {
         <Group label="Отделки в ролике" hint={String(b.frames.length)}>
           <p>
             Оставьте пустым для обычного ролика. Для демонстрации материалов укажите время каждого
-            перехода по возрастанию. Первый кадр начинается с нуля.
+            перехода по возрастанию. Первый кадр начинается с нуля. Для следующего остановите ролик в
+            нужный момент и нажмите «Добавить кадр».
           </p>
           {b.media && (
             <video
               controls
               playsInline
               muted
+              ref={clip}
+              onLoadedMetadata={(e) => readDuration(e.currentTarget.duration)}
+              onEmptied={() => readDuration(0)}
               preload="metadata"
               style={{ width: '100%' }}
               src={'/api/' + w.path + '/media/' + b.media + '/web'}
@@ -1172,7 +1309,8 @@ function BlockSettings({ w, b, patch }: Settings) {
                   min={0}
                   step=".01"
                   value={f.time}
-                  on={(v) => set({ time: +v })}
+                  disabled={i === 0}
+                  on={(v) => set({ time: Math.min(600, Math.max(0, +v)) })}
                 />
                 <Select<Finish>
                   label="Материал в кадре"
@@ -1182,22 +1320,40 @@ function BlockSettings({ w, b, patch }: Settings) {
                 />
                 <button
                   aria-label="Убрать кадр"
-                  onClick={() => patch({ frames: b.frames.filter((r) => r !== f) })}
+                  onClick={() =>
+                    patch({
+                      frames: b.frames.filter((r) => r !== f).map((r, j) => (j ? r : { ...r, time: 0 })),
+                    })
+                  }
                 >
                   <Trash2 />
                 </button>
               </div>
             )
           })}
+          {b.frames.some(
+            (f, i) => (i > 0 && f.time <= b.frames[i - 1].time) || (duration > 0 && f.time >= duration),
+          ) && (
+            <small className="pf-red">
+              Укажите время по возрастанию в пределах ролика
+              {duration > 0 ? ' (' + duration.toFixed(2) + ' с)' : ''}.
+            </small>
+          )}
           <button
-            disabled={b.frames.length >= 20 || !!variant?.finish}
+            disabled={
+              !b.media ||
+              b.frames.length >= 20 ||
+              !!variant?.finish ||
+              !first.finishes.length ||
+              (duration > 0 && b.frames.length > 0 && b.frames.at(-1)!.time + 0.01 >= duration)
+            }
             onClick={() =>
               patch({
                 finish: undefined,
                 frames: [
                   ...b.frames,
                   {
-                    time: b.frames.length ? b.frames.at(-1)!.time + 1 : 0,
+                    time: b.frames.length ? frameTime(b, clip.current) : 0,
                     finish: first.finishes[b.frames.length % first.finishes.length],
                   },
                 ],
@@ -1222,6 +1378,9 @@ function Entries({ w, b, patch }: Settings) {
   const [active, pick] = useState(0)
   return (
     <>
+      {room && !b.products.length && (
+        <small>Выберите изделия в разделе «Состав комнаты», чтобы связать их с метками.</small>
+      )}
       {room && b.media && (
         <>
           <p>
@@ -1269,7 +1428,8 @@ function Entries({ w, b, patch }: Settings) {
                 <ChevronDown />
                 <span>
                   {room ? 'Метка ' : ''}
-                  {i + 1} · {entry.label || (room ? 'Выберите товар' : 'Без названия')}
+                  {i + 1} ·{' '}
+                  {entry.label || options[entry.product] || (room ? 'Выберите товар' : 'Без названия')}
                 </span>
               </button>
               <button
@@ -1283,10 +1443,37 @@ function Entries({ w, b, patch }: Settings) {
                 <ArrowUp />
               </button>
               <button
+                aria-label="Опустить карточку"
+                title="Опустить карточку"
+                disabled={i === b.entries.length - 1}
+                onClick={() => {
+                  patch({ entries: move(b.entries, i, i + 1) })
+                  pick(i + 1)
+                }}
+              >
+                <ArrowDown />
+              </button>
+              <button
+                aria-label="Копировать карточку"
+                title="Копировать карточку"
+                disabled={b.entries.length >= 50}
+                onClick={() => {
+                  const entries = b.entries.slice()
+                  entries.splice(i + 1, 0, {
+                    ...entry,
+                    ...(room ? { x: entry.x > 85 ? entry.x - 10 : entry.x + 10 } : {}),
+                  })
+                  patch({ entries })
+                  pick(i + 1)
+                }}
+              >
+                <Copy />
+              </button>
+              <button
                 aria-label="Удалить карточку"
                 onClick={() => {
                   patch({ entries: b.entries.filter((r) => r !== entry) })
-                  pick(0)
+                  pick(Math.max(0, Math.min(i, b.entries.length - 2)))
                 }}
               >
                 <Trash2 />
@@ -1294,6 +1481,18 @@ function Entries({ w, b, patch }: Settings) {
             </div>
             {active === i && (
               <div className="pf-stack">
+                {b.kind === 'gallery' && (!entry.image || !entry.product) && (
+                  <small className="pf-red">
+                    Для работы в галерее нужны фотография и связанный товар.
+                  </small>
+                )}
+                {room && (!entry.product || !options[entry.product] || !b.media) && (
+                  <small className="pf-red">Добавьте фото комнаты и выберите товар из её состава.</small>
+                )}
+                {['faq', 'reviews'].includes(b.kind) &&
+                  (!entry.label.trim() || !entry.description.trim()) && (
+                    <small className="pf-red">Для публикации заполните оба текстовых поля.</small>
+                  )}
                 <Field
                   label={b.kind === 'faq' ? 'Вопрос' : b.kind === 'reviews' ? 'Автор' : 'Подпись'}
                   value={entry.label}
@@ -1310,7 +1509,7 @@ function Entries({ w, b, patch }: Settings) {
                         max={100}
                         label={axis === 'x' ? 'Слева, %' : 'Сверху, %'}
                         value={entry[axis]}
-                        on={(v) => edit({ [axis]: +v })}
+                        on={(v) => edit({ [axis]: Math.max(0, Math.min(100, +v)) })}
                       />
                     ))}
                   </div>

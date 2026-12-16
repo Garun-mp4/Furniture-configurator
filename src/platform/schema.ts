@@ -157,6 +157,9 @@ export const sectionLabels = {
   atelier: 'Авторская коллекция',
 }
 export type SectionKind = keyof typeof sectionLabels
+export const validButtonLink = (v: string) =>
+  !v ||
+  (/^https:\/\/[^\s]+$/i.test(v) && URL.canParse(v) && !new URL(v).username && !new URL(v).password)
 const sectionSchema = z.object({
   id: key,
   kind: z.enum(Object.keys(sectionLabels) as SectionKind[]),
@@ -183,6 +186,7 @@ const sectionSchema = z.object({
   media: asset,
   poster: asset,
   mode: z.enum(['photo', 'video', 'interactive']),
+  noPhoto: z.boolean().optional(),
   products: z.array(key).max(150),
   entries: z
     .array(
@@ -200,18 +204,7 @@ const sectionSchema = z.object({
   width: z.int().min(0).max(15000),
   finish: finish.optional(),
   variant: key.optional(),
-  link: z
-    .string()
-    .max(300)
-    .refine(
-      (v) =>
-        !v ||
-        (/^https:\/\/[^\s]+$/i.test(v) &&
-          URL.canParse(v) &&
-          !new URL(v).username &&
-          !new URL(v).password),
-      'Нужна ссылка HTTPS',
-    ),
+  link: z.string().max(300).refine(validButtonLink, 'Нужна ссылка HTTPS'),
 })
 export type Block = z.infer<typeof sectionSchema>
 export function block(kind: SectionKind): Block {
