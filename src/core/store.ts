@@ -59,6 +59,7 @@ type State = {
   dims: boolean
   magnet: boolean
   quality: Quality
+  recommending: boolean
   dialog: Dialog
   past: Project[]
   future: Project[]
@@ -130,6 +131,7 @@ export const useStore = create<State>(() => ({
   dims: false,
   magnet: true,
   quality: 'Авто',
+  recommending: false,
   dialog: '',
   past: [],
   future: [],

@@ -25,6 +25,11 @@ try {
     await p.goto('http://127.0.0.1:4252/configurator/?profile')
     const btn = (name) => p.getByRole('button', { name, exact: true }).first()
     const click = (name) => btn(name).click()
+    const auto = btn('Рекомендуемое')
+    const recommend = async () => {
+      await auto.click()
+      await p.locator('.light-auto[aria-busy=false][aria-pressed=true]:enabled').waitFor()
+    }
     const snap = async (name) =>
       p.screenshot({ path: 'artifacts/' + name + (mobile ? '-mobile' : '') + '.png' })
     await click('Пропустить')
@@ -32,7 +37,32 @@ try {
     const outside = p.getByRole('combobox', { name: 'За окном' })
     assert.equal(await outside.inputValue(), 'brooklyn')
     assert.equal(await outside.locator('option').count(), 5)
-    for (const view of ['lake', 'forest', 'night', 'brooklyn']) {
+    // Hold the first calculation open. The rest of the panel must respond,
+    // and a manual change must supersede the outstanding recommendation.
+    const loader = '**/recommend.worker-*.js'
+    await p.route(
+      loader,
+      (route) =>
+        route.fulfill({
+          contentType: 'text/javascript',
+          body: 'self.onmessage = () => {}',
+        }),
+      { times: 1 },
+    )
+    await auto.click()
+    await p.locator('.light-auto[aria-busy=true]:disabled').waitFor()
+    assert.equal(await auto.innerText(), 'Подбираем свет…')
+    assert.equal(
+      await auto.locator('svg').evaluate((el) => getComputedStyle(el).animationName),
+      mobile ? 'none' : 'lighting-spin',
+    )
+    await snap('light-loading')
+    await p.getByLabel('Тип светильника').selectOption('spot')
+    assert.equal(await auto.getAttribute('aria-busy'), 'true')
+    await outside.selectOption('lake')
+    assert(await auto.isEnabled())
+    assert.equal(await outside.inputValue(), 'lake')
+    for (const view of ['forest', 'night', 'brooklyn']) {
       await outside.selectOption(view)
       await p.waitForFunction(
         (name) =>
@@ -42,9 +72,29 @@ try {
       )
       assert.equal(await outside.inputValue(), view)
     }
-    await click('Рекомендуемое')
-    await p.locator('.light-map').waitFor()
+    // Warm up the idle refinement pass, then check the expensive path:
+    // going from one default fixture to a group must reuse GPU programs.
     await p.waitForTimeout(500)
+    const canvas = p.locator('.stage canvas').first()
+    const frames = await canvas.evaluate((el) => {
+      const gl = el.getContext('webgl2')
+      const link = gl.linkProgram
+      gl.links = 0
+      gl.linkProgram = function (program) {
+        this.links++
+        return link.call(this, program)
+      }
+      return el.stats().frames
+    })
+    await recommend()
+    const result = await canvas.evaluate((el) => {
+      const gl = el.getContext('webgl2')
+      delete gl.linkProgram
+      return { frames: el.stats().frames, links: gl.links }
+    })
+    assert(result.frames > frames)
+    assert.equal(result.links, 0)
+    assert((await p.locator('.light-map g').count()) >= 2)
     await snap('light')
     const map = p.locator('.light-map g').first()
     await map.scrollIntoViewIfNeeded()
@@ -56,14 +106,14 @@ try {
     await p.mouse.move(lamp.x + lamp.width / 2 + 8, lamp.y + lamp.height / 2, { steps: 5 })
     await p.mouse.up()
     assert.notEqual(await xy(), before)
-    await click('Рекомендуемое')
+    await recommend()
     await click('Вечер')
     const contrast = p.getByRole('slider', { name: 'Контраст света', exact: true })
     await contrast.press('Home')
     await contrast.press('ArrowRight')
     await p.getByRole('slider', { name: 'Температура', exact: true }).press('ArrowRight')
     const value = await p.getByRole('slider', { name: 'Температура', exact: true }).inputValue()
-    await click('Рекомендуемое')
+    await recommend()
     await click('Мой свет')
     assert.equal(await contrast.inputValue(), '1')
     assert.equal(await p.getByRole('slider', { name: 'Температура', exact: true }).inputValue(), value)
@@ -73,7 +123,7 @@ try {
     await p.getByTitle('Дублировать светильник').click()
     await p.getByTitle('Удалить светильник').click()
     await p.locator('.lighting').getByRole('combobox').first().selectOption('city')
-    await click('Рекомендуемое')
+    await recommend()
     const recommended = Number(await contrast.inputValue())
     assert(recommended >= 49 && recommended < 75)
     if (mobile) await click('Вид сверху')

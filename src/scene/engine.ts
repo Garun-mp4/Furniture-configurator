@@ -179,12 +179,12 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
     const s = get(),
       lvl = quality()
     app.lights.apply(s.p, lvl)
-    sun.castShadow = lvl > 0 && app.lights.daylightShadows
     gl.shadowMap.autoUpdate = false
     if (sun.shadow.mapSize.x !== [512, 1024, 1536, 2048][lvl]) {
       sun.shadow.mapSize.setScalar([512, 1024, 1536, 2048][lvl])
       sun.shadow.map?.dispose()
       sun.shadow.map = null
+      sun.shadow.needsUpdate = true
       scene.traverse((o) => {
         if (o instanceof T.Mesh) o.material.needsUpdate = true
       })
@@ -376,10 +376,9 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
     }
     if (s.p.room !== prev.p.room) roomDirty = true
     if (s.p.lighting !== prev.p.lighting && s.p.room === prev.p.room && s.p.items === prev.p.items) {
+      const hadSun = sun.shadow.autoUpdate
       app.lights.apply(s.p, quality())
-      const shadow = quality() > 0 && app.lights.daylightShadows
-      if (!shadow || sun.castShadow !== shadow) gl.shadowMap.needsUpdate = true
-      sun.castShadow = shadow
+      if (!sun.shadow.autoUpdate || !hadSun) gl.shadowMap.needsUpdate = true
       invalidate()
     }
     if (s.edit !== prev.edit) {
@@ -530,7 +529,6 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
     // of the current editor (including the top-down plan).
     const filmLevel = quality() >= 2 ? 3 : 1
     app.lights.apply(p, filmLevel)
-    sun.castShadow = app.lights.daylightShadows
     gl.shadowMap.needsUpdate = true
     const stage: Stage = {
       camera,

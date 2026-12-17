@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react'
 import {
   Sparkles,
+  LoaderCircle,
   Copy,
   Trash2,
   Plus,
@@ -14,6 +15,7 @@ import {
 import { useStore, get, commit, begin, finish, note } from '../core/store'
 import { type Lighting, type Lamp, type Point } from '../core/model'
 import { addLamp, fits, lighting, preset, windows } from '../core/lighting'
+import { recommend } from '../core/recommend'
 import { extent, edge, at } from '../core/outline'
 import { footprint } from '../core/placement'
 import './lighting.css'
@@ -63,6 +65,7 @@ function Range({
 }
 export function LightingPanel() {
   const p = useStore((s) => s.p)
+  const recommending = useStore((s) => s.recommending)
   const light = lighting(p),
     { lamps } = light,
     r = p.room,
@@ -95,7 +98,8 @@ export function LightingPanel() {
     remember(mode === 'auto' ? (light.mode === 'auto' ? previous : light) : undefined)
     select(0)
     warn('')
-    save(preset(p, mode))
+    if (mode === 'auto') recommend()
+    else save(preset(p, mode))
   }
   const radius = Math.max(box.w, box.d) * 0.052
   const sun = windows(r).length > 0
@@ -107,9 +111,16 @@ export function LightingPanel() {
   }
   return (
     <div className="lighting">
-      <button className="light-auto" aria-pressed={light.mode === 'auto'} onClick={() => apply('auto')}>
-        <Sparkles />
-        Рекомендуемое
+      <button
+        className="light-auto"
+        aria-label="Рекомендуемое"
+        aria-pressed={light.mode === 'auto'}
+        aria-busy={recommending}
+        disabled={recommending}
+        onClick={() => apply('auto')}
+      >
+        {recommending ? <LoaderCircle aria-hidden /> : <Sparkles aria-hidden />}
+        {recommending ? 'Подбираем свет…' : 'Рекомендуемое'}
       </button>
       {previous && light.mode === 'auto' && (
         <button

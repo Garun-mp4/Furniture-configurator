@@ -141,6 +141,7 @@ try {
   assert.equal(await button('Добавить в комнату').count(), 0)
   await button('Свет').click()
   await button('Рекомендуемое').click()
+  await mobile.locator('.light-auto[aria-busy=false][aria-pressed=true]').waitFor()
   await mobile.locator('.light-map').waitFor()
   await button('Сохранить проект').click()
   await mobile.locator('.tour button[title="Воспроизвести"]:enabled').waitFor()

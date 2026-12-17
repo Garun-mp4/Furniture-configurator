@@ -143,7 +143,10 @@ export function illumination(
     sky.color.copy(tint(light.kelvin)).lerp(new T.Color(detailed ? 0xfff3e7 : 0xe4eeff), day)
     sky.groundColor.copy(sky.color).multiply(bounceTint(r))
     sky.intensity = 0.22 + 1.04 * diffuseDay + 0.85 * ambience
-    // Keep the number of shader permutations bounded. Excess lamps share nearby slots.
+    // Three.js bakes the light and shadow counts into every material program.
+    // Reserve room for all three auto lights (two on low). Retain any extra
+    // slots that were needed for a manual setup until quality drops.
+    // Excess lamps share nearby slots, unused slots emit no light.
     const clusters = on.slice(0, limit).map((l) => ({ ...l, color: tint(l.kelvin) }))
     for (const lamp of on.slice(limit)) {
       const cost = (a: Lamp) => Math.hypot(a.x - lamp.x, a.z - lamp.z, a.y - lamp.y)
@@ -156,17 +159,22 @@ export function illumination(
       a.power += lamp.power
     }
     clusters.sort((a, b) => b.power - a.power)
-    while (local.length > clusters.length) {
+    const capacity = Math.min(limit, Math.max(3, clusters.length, local.length))
+    while (local.length > capacity) {
       const l = local.pop()!
       scene.remove(l, l.target)
       l.dispose()
     }
+    while (local.length < capacity) {
+      const l = new T.SpotLight()
+      scene.add(l, l.target)
+      local.push(l)
+    }
+    for (let i = clusters.length; i < local.length; i++) {
+      local[i].intensity = 0
+      local[i].distance = 1
+    }
     clusters.forEach((lamp, i) => {
-      if (!local[i]) {
-        const l = new T.SpotLight()
-        scene.add(l, l.target)
-        local.push(l)
-      }
       const l = local[i],
         d = direction(lamp.angle),
         spot = lamp.kind === 'spot'
@@ -184,17 +192,21 @@ export function illumination(
       l.angle = spot ? 0.59 : 1.4
       l.penumbra = spot ? 0.64 : 0.42
       l.distance = lamp.kind === 'lamp' ? 3400 : 8700
-      // At dusk the key shadow switches to the strongest group instead of the sun.
-      const shadow = level > 0 && day < 0.15 && strength > 0 && i === 0
-      l.castShadow = shadow
-      if (shadow) {
-        l.shadow.mapSize.setScalar(1024)
-        l.shadow.camera.near = 55
-        l.shadow.normalBias = 3
-        l.shadow.bias = -0.00015
-        l.shadow.radius = 4
-      }
     })
+    // Initialise both depth textures once. Only the active one tracks edits.
+    const keyLamp = local[0]
+    keyLamp.shadow.mapSize.setScalar(1024)
+    keyLamp.shadow.camera.near = 55
+    keyLamp.shadow.normalBias = 3
+    keyLamp.shadow.bias = -0.00015
+    keyLamp.shadow.radius = 4
+    sun.castShadow = keyLamp.castShadow = level > 0
+    sun.shadow.autoUpdate = day >= 0.15
+    keyLamp.shadow.autoUpdate = day < 0.15 && keyLamp.intensity > 0
+    for (const { shadow } of [sun, keyLamp]) {
+      shadow.intensity = shadow.autoUpdate ? 1 : 0
+      shadow.needsUpdate = !shadow.map
+    }
   }
   return {
     apply,
@@ -202,9 +214,6 @@ export function illumination(
     indirect,
     views,
     fixtures,
-    get daylightShadows() {
-      return day >= 0.15
-    },
     get daylight() {
       return day
     },
