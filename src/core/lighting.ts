@@ -1,4 +1,4 @@
-import { type Project, type Lamp, type Lighting, type Room, type Point, clamp } from './model'
+import { type Project, type Lamp, type Lighting, type Room, type Point, clamp, finishes } from './model'
 import {
   edges,
   edge,
@@ -127,6 +127,22 @@ export function targets(p: Project) {
       return { ...offset(o, normal, o.d / 2 + 30), y: o.y + o.h * 0.58, normal, o }
     })
 }
+// The renderer sums lamp powers for both direct and bounce light. Share the
+// standard 85% ceiling lamp between a key and softer fills, even at low quality.
+const shares = [[], [85], [56, 29], [48, 23, 14]]
+
+function roomPower(room: Room, daylight: number, hasWindow: boolean) {
+  const hex = room.wallColor || finishes[room.wall][1]
+  const rgb = parseInt(hex.slice(1), 16)
+  // Bounded corrections in slider units. Dark walls return less fill, and a
+  // high ceiling puts the key further away. Don't compensate for black furniture.
+  const tone = (0.213 * (rgb >> 16) + 0.715 * ((rgb >> 8) & 255) + 0.072 * (rgb & 255)) / 255
+  const bounce = clamp((0.82 - tone) * 18, -3, 11)
+  const height = clamp((room.h - 2750) / 100, -5, 9)
+  const base = hasWindow ? 38 + clamp((0.45 - daylight) * 26, -8, 12) : 89
+  return Math.round(clamp(base + bounce + height, 24, 100))
+}
+
 export function schemes(p: Project) {
   const { room } = p,
     box = extent(room.vertices),
@@ -158,6 +174,8 @@ export function schemes(p: Project) {
       0,
     ),
   )
+  const power = roomPower(room, day.reduce((a, b) => a + b, 0) / Math.max(1, day.length), !!win.length)
+  const kelvin = win.length ? 4200 : 3600
   return places
     .map((_, i) => {
       const selected = [
@@ -170,28 +188,29 @@ export function schemes(p: Project) {
         mode: 'auto',
         outside: p.lighting?.outside ?? 'forest',
         daylight: win.length ? 84 : 0,
-        power: win.length ? 48 : 89,
-        kelvin: win.length ? 4200 : 3400,
-        lamps: selected.map((l) => ({ ...l, kelvin: win.length ? 4200 : 3400 })),
+        contrast: win.length ? 75 : 55,
+        power,
+        kelvin,
+        lamps: selected.map((l, j) => ({ ...l, kelvin, power: shares[selected.length][j] })),
       }
       const scores = goals.map((g, j) => {
         let sum = day[j],
           side = 0
-        for (const l of selected) {
+        for (const l of light.lamps) {
           if (!clear(p, l, g, 0, g.o)) continue
           const incidence = dot(g.normal, diff(l, g)) / Math.max(1, dist(l, g))
           const strength =
-            ((light.power / 100) * (0.4 + 0.6 * Math.max(0, incidence)) * 2600000) /
+            ((light.power / 100) * (l.power / 100) * (0.4 + 0.6 * Math.max(0, incidence)) * 2600000) /
             Math.max(900000, dist(l, g) ** 2 + (g.y - l.y) ** 2)
           sum += strength
           side += strength * Math.max(0, 1 - Math.abs(incidence - 0.63) * 2)
         }
-        return 1 - Math.abs(0.72 - sum) + 0.24 * Math.min(0.5, side) - Math.max(0, sum - 1)
+        return 1 - Math.abs(0.62 - sum) + 0.5 * Math.min(0.4, side) - Math.max(0, sum - 0.92)
       })
       const score =
         scores.reduce((a, b) => a + b, 0) / Math.max(1, scores.length) +
         0.45 * Math.min(1, ...scores) -
-        selected.length * 0.035
+        selected.length * 0.008
       return { light, score }
     })
     .sort((a, b) => b.score - a.score)
@@ -218,19 +237,14 @@ export function lighting(p: Project): Lighting {
 }
 export function preset(p: Project, mode: Lighting['mode']): Lighting {
   const cur = lighting(p)
-  const { daylight, power, kelvin, lamps, outside } = cur
-  const manual = cur.mode === 'manual' ? { daylight, power, kelvin, lamps, outside } : cur.manual
-  if (mode === 'manual') return { ...cur, ...manual, manual: undefined, mode }
+  const { version, mode: currentMode, manual: saved, ...settings } = cur
+  const { outside } = settings
+  const manual = currentMode === 'manual' ? settings : saved
+  if (mode === 'manual') return { version, mode, ...(manual ?? settings) }
   const best = schemes(
     mode === 'day' && outside === 'night' ? { ...p, lighting: { ...cur, outside: 'city' } } : p,
   )[0].light
-  if (mode === 'auto')
-    return {
-      ...best,
-      manual,
-      daylight: outside === 'night' ? 0 : best.daylight,
-      power: outside === 'night' ? 85 : best.power,
-    }
+  if (mode === 'auto') return { ...best, manual }
   const temperature = mode === 'day' ? 5000 : 2750
   return {
     ...best,

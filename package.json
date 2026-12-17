@@ -18,7 +18,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "tsx --test tests/*.test.ts",
-    "check": "node tests/browser.mjs && node tests/extended.mjs && node tests/layout.mjs && node tests/handoff.mjs && node tests/guide.mjs && node tests/mobile.mjs && node tests/catalog.mjs"
+    "check": "node tests/browser.mjs && node tests/extended.mjs && node tests/layout.mjs && node tests/handoff.mjs && node tests/guide.mjs && node tests/mobile.mjs && node tests/catalog.mjs",
+    "study:lights:2": "node scripts/light-round.mjs"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",

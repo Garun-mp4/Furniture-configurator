@@ -45,10 +45,14 @@ try {
     assert.notEqual(await xy(), before)
     await click('Рекомендуемое')
     await click('Вечер')
+    const contrast = p.getByRole('slider', { name: 'Контраст света', exact: true })
+    await contrast.press('Home')
+    await contrast.press('ArrowRight')
     await p.getByRole('slider', { name: 'Температура', exact: true }).press('ArrowRight')
     const value = await p.getByRole('slider', { name: 'Температура', exact: true }).inputValue()
     await click('Рекомендуемое')
     await click('Мой свет')
+    assert.equal(await contrast.inputValue(), '1')
     assert.equal(await p.getByRole('slider', { name: 'Температура', exact: true }).inputValue(), value)
     await p.getByLabel('Тип светильника').selectOption('spot')
     await p.locator('.lighting').getByRole('button', { name: 'Добавить', exact: true }).click()
@@ -80,6 +84,7 @@ try {
       new TextDecoder().decode(zip[Object.keys(zip).find((n) => n.endsWith('.json'))]),
     )
     assert.equal(project.lighting.mode, 'auto')
+    assert.equal(project.lighting.contrast, 75)
     assert.equal(project.lighting.outside, 'city')
     if (!mobile) {
       await click('Скачать видео')

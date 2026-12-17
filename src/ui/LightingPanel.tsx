@@ -144,6 +144,11 @@ export function LightingPanel() {
         <>
           <Range label="Яркость ламп" value={light.power} update={(power) => edit({ power })} />
           <Range
+            label="Контраст света"
+            value={light.contrast ?? 0}
+            update={(contrast) => edit({ contrast })}
+          />
+          <Range
             label="Температура"
             min={2200}
             max={7000}

@@ -92,6 +92,8 @@ export function illumination(
       win = windows(r),
       key = win[0]
     day = key ? light.daylight * 0.01 : 0
+    // Redistribute fill into directional light. Zero preserves existing projects.
+    const contrast = (light.contrast ?? 0) / 100
     active = light.outside
     if (key) load(active)
     const span = Math.hypot(r.w, r.d, r.h) * 0.56
@@ -137,10 +139,10 @@ export function illumination(
       area.lookAt(key.x + normal.x, key.y, key.z + normal.z)
       area.width = key.w
       area.height = key.h
-      area.intensity = 1.65 * day
+      area.intensity = 1.65 * day * (1 + contrast)
     }
     updateArea()
-    sun.intensity = day * 2.15
+    sun.intensity = day * 2.15 * (1 + contrast)
     sun.color.set(0xfff1dc)
     const lamps = light.lamps.filter((l) => fits(p, l))
     indicators.forEach((v) => (v.group.visible = v.stem.visible = false))
@@ -148,11 +150,13 @@ export function illumination(
     const on = lamps.filter((l) => l.enabled && l.power)
     const limit = [2, 3, 4, 6][level]
     const strength = light.power / 100
-    const ambience = Math.min(1, on.reduce((s, l) => s + l.power / 100, 0) * strength * 0.75)
-    scene.environmentIntensity = 0.055 + 0.32 * day + 0.24 * ambience
+    const ambience =
+      Math.min(1, on.reduce((s, l) => s + l.power / 100, 0) * strength * 0.75) * (1 - 0.48 * contrast)
+    const diffuseDay = day * (1 - 0.085 * contrast)
+    scene.environmentIntensity = 0.055 + 0.32 * diffuseDay + 0.24 * ambience
     sky.color.copy(tint(light.kelvin)).lerp(new T.Color(0xe4eeff), day)
     sky.groundColor.copy(sky.color).multiply(new T.Color(0xe5ccbb))
-    sky.intensity = 0.22 + 1.04 * day + 0.85 * ambience
+    sky.intensity = 0.22 + 1.04 * diffuseDay + 0.85 * ambience
     // Keep the number of shader permutations bounded. Excess lamps share nearby slots.
     const clusters = on.slice(0, limit).map((l) => ({ ...l, color: tint(l.kelvin) }))
     for (const lamp of on.slice(limit)) {
@@ -188,7 +192,8 @@ export function illumination(
       )
       l.color.copy(lamp.color)
       l.intensity = candela(
-        ((spot ? 6 : lamp.kind === 'lamp' ? 1.1 : 4.7) * strength * lamp.power) / 100,
+        ((spot ? 6 : lamp.kind === 'lamp' ? 1.1 : 4.7) * strength * lamp.power * (1 + 3 * contrast)) /
+          100,
       )
       l.angle = spot ? 0.59 : 1.4
       l.penumbra = spot ? 0.64 : 0.42

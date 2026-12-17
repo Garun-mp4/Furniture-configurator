@@ -162,6 +162,7 @@ const lampSchema = z.object({
 export type Lamp = z.infer<typeof lampSchema>
 const setupSchema = z.object({
   daylight: percent,
+  contrast: percent.optional(),
   power: percent,
   kelvin,
   lamps: z.array(lampSchema).max(12),

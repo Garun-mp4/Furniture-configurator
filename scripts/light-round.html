@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Forma · Сравнение света · 2</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        background: #f5f5f7;
+        color: #1d1d1f;
+        font:
+          16px/1.45 -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          sans-serif;
+        text-align: center;
+        margin: auto;
+        max-width: 1760px;
+        padding: clamp(16px, 4vh, 48px) 3vw;
+      }
+      h1 {
+        font-size: clamp(25px, 3vw, 44px);
+        line-height: 1.08;
+        letter-spacing: -0.04em;
+        margin: 22px auto 10px;
+      }
+      p {
+        margin: 8px 0;
+        color: #57575e;
+      }
+      header,
+      footer,
+      .actions {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 14px;
+      }
+      header {
+        color: #595960;
+        font-size: 14px;
+        font-weight: 500;
+      }
+      progress {
+        width: clamp(75px, 16vw, 230px);
+        height: 6px;
+        border: none;
+        border-radius: 4px;
+        overflow: hidden;
+        background: #d9d9df;
+        accent-color: #0071e3;
+      }
+      progress::-webkit-progress-bar {
+        background: #d9d9df;
+      }
+      progress::-webkit-progress-value {
+        background: #0071e3;
+        border-radius: 4px;
+      }
+      button {
+        color: #0066c6;
+        background: white;
+        font: inherit;
+        font-weight: 500;
+        border: 0;
+        border-radius: 24px;
+        padding: 11px 20px;
+        cursor: pointer;
+        min-height: 44px;
+      }
+      button:focus-visible {
+        outline: 3px solid #0071e3;
+        outline-offset: 3px;
+      }
+      button:disabled {
+        opacity: 0.42;
+        cursor: default;
+      }
+      section {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+        margin: 26px 0 20px;
+      }
+      .choice {
+        padding: 9px 9px 13px;
+        border-radius: 20px;
+        box-shadow: 0 3px 15px #1d1d1f07;
+      }
+      img {
+        display: block;
+        width: 100%;
+        aspect-ratio: 16/9;
+        border-radius: 13px;
+        margin: 0 auto 10px;
+      }
+      @media (hover: hover) {
+        button:hover:enabled {
+          box-shadow: 0 0 0 2px #0071e3;
+        }
+      }
+      .plain {
+        background: transparent;
+      }
+      .primary,
+      button[aria-pressed='true'] {
+        background: #0071e3;
+        color: white;
+      }
+      footer {
+        flex-wrap: wrap;
+      }
+      dialog {
+        background: #f5f5f7;
+        border: 0;
+        padding: 14px;
+        border-radius: 22px;
+        width: min(96vw, 1280px);
+        max-width: 96vw;
+        color: inherit;
+      }
+      dialog img {
+        max-height: 73vh;
+        object-fit: contain;
+      }
+      dialog::backdrop {
+        background: #0009;
+      }
+      #end {
+        margin: 14vh auto 20px;
+      }
+      #end p {
+        margin-bottom: 26px;
+      }
+      @media (max-width: 740px) and (orientation: portrait) {
+        section {
+          grid-template-columns: 1fr;
+          margin: 12px auto;
+          gap: 10px;
+          max-width: 55vh;
+        }
+        .choice {
+          padding: 6px 6px 8px;
+        }
+        img {
+          margin-bottom: 4px;
+        }
+        body {
+          font-size: 14px;
+          padding-top: 16px;
+        }
+        h1 {
+          margin-top: 14px;
+        }
+        header,
+        footer,
+        .actions {
+          gap: 6px;
+        }
+        button {
+          padding: 9px 13px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong>Forma · Свет 02</strong><progress value="0" aria-label="Прогресс"></progress
+      ><span aria-live="polite" id="counter"></span>
+    </header>
+    <main>
+      <h1>Где мебель выглядит естественнее?</h1>
+      <p>Выбери кадр или отметь, что разницы нет.</p>
+      <section>
+        <button class="choice"><img alt="" />Вариант А</button>
+        <button class="choice"><img alt="" />Вариант Б</button>
+      </section>
+    </main>
+    <div id="end" hidden>
+      <h1>Спасибо за оценки</h1>
+      <p>Скачай файл, чтобы сравнить результаты двух раундов.</p>
+      <button class="primary" id="save">Сохранить оценки</button>
+    </div>
+    <footer>
+      <button class="plain" id="back">Назад</button>
+      <button id="tie">Одинаково</button>
+      <button class="plain" id="zoom">Увеличить</button>
+    </footer>
+    <dialog aria-label="Сравнить крупно">
+      <img alt="" />
+      <div class="actions">
+        <button id="a">Вариант А</button><button id="b">Вариант Б</button
+        ><button class="plain" id="close">Закрыть</button>
+      </div>
+    </dialog>
+    <script type="application/json" id="data">
+      /*DATA*/
+    </script>
+    <script>
+      const el = (selector) => document.querySelector(selector)
+      const { id, images } = JSON.parse(el('#data').textContent)
+      const key = 'forma-light-2-' + id
+      const total = images.length
+      const choices = [...document.querySelectorAll('.choice')]
+      const dialog = el('dialog')
+      let votes = [],
+        order = images.map(() => (Math.random() < 0.5 ? 0 : 1))
+      try {
+        const prev = JSON.parse(localStorage.getItem(key))
+        if (
+          prev &&
+          prev.order.length === total &&
+          prev.order.every((v) => v === 0 || v === 1) &&
+          prev.votes.length <= total &&
+          prev.votes.every((v) => [-1, 0, 1].includes(v))
+        ) {
+          votes = prev.votes
+          order = prev.order
+        }
+      } catch {}
+      function show() {
+        const i = votes.length,
+          done = i === total
+        try {
+          localStorage.setItem(key, JSON.stringify({ order, votes }))
+        } catch {}
+        el('progress').max = total
+        el('progress').value = i
+        el('#counter').textContent = (done ? total : i + 1) + ' из ' + total
+        el('#end').hidden = !done
+        el('main').hidden = el('#zoom').hidden = el('#tie').hidden = done
+        el('#back').disabled = !i
+        if (!done) choices.forEach((b, k) => (b.querySelector('img').src = images[i][order[i] ^ k]))
+      }
+      function choose(k) {
+        if (votes.length >= total || dialog.open) return
+        votes.push(k === 2 ? 0 : order[votes.length] ^ k ? 1 : -1)
+        show()
+      }
+      choices.forEach(
+        (b, k) =>
+          (b.onclick = (e) => {
+            if (e.detail <= 1) choose(k)
+          }),
+      )
+      el('#tie').onclick = (e) => {
+        if (e.detail <= 1) choose(2)
+      }
+      el('#back').onclick = () => {
+        votes.pop()
+        show()
+      }
+      function enlarge(k) {
+        el('dialog img').src = choices[k].querySelector('img').src
+        el('#a').setAttribute('aria-pressed', String(!k))
+        el('#b').setAttribute('aria-pressed', String(!!k))
+      }
+      el('#zoom').onclick = () => {
+        enlarge(0)
+        dialog.showModal()
+      }
+      el('#a').onclick = () => enlarge(0)
+      el('#b').onclick = () => enlarge(1)
+      el('#close').onclick = () => dialog.close()
+      document.addEventListener('keydown', (e) => {
+        if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return
+        if (dialog.open) {
+          if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') enlarge(Number(e.key === 'ArrowRight'))
+        } else if (['1', '2', '0'].includes(e.key)) choose({ 1: 0, 2: 1, 0: 2 }[e.key])
+      })
+      el('#save').onclick = () => {
+        const a = document.createElement('a')
+        a.href = URL.createObjectURL(
+          new Blob([JSON.stringify({ round: 2, id, votes, order })], { type: 'application/json' }),
+        )
+        a.download = 'votes-round-2.json'
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(a.href), 10000)
+      }
+      show()
+    </script>
+  </body>
+</html>
