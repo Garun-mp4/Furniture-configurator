@@ -61,6 +61,8 @@ try {
     await p.getByTitle('Удалить светильник').click()
     await p.locator('.lighting').getByRole('combobox').first().selectOption('city')
     await click('Рекомендуемое')
+    const recommended = Number(await contrast.inputValue())
+    assert(recommended >= 49 && recommended < 75)
     if (mobile) await click('Вид сверху')
     const start = Date.now()
     await click('Сохранить проект')
@@ -84,7 +86,7 @@ try {
       new TextDecoder().decode(zip[Object.keys(zip).find((n) => n.endsWith('.json'))]),
     )
     assert.equal(project.lighting.mode, 'auto')
-    assert.equal(project.lighting.contrast, 75)
+    assert.equal(project.lighting.contrast, recommended)
     assert.equal(project.lighting.outside, 'city')
     if (!mobile) {
       await click('Скачать видео')

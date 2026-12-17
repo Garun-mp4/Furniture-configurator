@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { finishSurface } from './surface'
 import { finishes, type Finish, type Item } from '../core/model'
 import { geometry, limits, MiB } from '../platform/calibration'
 import type { ModelMeta } from '../platform/schema'
@@ -115,6 +116,7 @@ export function recolor(material: T.MeshStandardMaterial, choice?: Finish, previ
     m.depthWrite = !m.transparent
     m.alphaTest = 0
   }
+  if (m.isMeshStandardMaterial && !m.transparent && m.metalness < 0.5) finishSurface(m)
   if (preview) {
     m.transparent = true
     m.opacity *= 0.76

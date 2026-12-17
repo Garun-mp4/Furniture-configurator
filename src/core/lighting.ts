@@ -174,7 +174,23 @@ export function schemes(p: Project) {
       0,
     ),
   )
-  const power = roomPower(room, day.reduce((a, b) => a + b, 0) / Math.max(1, day.length), !!win.length)
+  const mean = day.reduce((a, b) => a + b, 0) / Math.max(1, day.length)
+  // A single window can be frontal for one cabinet and lateral for its
+  // neighbour. Weight by visible facade area, not by a fixed wall name.
+  const lateral =
+    win.length === 1
+      ? facades.map(
+          (g, j) => clamp(1 - Math.abs(dot(g.normal, win[0].n)) * 1.6, 0, 1) * clamp(day[j] / 0.4, 0, 1),
+        )
+      : []
+  const sideLight =
+    lateral.reduce((s, v, j) => s + v * facades[j].o.w * facades[j].o.h, 0) /
+    Math.max(
+      1,
+      facades.reduce((s, g) => s + g.o.w * g.o.h, 0),
+    )
+  const power = Math.round(roomPower(room, mean, !!win.length) * (1 - 0.12 * sideLight))
+  const contrast = win.length ? Math.round(75 - 26 * sideLight) : 55
   const kelvin = win.length ? 4200 : 3600
   return places
     .map((_, i) => {
@@ -183,32 +199,58 @@ export function schemes(p: Project) {
         i > 0 ? lamps[1 + ((i + 3) % 8)] : undefined,
         i > 8 ? lamps[0] : undefined,
       ].filter((l, j, a): l is Lamp => !!l && a.indexOf(l) === j)
+      if (sideLight > 0.25 && selected.length > 1) {
+        // Put the strongest source farthest from the window.
+        selected.sort((a, b) => dot(diff(b, a), win[0].n))
+      }
       const light: Lighting = {
         version: 1,
         mode: 'auto',
         outside: p.lighting?.outside ?? 'forest',
         daylight: win.length ? 84 : 0,
-        contrast: win.length ? 75 : 55,
+        contrast,
         power,
         kelvin,
         lamps: selected.map((l, j) => ({ ...l, kelvin, power: shares[selected.length][j] })),
       }
       const scores = goals.map((g, j) => {
+        const weight = lateral[j] ?? 0
         let sum = day[j],
           side = 0
         for (const l of light.lamps) {
           if (!clear(p, l, g, 0, g.o)) continue
-          const incidence = dot(g.normal, diff(l, g)) / Math.max(1, dist(l, g))
+          const distance = dist(l, g)
+          const incidence = dot(g.normal, diff(l, g)) / Math.max(1, distance)
+          // A downward-facing lamp behind a facade cannot light its front.
+          const facing = 0.4 + 0.6 * Math.max(0, incidence)
+          const gain = facing * (1 - weight) + weight * Math.max(0, incidence)
           const strength =
-            ((light.power / 100) * (l.power / 100) * (0.4 + 0.6 * Math.max(0, incidence)) * 2600000) /
-            Math.max(900000, dist(l, g) ** 2 + (g.y - l.y) ** 2)
+            ((light.power / 100) * (l.power / 100) * gain * 2600000) /
+            Math.max(900000, distance ** 2 + (g.y - l.y) ** 2)
           sum += strength
           side += strength * Math.max(0, 1 - Math.abs(incidence - 0.63) * 2)
         }
-        return 1 - Math.abs(0.62 - sum) + 0.5 * Math.min(0.4, side) - Math.max(0, sum - 0.92)
+        const excess = Math.max(0, sum - 0.62)
+        return (
+          1 -
+          Math.abs(0.62 - sum) +
+          0.5 * Math.min(0.4, side) -
+          Math.max(0, sum - 0.92) -
+          weight * excess
+        )
       })
+      // Favour fill across the room from the window. Avoid concentrating two
+      // beams on a single panel even when the average score looks good.
+      const fill = sideLight
+        ? light.lamps.reduce((s, l, j) => {
+            const reach = dot(diff(l, box), win[0].n) / Math.max(1, Math.min(box.w, box.d) * 0.3)
+            const overlap = light.lamps.slice(0, j).some((a) => dist(l, a) < room.h * 0.32)
+            return s + (l.power / 85) * (0.16 * clamp(reach, -1, 1) - (overlap ? 0.62 : 0))
+          }, 0)
+        : 0
       const score =
         scores.reduce((a, b) => a + b, 0) / Math.max(1, scores.length) +
+        sideLight * fill +
         0.45 * Math.min(1, ...scores) -
         selected.length * 0.008
       return { light, score }

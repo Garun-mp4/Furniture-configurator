@@ -5,6 +5,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { finishes, wood, rad, type Item } from '../core/model'
 import { generate, type Part } from '../core/parts'
+import { finishSurface } from './surface'
+import { paintContact } from './contact'
 import { accents } from './accents'
 import { disposeTree, shadow } from './room'
 
@@ -99,25 +101,7 @@ export class Library {
         roughnessMap: grain ? this.texture('grain-rough') : null,
         emissive: p.role === 'light' ? 0xffdf95 : 0,
       })
-      // Gentle contact darkening near the floor, independent of compass direction.
-      if (!mirror && !metal)
-        m.onBeforeCompile = (s) => {
-          s.vertexShader =
-            'varying vec3 worldPos;\n' +
-            s.vertexShader.replace(
-              '#include <project_vertex>',
-              '#include <project_vertex>\nworldPos=(modelMatrix*vec4(transformed,1.)).xyz;',
-            )
-          s.fragmentShader =
-            'varying vec3 worldPos;\n' +
-            s.fragmentShader.replace(
-              '#include <opaque_fragment>',
-              `
-     float fade=1.-.26*exp(-abs(worldPos.y)/275.);
-     outgoingLight*=fade;
-     #include <opaque_fragment>`,
-            )
-        }
+      if (!mirror && !metal && !glass) finishSurface(m, true)
       this.mats.set(id, m)
     }
     return this.mats.get(id)!
@@ -178,6 +162,12 @@ export class Furniture {
   pieces: { mesh: T.Mesh; part: Part; mirror?: Reflector }[] = []
   decor?: T.Group
   shade = shadow(1, 1, 0.62)
+  private footprint = ''
+  private pendingContact?: () => void
+  finishContact() {
+    this.pendingContact?.()
+    this.pendingContact = undefined
+  }
   highlight = new T.Mesh(
     new T.BoxGeometry(),
     new T.MeshBasicMaterial({ color: 0x0071e3, opacity: 0.13, transparent: true, depthWrite: false }),
@@ -196,7 +186,7 @@ export class Furniture {
   constructor(public lib: Library) {
     this.root.add(this.shade, this.highlight)
   }
-  update(o: Item, lite: boolean, reflect: boolean, preview = false) {
+  update(o: Item, lite: boolean, reflect: boolean, preview = false, resizing = false) {
     const { x, y, z, angle, ...config } = o
     this.simple = lite
     this.reflect = reflect
@@ -204,6 +194,7 @@ export class Furniture {
     this.item = o
     this.root.position.set(x, y, z)
     this.root.rotation.y = rad(angle)
+    this.shade.visible = y === 0
     const key = JSON.stringify([config, lite, reflect, preview])
     if (this.key === key) return
     this.key = key
@@ -226,7 +217,8 @@ export class Furniture {
       this.root.add(this.decor)
     }
     const old = this.pieces
-    this.pieces = generate(o).map((part) => {
+    const parts = generate(o)
+    this.pieces = parts.map((part) => {
       const mesh = this.lib.mesh(part, lite, preview)
       mesh.userData.id = o.id
       mesh.userData.section = part.section
@@ -260,9 +252,18 @@ export class Furniture {
     this.clear(old)
     this.highlight.renderOrder = preview ? 4 : 0
     this.shade.material.opacity = this.contactOpacity
-    this.shade.scale.set(o.w + 90, o.d + 140, 1)
+    const footprint = [o.sku, o.asset, o.w, o.d, o.t, o.base, o.legs, o.top, o.pedestal, o.mode].join()
+    // Scale the previous mask while dragging. Rasterize the final shape once.
+    this.shade.scale.set((o.w + 360) / 1.52, (o.d + 360) / 1.52, 1)
+    this.pendingContact =
+      footprint === this.footprint
+        ? undefined
+        : () => {
+            paintContact(this.shade.material.map!, o, parts)
+            this.footprint = footprint
+          }
+    if (!resizing || !this.footprint) this.finishContact()
     this.shade.position.y = 12
-    this.shade.visible = !y
     this.place()
   }
   clear(parts: typeof this.pieces) {

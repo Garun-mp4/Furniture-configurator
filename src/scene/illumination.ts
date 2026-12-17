@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { fits, lighting, temperature, windows } from '../core/lighting'
 import { extent, direction } from '../core/outline'
-import type { Project, Lighting, Lamp } from '../core/model'
+import { finishes, type Project, type Lighting, type Lamp, type Room } from '../core/model'
 import { disposeTree } from './room'
 
 function tint(k: number) {
@@ -10,6 +10,16 @@ function tint(k: number) {
 }
 // Point/spot attenuation uses world distance squared. The scene is in millimetres.
 export const candela = (cd: number) => cd * 1000 ** 2
+// Approximate one diffuse bounce in linear RGB. Limit saturation and keep
+// neutral finishes near the original exposure. Reuse the hemisphere light.
+export function bounceTint(room: Room) {
+  const floor = new T.Color(room.floorColor ?? finishes[room.floor][1])
+  const wall = new T.Color(room.wallColor ?? finishes[room.wall][1])
+  return floor
+    .lerp(wall, 0.32)
+    .multiplyScalar(0.35)
+    .add(new T.Color(0.58, 0.49, 0.43))
+}
 export function illumination(
   scene: T.Scene,
   sun: T.DirectionalLight,
@@ -155,7 +165,7 @@ export function illumination(
     const diffuseDay = day * (1 - 0.085 * contrast)
     scene.environmentIntensity = 0.055 + 0.32 * diffuseDay + 0.24 * ambience
     sky.color.copy(tint(light.kelvin)).lerp(new T.Color(0xe4eeff), day)
-    sky.groundColor.copy(sky.color).multiply(new T.Color(0xe5ccbb))
+    sky.groundColor.copy(sky.color).multiply(bounceTint(r))
     sky.intensity = 0.22 + 1.04 * diffuseDay + 0.85 * ambience
     // Keep the number of shader permutations bounded. Excess lamps share nearby slots.
     const clusters = on.slice(0, limit).map((l) => ({ ...l, color: tint(l.kelvin) }))

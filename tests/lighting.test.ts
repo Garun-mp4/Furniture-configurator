@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { demo } from '../src/core/catalog'
+import { demo, make } from '../src/core/catalog'
+import { generate } from '../src/core/parts'
+import { supports } from '../src/scene/contact'
+import { bounceTint } from '../src/scene/illumination'
 import { projectSchema, emptyRoom } from '../src/core/model'
 import { addLamp, clear, fits, lighting, preset, schemes, windows } from '../src/core/lighting'
 import { preset as shape, templates } from '../src/core/outline'
@@ -61,6 +64,64 @@ test('Автосвет компенсирует тёмную отделку, в�
   assert(night.power > base.power && night.power <= 100)
   assert.equal(night.daylight, 0)
   assert.equal(night.power, preset({ ...p, room: { ...p.room, openings: [] } }, 'auto').power)
+})
+
+test('Боковое окно смягчает автосвет только при видимости фасада', () => {
+  const p = demo()
+  p.items = [{ ...make('swing'), z: -1600 }]
+  const opening = { ...p.room.openings[0], offset: 1350 }
+  const forWall = (wall: string) =>
+    preset({ ...p, room: { ...p.room, openings: [{ ...opening, wall }] } }, 'auto')
+  const left = forWall('left'),
+    right = forWall('right'),
+    front = forWall('front')
+  assert(left.contrast! < front.contrast!)
+  assert.equal(left.contrast, right.contrast)
+  assert.equal(left.power, right.power)
+  p.room.obstacles.push({
+    kind: 'partition',
+    id: 'block',
+    x: -1300,
+    z: 0,
+    w: 90,
+    d: 4000,
+    h: 2700,
+    y: 0,
+    angle: 0,
+  })
+  const blocked = forWall('left')
+  assert.equal(blocked.contrast, front.contrast)
+  assert(blocked.power > left.power)
+  assert.equal(forWall('right').contrast, right.contrast)
+  const demoLight = preset(demo(), 'auto')
+  assert(demoLight.lamps[0].x > 0)
+})
+
+test('Цвет непрямого света зависит от пола и стен, вклад ограничен', () => {
+  const r = emptyRoom()
+  const dark = bounceTint({ ...r, floor: 'black', wall: 'black' })
+  const warm = bounceTint({ ...r, floorColor: '#ff0000', wall: 'black' })
+  const cool = bounceTint({ ...r, floor: 'black', wallColor: '#0000ff' })
+  assert(warm.r > dark.r && cool.b > dark.b)
+  assert.deepEqual(
+    bounceTint({ ...r, wall: 'white', floor: 'oak' }),
+    bounceTint({ ...r, wall: 'white', floorColor: '#b48962' }),
+  )
+  assert(
+    bounceTint({ ...r, wallColor: '#ffffff', floorColor: '#ffffff' })
+      .toArray()
+      .every((v) => v > 0 && v <= 1),
+  )
+})
+
+test('Контактная тень опирается на ножки, цоколь и основание тумбы', () => {
+  const feet = (sku: string) => supports(generate(make(sku)))
+  assert.equal(feet('dining').length, 4)
+  assert(feet('dining').every((p) => p.shape === 'round'))
+  assert.equal(feet('swing').length, 1)
+  assert(feet('office').some((p) => p.role === 'body' && p.w > 300))
+  assert(feet('office').some((p) => p.role === 'leg'))
+  assert(feet('round').some((p) => p.shape === 'round' && p.w > 600))
 })
 
 test('Свет и камера учитывают глухие стены, мебель и высоту', () => {

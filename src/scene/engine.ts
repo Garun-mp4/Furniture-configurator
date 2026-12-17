@@ -216,7 +216,7 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
         model.reflect !== reflect ||
         model.preview !== preview
       )
-        model.update(o, lvl === 0 || (!active && group), reflect, preview)
+        model.update(o, lvl === 0 || (!active && group), reflect, preview, !!s.before)
       if (!active && group && (model.pull || model.swing)) {
         model.pull = 0
         model.swing = 0
@@ -348,6 +348,10 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
     a.click()
   }
   const unsub = useStore.subscribe((s, prev) => {
+    if (prev.before && !s.before && prev.before.items !== s.p.items) {
+      objects.forEach((m) => m.finishContact())
+      invalidate()
+    }
     const o = selected(s),
       cmd = s.action !== prev.action ? s.action.name : ''
     if (
