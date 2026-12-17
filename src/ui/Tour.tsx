@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Download, Pause, Play, RotateCcw, X } from 'lucide-react'
 import { openTour, type Stage } from '../scene/presentation'
-import { duration } from '../scene/tour'
+import { duration, tourAspect } from '../scene/tour'
 import { download } from '../core/storage'
 import './tour.css'
 
@@ -29,8 +29,8 @@ export function Tour({ name }: { name: string }) {
       dead = false,
       attempts = 0
     const target = ref.current!
-    target.width = target.clientWidth > 400 ? 960 : 640
-    target.height = (target.width * 9) / 16
+    target.width = target.clientWidth > 440 ? 1280 : 800
+    target.height = target.width / tourAspect
     const attempt = () => {
       if (dead) return
       try {
@@ -65,9 +65,11 @@ export function Tour({ name }: { name: string }) {
     function tick(now: number) {
       if (!document.hidden) {
         if (last) {
-          if (now - last > 48 && ++slow === 8 && ref.current && ref.current.width > 512) {
-            ref.current.width = 512
-            ref.current.height = 288
+          slow = now - last > 48 ? slow + 1 : Math.max(0, slow - 1)
+          if (slow >= 8 && ref.current && ref.current.width > 640) {
+            ref.current.width = ref.current.width > 960 ? 960 : 640
+            ref.current.height = ref.current.width / tourAspect
+            slow = 0
           }
           time.current += Math.min(0.1, (now - last) / 1000)
         }
@@ -114,6 +116,8 @@ export function Tour({ name }: { name: string }) {
       <div className="tour-screen">
         <canvas ref={ref} aria-label="Пролёт по комнате" />
         {!ready && <span>{error ? 'Видео недоступно' : 'Готовим обзор…'}</span>}
+      </div>
+      <div className="tour-track">
         <span className="tour-time" ref={bar} />
       </div>
       <div className="tour-actions">

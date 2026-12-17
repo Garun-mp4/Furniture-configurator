@@ -4,7 +4,9 @@ import { commerce } from '../core/commerce'
 import { occlusion } from './occlusion'
 import { PerspectiveCamera } from 'three'
 import { registerTour, type Stage } from './presentation'
-import { storyboard, frame } from './tour'
+import { storyboard, frame, tourAspect } from './tour'
+import { accents } from './accents'
+import { disposeTree } from './room'
 import { captureViews, registerCamera } from './snapshots'
 import { persist } from '../core/store'
 import { extent } from '../core/outline'
@@ -114,7 +116,7 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
     triangles = gl.info.render.triangles
   }
   const focus = mobileFocus(rig, canvas, invalidate)
-  const lib = new Library(commerce?.store)
+  const lib = new Library(commerce?.store, app.lights.fill)
   lib.onload = () => {
     gl.shadowMap.needsUpdate = true
     invalidate()
@@ -484,9 +486,9 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
     const models = [...objects.values()]
     const pending = models.filter((m) => !m.preview && m.model && m.model.state !== 'ready')
     if (pending.some((m) => m.model?.state === 'error')) throw Error('Не удалось загрузить модель.')
-    if (pending.length) return
+    if (pending.length || app.lights.views.loading) return
     const shots = storyboard(p),
-      camera = new PerspectiveCamera(55, 16 / 9, 18, 120000)
+      camera = new PerspectiveCamera(55, tourAspect, 18, 120000)
     const overlayCanvas = labels.getContext('2d')!
     overlayCanvas.save()
     overlayCanvas.setTransform(1, 0, 0, 1, 0, 0)
@@ -494,6 +496,17 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
     overlayCanvas.drawImage(canvas, 0, 0, labels.width, labels.height)
     overlayCanvas.restore()
     batch.clear()
+    // Restore decoration omitted by editor batching, prioritising the subjects of close-ups.
+    const subjects = new Set(shots.map((shot) => shot.subject))
+    const extras = models
+      .filter((m) => !m.preview && m.simple && m.item.decor && !m.item.asset)
+      .sort((a, b) => Number(subjects.has(b.item.id)) - Number(subjects.has(a.item.id)))
+      .slice(0, 8)
+      .map((m) => {
+        const decor = accents(m.item, lib.fill)
+        m.root.add(decor)
+        return decor
+      })
     const old = models.map((m) => ({
       m,
       visible: m.root.visible,
@@ -513,6 +526,11 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
       if (models.length > 10) batch.update(models.filter((m) => !m.preview))
     }
     group()
+    // Use the full window emitter and shadow mask for the film independently
+    // of the current editor (including the top-down plan).
+    const filmLevel = quality() >= 2 ? 3 : 1
+    app.lights.apply(p, filmLevel)
+    sun.castShadow = app.lights.daylightShadows
     gl.shadowMap.needsUpdate = true
     const stage: Stage = {
       camera,
@@ -526,14 +544,16 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
         if (canvas.width !== target.width || canvas.height !== target.height)
           gl.setSize(target.width, target.height, false)
         group()
+        camera.aspect = target.width / target.height
         app.prepare('', camera, frame(camera, shots, time))
         gl.render(scene, camera)
-        if (quality() >= 2) ao.render(camera)
+        if (filmLevel === 3 || target.width >= 1280) ao.render(camera)
         target.getContext('2d')!.drawImage(canvas, 0, 0)
       },
       release() {
         if (tour !== stage) return
         tour = undefined
+        extras.forEach(disposeTree)
         if (dead) return
         batch.clear()
         for (const { m, visible, pose, pull, swing, y } of old) {

@@ -1,18 +1,26 @@
 import { BufferTarget, CanvasSource, Mp4OutputFormat, Output, canEncodeVideo } from 'mediabunny'
-import { duration } from './tour'
+import { duration, tourAspect } from './tour'
 import type { Stage } from './presentation'
 
 const fps = 24,
   total = fps * duration,
-  bitrate = 5_000_000
+  bitrate = 9_000_000
 export async function encode(stage: Stage, signal: AbortSignal, progress: (value: number) => void) {
   const canvas = document.createElement('canvas')
-  canvas.width = 1280
-  canvas.height = 720
+  canvas.width = 1920
+  canvas.height = canvas.width / tourAspect
   const config = { width: canvas.width, height: canvas.height, frameRate: fps, bitrate }
   signal.throwIfAborted()
-  if (!(await canEncodeVideo('avc', config).catch(() => false)))
-    return record(canvas, stage, signal, progress)
+  if (!(await canEncodeVideo('avc', config).catch(() => false))) {
+    canvas.width = 1280
+    canvas.height = canvas.width / tourAspect
+    if (
+      !(await canEncodeVideo('avc', { ...config, width: canvas.width, height: canvas.height }).catch(
+        () => false,
+      ))
+    )
+      return record(canvas, stage, signal, progress)
+  }
   const target = new BufferTarget()
   const output = new Output({ format: new Mp4OutputFormat(), target })
   const video = new CanvasSource(canvas, { codec: 'avc', bitrate, keyFrameInterval: 3 })
@@ -47,7 +55,7 @@ async function record(
   signal: AbortSignal,
   progress: (n: number) => void,
 ) {
-  const mimeType = ['video/mp4;codecs=avc1.42001f', 'video/mp4'].find((t) =>
+  const mimeType = ['video/mp4;codecs=avc1.420028', 'video/mp4'].find((t) =>
     globalThis.MediaRecorder?.isTypeSupported(t),
   )
   if (!mimeType || !canvas.captureStream)

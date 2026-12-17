@@ -168,11 +168,12 @@ const setupSchema = z.object({
   lamps: z.array(lampSchema).max(12),
 })
 export type LightSetup = z.infer<typeof setupSchema>
+const outsideSchema = z.enum(['brooklyn', 'lake', 'forest', 'city', 'night'])
 const lightingSchema = setupSchema.extend({
   version: z.literal(1),
   mode: z.enum(['auto', 'day', 'evening', 'manual']),
-  outside: z.enum(['forest', 'city', 'night']),
-  manual: setupSchema.extend({ outside: z.enum(['forest', 'city', 'night']) }).optional(),
+  outside: outsideSchema,
+  manual: setupSchema.extend({ outside: outsideSchema }).optional(),
 })
 export type Lighting = z.infer<typeof lightingSchema>
 export const projectSchema = z.object({

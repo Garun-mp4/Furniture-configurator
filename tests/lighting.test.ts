@@ -7,7 +7,7 @@ import { bounceTint } from '../src/scene/illumination'
 import { projectSchema, emptyRoom } from '../src/core/model'
 import { addLamp, clear, fits, lighting, preset, schemes, windows } from '../src/core/lighting'
 import { preset as shape, templates } from '../src/core/outline'
-import { storyboard, cameraSafe, frame, duration } from '../src/scene/tour'
+import { storyboard, cameraSafe, frame, duration, tourAspect } from '../src/scene/tour'
 import { PerspectiveCamera } from 'three'
 import { total } from '../src/core/price'
 import { parse } from '../src/core/storage'
@@ -30,6 +30,17 @@ test('Освещение сохраняется отдельно от сметы
     false,
   )
   assert.equal(projectSchema.safeParse({ ...p, lighting: { ...auto, power: 104 } }).success, false)
+})
+test('Вид за окном сохраняется при импорте и подборе света', () => {
+  const project = demo()
+  assert.equal(lighting(project).outside, 'brooklyn')
+  for (const outside of ['brooklyn', 'forest', 'city', 'lake', 'night'] as const) {
+    const manual = { ...lighting(project), mode: 'manual' as const, outside }
+    const auto = preset({ ...project, lighting: manual }, 'auto')
+    const saved = parse(JSON.stringify({ ...project, lighting: auto }))
+    assert.equal(lighting(saved).outside, outside)
+    assert.equal(preset(saved, 'manual').outside, outside)
+  }
 })
 test('Схемы делят общую яркость между источниками и оставляют основной свет сильнее', () => {
   const project = demo()
@@ -141,8 +152,11 @@ test('Свет и камера учитывают глухие стены, ме�
 })
 test('Ракурсы и схемы допустимы на разных контурах, в тесной и пустой комнате', () => {
   const p = demo()
-  assert.equal(storyboard(p).length, 4)
-  const camera = new PerspectiveCamera(55, 16 / 9, 18, 120000)
+  const demoShots = storyboard(p)
+  assert.equal(demoShots.length, 4)
+  assert.equal(demoShots[0].look.y, demoShots[0].start.y)
+  assert.equal(p.items.find((o) => o.id === demoShots[1].subject)?.sku, 'desk')
+  const camera = new PerspectiveCamera(55, tourAspect, 18, 120000)
   for (const project of [
     p,
     ...Object.keys(templates).map((name) => ({

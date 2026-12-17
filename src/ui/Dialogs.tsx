@@ -10,12 +10,13 @@ import { Save } from './Save'
 import { download, list, load, remove } from '../core/storage'
 import { get, replace, set, useStore } from '../core/store'
 const close = () => set({ dialog: '' })
-function Estimate() {
+function Estimate({ children }: { children?: React.ReactNode }) {
   const p = useStore((s) => s.p)
   if (commerce)
     return (
       <>
         <Tour name={p.name} />
+        {children}
         {commerce.checkout(p)}
         {!commerce.readonly && (
           <button className="wide" onClick={() => set({ dialog: 'Сохранить' })}>
@@ -30,6 +31,7 @@ function Estimate() {
     )
   return (
     <>
+      {children}
       {p.items.map((o) => (
         <details key={o.id}>
           <summary>
@@ -166,6 +168,11 @@ function Saved() {
 export function Dialogs() {
   const dialog = useStore((s) => s.dialog),
     ref = useRef<HTMLDialogElement>(null)
+  const notice = useStore((s) => !!s.preview) && (
+    <p>
+      Модель на примерке не включена в проект и смету. Чтобы учесть её, сначала добавьте её в комнату.
+    </p>
+  )
   useEffect(() => {
     if (dialog) ref.current?.showModal()
     else ref.current?.close()
@@ -173,6 +180,7 @@ export function Dialogs() {
   return (
     <dialog
       ref={ref}
+      aria-label={dialog === 'Сохранить' ? 'Сохранить проект' : dialog}
       onCancel={close}
       onClick={(e) => {
         if (e.target === ref.current) close()
@@ -180,23 +188,17 @@ export function Dialogs() {
     >
       <article>
         <h2>
-          {dialog === 'Сохранить' ? 'Сохранить проект' : dialog}
+          <span>{dialog === 'Сохранить' ? 'Сохранить проект' : dialog}</span>
           <button title="Закрыть" onClick={close}>
             <X />
           </button>
         </h2>
-        {get().preview && (dialog === 'Смета' || dialog === 'Сохранить') && (
-          <p>
-            Модель на примерке не включена в проект и смету. Чтобы учесть её, сначала добавьте её в
-            комнату.
-          </p>
-        )}
         {dialog === 'Смета' ? (
-          <Estimate />
+          <Estimate>{notice}</Estimate>
         ) : dialog === 'Управление' ? (
           <Help />
         ) : dialog === 'Сохранить' ? (
-          <Save />
+          <Save>{notice}</Save>
         ) : dialog === 'Проекты' ? (
           <Saved />
         ) : dialog ? (

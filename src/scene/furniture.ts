@@ -5,12 +5,13 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { finishes, wood, rad, type Item } from '../core/model'
 import { generate, type Part } from '../core/parts'
-import { finishSurface } from './surface'
+import { finishSurface, type WindowFill } from './surface'
 import { paintContact } from './contact'
 import { accents } from './accents'
 import { disposeTree, shadow } from './room'
 
 const previewOpacity = 0.62
+const panel = (p: Part) => p.role === 'door' || p.role === 'drawer'
 
 function geometry(p: Part, lite: boolean) {
   const { w, h, d } = p
@@ -19,9 +20,11 @@ function geometry(p: Part, lite: boolean) {
     if (p.shape === 'rod') g.rotateZ(Math.PI / 2)
     return g.scale(w, h, d)
   }
-  const radius = p.shape === 'soft' ? Math.min(h * 0.45, 22) : p.role === 'handle' ? 4 : 1.9
+  const radius =
+    p.shape === 'soft' ? Math.min(h * 0.45, 22) : p.role === 'handle' ? 4 : panel(p) ? 2.8 : 1.9
   const g = lite ? new T.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, 1, radius)
   const { position, normal, uv } = g.attributes
+  const colors = panel(p) ? new T.BufferAttribute(new Float32Array(position.count * 3), 3) : undefined
   for (let j = 0; j < position.count; j++) {
     const cx = position.getX(j),
       cy = position.getY(j),
@@ -29,7 +32,12 @@ function geometry(p: Part, lite: boolean) {
     const u = Math.abs(normal.getX(j)) > 0.7 ? cz : cx,
       v = Math.abs(normal.getY(j)) > 0.7 ? cz : cy
     uv.setXY(j, (h > w ? u : v) / 590 + p.x / 3100, (h > w ? v : u) / 1750 + p.y / 1750)
+    if (colors) {
+      const shade = 0.47 + 0.53 * Math.max(0, normal.getZ(j))
+      colors.setXYZ(j, shade, shade, shade)
+    }
   }
+  if (colors) g.setAttribute('color', colors)
   return g
 }
 export class Library {
@@ -41,7 +49,9 @@ export class Library {
   maps = new Map<string, T.Texture>()
   private texture(name: string) {
     if (!this.maps.has(name)) {
-      const tex = new T.TextureLoader().load('/' + name + '.webp', () => this.onload())
+      const tex = new T.TextureLoader().load('/interiors/materials/' + name + '.webp', () =>
+        this.onload(),
+      )
       tex.wrapS = tex.wrapT = T.MirroredRepeatWrapping
       if (name === 'wood') tex.colorSpace = T.SRGBColorSpace
       this.maps.set(name, tex)
@@ -50,8 +60,11 @@ export class Library {
   }
   shapes = new Map<string, { g: T.BufferGeometry; users: number }>()
   models: Models
-  constructor(store?: Store) {
-    this.models = new Models(store)
+  constructor(
+    store?: Store,
+    readonly fill?: WindowFill,
+  ) {
+    this.models = new Models(store, fill)
     this.grain.image.width = 256
     this.grain.image.height = 1024
     this.grain.wrapS = this.grain.wrapT = T.MirroredRepeatWrapping
@@ -85,10 +98,11 @@ export class Library {
       mirror = k === 'mirror',
       glass = k === 'glass',
       metal = k === 'steel' || p.role === 'handle'
-    const id = [k, metal, p.role === 'light', p.color, preview].join()
+    const id = [k, metal, p.role === 'light', panel(p), p.color, preview].join()
     if (!this.mats.has(id)) {
       const m = new T.MeshStandardMaterial({
         color: p.color || finishes[k][1],
+        vertexColors: panel(p),
         metalness: mirror ? 1 : metal ? 0.72 : 0,
         roughness: grain ? 0.96 : mirror ? 0.035 : k === 'gloss' || glass ? 0.13 : metal ? 0.3 : 0.72,
         envMapIntensity: mirror ? 2 : metal ? 1 : 0.34,
@@ -102,6 +116,7 @@ export class Library {
         emissive: p.role === 'light' ? 0xffdf95 : 0,
       })
       if (!mirror && !metal && !glass) finishSurface(m, true)
+      this.fill?.attach(m)
       this.mats.set(id, m)
     }
     return this.mats.get(id)!
@@ -116,7 +131,7 @@ export class Library {
     mesh.removeFromParent()
   }
   mesh(p: Part, lite: boolean, preview: boolean) {
-    const key = [p.w, p.h, p.d, p.shape, p.role === 'handle', lite].join()
+    const key = [p.w, p.h, p.d, p.shape, p.role === 'handle', panel(p), lite].join()
     if (!this.shapes.has(key)) this.shapes.set(key, { g: geometry(p, lite), users: 0 })
     const rec = this.shapes.get(key)!
     rec.users++
@@ -204,12 +219,12 @@ export class Furniture {
       ? this.lib.models.show(o, this.root, preview, () => this.lib.onload())
       : undefined
     if (o.decor && !o.asset && !lite) {
-      this.decor = accents(o)
+      this.decor = accents(o, this.lib.fill)
       if (preview)
         this.decor.traverse((m) => {
           if (m instanceof T.Mesh) {
             m.material.transparent = true
-            m.material.opacity = previewOpacity
+            m.material.opacity *= previewOpacity
             m.castShadow = false
             m.renderOrder = 2
           }

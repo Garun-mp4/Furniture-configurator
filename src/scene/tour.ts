@@ -4,7 +4,9 @@ import { clear, targets, lighting, type Position } from '../core/lighting'
 import { extent, dist, offset, edges, gap, inside, dot, diff } from '../core/outline'
 
 export const duration = 12
+export const tourAspect = 20 / 9
 export type Shot = {
+  subject?: string
   start: Position
   end: Position
   look: Position
@@ -80,9 +82,9 @@ export function storyboard(p: Project) {
     }
   }
   for (const [i, range, angle, speed, fov] of [
-    [0, 1.05, -0.3, 0.15, 58],
-    [1, 0.64, 0.5, 0.56, 52],
-    [2, 0.31, -0.42, 0.38, 44],
+    [0, 1.43, 0, 0.085, 45],
+    [1, 0.64, 0.5, 0.44, 44],
+    [2, 0.31, -0.42, 0.34, 41],
     [0, 1.15, 0.28, 0.16, 54],
   ]) {
     if (!main.length) break
@@ -91,35 +93,38 @@ export function storyboard(p: Project) {
       const { o, normal: n } = g
       const u = { x: n.z, z: -n.x }
       const detail = range < 0.4
+      const tabletop = o.decor && o.h < 1100 && !o.y
       const eye = clamp(
-        o.y + (detail ? 0.51 : 0.61) * o.h,
+        tabletop ? o.h + (detail ? 335 : 500) : o.y + (i === 0 ? 0.51 : detail ? 0.51 : 0.61) * o.h,
         Math.min(875, p.room.h * 0.48),
         p.room.h * 0.72,
       )
       const look = { x: g.x, z: g.z, y: detail ? eye : clamp(g.y, eye - 340, eye + 320) }
-      if (o.h < 1100 && o.decor) look.y = o.y + o.h + 85
+      if (tabletop) look.y = o.h + (detail ? 212 : 110)
       const desired = clamp(
         Math.max(o.h, o.w * 0.64) * range,
-        detail ? 740 : 1250,
+        detail ? (tabletop ? 880 : 740) : 1250,
         Math.hypot(c.w, c.d) * 0.9,
       )
       for (const side of [angle, -angle, 0, 0.74, -0.74]) {
         for (const factor of [1.18, 1, 0.78, 0.56, 0.37]) {
           const d = desired * factor
           if (d < 370) continue
-          const origin = offset(offset(g, n, d), u, side * d)
+          const center = i === 0 ? clamp(dot(diff(c, g), u), -d * 0.14, d * 0.14) : 0
+          const origin = offset(offset(g, n, d), u, side * d + center)
           const shift = d * speed * (i === 1 ? -1 : 1)
-          const start = { ...offset(origin, u, -shift / 2), y: eye + 35 }
-          const end = { ...offset(origin, u, shift / 2), y: eye - 35 }
+          const start = { ...offset(origin, u, -shift / 2), y: eye + (i === 0 ? 0 : 35) }
+          const end = { ...offset(origin, u, shift / 2), y: eye - (i === 0 ? 0 : 35) }
           if (!clear(p, start, g, 0, o) || !clear(p, end, g, 0, o) || !cameraSafe(p, start, end))
             continue
           const follow = { x: u.x * shift * 0.37, z: u.z * shift * 0.37 }
+          const aim = i === 0 ? { ...offset(look, u, center), y: eye } : look
           const visible =
             range < 1
               ? 0
               : main.filter((v) => clear(p, start, v, 0, v.o) && dot(n, diff(start, v)) > 0).length
           const height = 2 * d * Math.tan((fov * Math.PI) / 360)
-          const crop = range < 1 ? 0 : Math.max(0, Math.max(o.h, (o.w * 9) / 16) / height - 0.91)
+          const crop = range < 1 ? 0 : Math.max(0, Math.max(o.h, o.w / tourAspect) / height - 0.91)
           const score =
             visible * 0.48 -
             crop * 3 -
@@ -127,8 +132,12 @@ export function storyboard(p: Project) {
             Math.abs(side - angle) * 0.38 -
             rank * 0.16 +
             (rank === i ? 0.92 : 0) +
-            (i > 0 && o.decor ? 0.28 : 0)
-          candidates.push({ score, shot: { start, end, look, follow, fov, outside: false } })
+            (i > 0 && o.decor ? 0.28 : 0) +
+            (i === 1 && o.decor && (o.sku === 'desk' || o.sku === 'office') ? 1.15 : 0)
+          candidates.push({
+            score,
+            shot: { subject: o.id, start, end, look: aim, follow, fov, outside: false },
+          })
         }
       }
     }

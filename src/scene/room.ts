@@ -4,6 +4,7 @@ import { doorSwing } from '../core/door'
 import { at, axisRect, depth, edges, extent, next, dot, degrees } from '../core/outline'
 import { finishes, wood, type Room, rad } from '../core/model'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import type { illumination } from './illumination'
 
 export function disposeTree(root: T.Object3D) {
   root.traverse((o) => {
@@ -42,11 +43,15 @@ export function shadow(w: number, d: number, alpha: number) {
   mesh.position.y = 2
   return mesh
 }
-export function buildRoom(r: Room, floorMap: T.Texture, plan: boolean) {
+export function buildRoom(
+  r: Room,
+  floorMap: T.Texture,
+  plan: boolean,
+  { indirect, views, fill }: ReturnType<typeof illumination>,
+) {
   const root = new T.Group()
   const blockers: T.BufferGeometry[] = []
-  const views: T.MeshBasicMaterial[] = [],
-    glows: T.MeshBasicMaterial[] = []
+  const glows: T.MeshBasicMaterial[] = []
   function block(mesh: T.Mesh) {
     mesh.updateWorldMatrix(true, false)
     const geo = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone()
@@ -96,6 +101,10 @@ export function buildRoom(r: Room, floorMap: T.Texture, plan: boolean) {
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.roomCenter = { value: new T.Vector3(c.x, 0, c.z) }
       shader.uniforms.roomSize = { value: new T.Vector3(r.w / 2, r.h, r.d / 2) }
+      shader.uniforms.boxCenter = { value: indirect.centers }
+      shader.uniforms.boxSize = { value: indirect.sizes }
+      shader.uniforms.boxCount = indirect.count
+      shader.uniforms.windowLight = { value: indirect.windowLight }
       shader.vertexShader =
         'varying vec3 wp;\n' +
         shader.vertexShader.replace(
@@ -103,18 +112,32 @@ export function buildRoom(r: Room, floorMap: T.Texture, plan: boolean) {
           '#include <project_vertex>\n wp=(modelMatrix*vec4(transformed,1.)).xyz;',
         )
       shader.fragmentShader =
-        'varying vec3 wp; uniform vec3 roomSize; uniform vec3 roomCenter;\n' +
+        'varying vec3 wp; uniform vec3 roomSize; uniform vec3 roomCenter; uniform vec4 boxCenter[8], boxSize[8], windowLight; uniform int boxCount;\n' +
         shader.fragmentShader.replace(
           '#include <opaque_fragment>',
           `
   vec3 edges=roomSize-abs(wp-roomCenter);
   float nearEdge=${isFloor ? 'min(edges.x,edges.z)' : mat === ceil ? 'min(edges.x,edges.z)' : 'min(max(edges.x,edges.z),min(edges.y,wp.y))'};
   float occ=1.-.24*exp(-max(0.,nearEdge)/240.)-.16*exp(-max(0.,nearEdge)/36.);
+  float cover = 0.;
+  for(int i=0;i<8;i++){
+    if(i>=boxCount) break;
+    vec3 local = wp-boxCenter[i].xyz;
+    vec2 axis = vec2(boxCenter[i].w,boxSize[i].w);
+    local.xz = vec2(dot(local.xz,axis),dot(local.xz,vec2(-axis.y,axis.x)));
+    vec3 delta = max(abs(local)-boxSize[i].xyz,vec3(0.));
+    float reach = clamp(boxSize[i].z*.9,100.,360.);
+    cover = max(cover,1.-smoothstep(0.,reach,length(delta)));
+  }
+  occ *= 1. - .32 * cover;
+  float lightDistance = distance(wp,windowLight.xyz)/2300.;
+  outgoingLight *= 1. + windowLight.w * (.52/(1.+lightDistance*lightDistance)-.16);
   outgoingLight*=occ;
   #include <opaque_fragment>`,
         )
     }
     mat.customProgramCacheKey = () => (isFloor ? 'floor' : mat === ceil ? 'ceiling' : 'wall')
+    fill.attach(mat)
   }
   function slab(mat: T.Material, y: number, thickness: number) {
     const outline = new T.Shape(r.vertices.map((p) => new T.Vector2(p.x, -p.z)))
@@ -229,7 +252,32 @@ export function buildRoom(r: Room, floorMap: T.Texture, plan: boolean) {
           g.add(leaf)
           leaves.set(o.id, { leaf, angle: -sweep * 0.72 })
           const faceZ = -side * 20
-          box(leaf, trim, mid - pivotX, o.h / 2, faceZ, o.w - 16, o.h - 16, 40, 3).castShadow = true
+          const panel = paint('#f2ece6', 0.55)
+          // Shallow routed border on the moving leaf. Keep the hardware and
+          // trim independent so a door still opens around its own hinge.
+          panel.onBeforeCompile = (shader) => {
+            shader.uniforms.leafSize = { value: new T.Vector2(o.w / 2 - 8, o.h / 2 - 8) }
+            shader.vertexShader =
+              'varying vec3 leafPoint;\n' +
+              shader.vertexShader.replace(
+                '#include <begin_vertex>',
+                '#include <begin_vertex>\n leafPoint=position;',
+              )
+            shader.fragmentShader =
+              'varying vec3 leafPoint; uniform vec2 leafSize;\n' +
+              shader.fragmentShader.replace(
+                '#include <opaque_fragment>',
+                `
+              vec2 gap=leafSize-abs(leafPoint.xy);
+              float inset=min(gap.x,gap.y)-min(96.,leafSize.x*.24);
+              float bevel=smoothstep(-9.,-1.,inset)-smoothstep(-1.,8.,inset);
+              float lip=smoothstep(1.,7.,inset)-smoothstep(7.,13.,inset);
+              outgoingLight*=1.-bevel*.21+lip*.12;
+              #include <opaque_fragment>`,
+              )
+          }
+          fill.attach(panel)
+          box(leaf, panel, mid - pivotX, o.h / 2, faceZ, o.w - 16, o.h - 16, 40, 3).castShadow = true
           for (const x of [a + 3, b - 3]) box(g, frame, x, o.h / 2, -wallDepth / 2, 6, o.h, wallDepth)
           box(g, frame, mid, top - 3, -wallDepth / 2, o.w, 6, wallDepth)
           box(g, frame, mid, top, 12, o.w + 106, 58, 25, 3)
@@ -240,35 +288,13 @@ export function buildRoom(r: Room, floorMap: T.Texture, plan: boolean) {
             box(leaf, charcoal, sign * (o.w - 151), 1010, faceZ + face * 66, 145, 21, 24, 9)
           }
         } else {
-          const view = new T.MeshBasicMaterial({ color: 0xe9f1fb })
-          views.push(view)
-          // A single horizon for all windows, with a small shift for nearby scenery.
-          view.onBeforeCompile = (shader) => {
-            shader.vertexShader =
-              'varying vec3 windowWorld;\n' +
-              shader.vertexShader.replace(
-                '#include <project_vertex>',
-                '#include <project_vertex>\n windowWorld=(modelMatrix*vec4(transformed,1.)).xyz;',
-              )
-            shader.fragmentShader =
-              'varying vec3 windowWorld;\n' +
-              shader.fragmentShader.replace(
-                '#include <map_fragment>',
-                `
-              #ifdef USE_MAP
-              vec3 ray=normalize(normalize(windowWorld-cameraPosition)+vec3(windowWorld.x,0.,windowWorld.z)/40000.);
-              vec2 pano=vec2(fract(atan(ray.z,ray.x)/6.2831853+.5),asin(clamp(ray.y,-1.,1.))/3.14159265+.5);
-              diffuseColor*=texture2D(map,pano);
-              #endif
-            `,
-              )
-          }
+          const view = views.material(mid)
           const outside = new T.Mesh(new T.PlaneGeometry(o.w, o.h), view)
           outside.position.set(mid, o.sill + o.h / 2, -124)
           g.add(outside)
           for (const x of [a + 27, b - 27, mid])
-            box(g, charcoal, x, o.sill + o.h / 2, -77, 54, o.h, 70, 3)
-          for (const y of [o.sill + 24, top - 24]) box(g, charcoal, mid, y, -77, o.w, 48, 70, 2)
+            block(box(g, frame, x, o.sill + o.h / 2, -77, 54, o.h, 70, 3))
+          for (const y of [o.sill + 24, top - 24]) block(box(g, frame, mid, y, -77, o.w, 48, 70, 2))
           box(g, trim, mid, o.sill - 22, 0, o.w + 100, 44, 280, 4)
           if (len > o.w + 430)
             for (const sign of [-1, 1]) {
@@ -285,9 +311,10 @@ export function buildRoom(r: Room, floorMap: T.Texture, plan: boolean) {
                 )
               }
               geo.computeVertexNormals()
-              const linen = paint('#ddd2c8')
+              const linen = paint('#d3bda5')
               linen.side = T.DoubleSide
               linen.vertexColors = true
+              fill.attach(linen)
               const colors = []
               for (let j = 0; j < pos.count; j++) {
                 const v = 0.49 + 0.47 * ((pos.getZ(j) + 65) / 130)
@@ -340,14 +367,7 @@ export function buildRoom(r: Room, floorMap: T.Texture, plan: boolean) {
   }
   return {
     root,
-    daylight(tex: T.Texture | undefined, strength: number, night: boolean) {
-      for (const m of views) {
-        if (tex && m.map !== tex) {
-          m.map = tex
-          m.needsUpdate = true
-        }
-        m.color.setScalar(night ? 0.85 : 0.07 + 2.1 * strength)
-      }
+    daylight(strength: number) {
       for (const m of glows) m.opacity = strength * 0.085
     },
     update(p: T.Vector3, plan: boolean, preview: string, interior = false) {

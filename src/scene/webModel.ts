@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { finishSurface } from './surface'
+import { finishSurface, type WindowFill } from './surface'
 import { finishes, type Finish, type Item } from '../core/model'
 import { geometry, limits, MiB } from '../platform/calibration'
 import type { ModelMeta } from '../platform/schema'
@@ -57,7 +57,10 @@ async function load(url: string, controller: AbortController) {
 type Entry = { count: number; source?: T.Group; promise: Promise<T.Group>; controller: AbortController }
 export class Models {
   private loaded = new Map<string, Entry>()
-  constructor(private store?: Source) {}
+  constructor(
+    private store?: Source,
+    private fill?: WindowFill,
+  ) {}
   show(item: PartView, parent: T.Group, preview: boolean, redraw: () => void) {
     const id = item.asset!,
       meta = this.store?.site.models[id]
@@ -80,15 +83,24 @@ export class Models {
     }
     const entry = e
     entry.count++
-    return new ModelView(item, meta, parent, preview, redraw, entry, () => {
-      if (--entry.count) return
-      queueMicrotask(() => {
-        if (entry.count) return
-        entry.controller.abort()
-        if (entry.source) disposeSource(entry.source)
-        if (this.loaded.get(url) === entry) this.loaded.delete(url)
-      })
-    })
+    return new ModelView(
+      item,
+      meta,
+      parent,
+      preview,
+      redraw,
+      entry,
+      () => {
+        if (--entry.count) return
+        queueMicrotask(() => {
+          if (entry.count) return
+          entry.controller.abort()
+          if (entry.source) disposeSource(entry.source)
+          if (this.loaded.get(url) === entry) this.loaded.delete(url)
+        })
+      },
+      this.fill,
+    )
   }
 }
 export function orient(root: T.Group, meta: ModelMeta) {
@@ -139,6 +151,7 @@ export class ModelView {
     redraw: () => void,
     entry: Entry,
     private release: () => void,
+    fill?: WindowFill,
   ) {
     const guideShape = new T.BoxGeometry(item.w, item.h, item.d)
     this.guide = new T.LineSegments(
@@ -159,6 +172,7 @@ export class ModelView {
         const index = slotIndex(base)
         if (!mapping.has(base)) {
           const mat = recolor(base, item.slots?.[index], preview)
+          if (mat.isMeshStandardMaterial) fill?.attach(mat)
           mapping.set(base, mat)
           this.materials.push(mat)
         }

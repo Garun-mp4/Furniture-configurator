@@ -48,6 +48,14 @@ const shot = async (name: string, p: Page = mobile) => {
 const button = (name: string) => mobile.getByRole('button', { name, exact: true }).first()
 const scene = mobile.locator('canvas[aria-label="Трёхмерная комната"]')
 try {
+  for (const name of [
+    ...['brooklyn', 'tree', 'forest', 'city', 'lake', 'night'].map((v) => 'views/' + v),
+    ...['wood', 'grain-normal', 'grain-rough'].map((v) => 'materials/' + v),
+  ]) {
+    const response = await mobile.request.get(origin + '/interiors/' + name + '.webp')
+    assert.equal(response.status(), 200)
+    assert.match(response.headers()['content-type'], /^image\/webp/)
+  }
   const cdp = await mobile.context().newCDPSession(mobile)
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 3 })
   const bytes = await makeLimitModel()

@@ -286,6 +286,11 @@ try {
   await page.getByText('Не удалось открыть проект.', { exact: false }).waitFor()
   assert.equal((await saved(page)).items.length, 0)
   await input.setInputFiles(path)
+  // Reading the ZIP and scheduling autosave are asynchronous.
+  await page.waitForFunction(
+    (expected) => JSON.parse(localStorage.getItem('mebel:v1:auto'))?.name === expected,
+    name,
+  )
   const data = await saved(page)
   assert.equal(data.name, name)
   await model.close()

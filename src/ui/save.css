@@ -109,3 +109,78 @@
     font-size: 15px;
   }
 }
+dialog:has(.tour) .save-project label {
+  margin: 0 0 7px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+}
+.save-project:has(.tour) .name {
+  border-radius: 10px;
+  padding-inline: 13px;
+  font-weight: 600;
+  font-size: 17px;
+  border-color: #c4c6ce;
+  margin-top: 6px;
+}
+.save-project:has(.tour) .save-option {
+  background: transparent;
+  padding: 16px 12px;
+  gap: 17px;
+  font-size: 17px;
+  margin: 0;
+  line-height: 1.25;
+  border-radius: 0;
+}
+.save-project:has(.tour) .save-option + .save-option:not(.share-project) {
+  border-top: 1px solid var(--line);
+}
+.save-project:has(.tour) .save-option strong {
+  font-weight: 650;
+}
+.save-project:has(.tour) .save-option small {
+  margin-top: 3px;
+  color: #44444c;
+  font-size: 14px;
+}
+.save-project:has(.tour) .save-option svg:first-child {
+  width: 26px;
+  height: 26px;
+}
+.save-project:has(.tour) .save-option svg:last-child {
+  width: 20px;
+  height: 20px;
+}
+.save-project:has(.tour) .save-option:hover {
+  background: var(--canvas);
+}
+.save-project:has(.tour) .share-project {
+  background: var(--accent);
+  color: #fff;
+  border-radius: 15px;
+  margin-top: 10px;
+  padding: 14px 14px;
+}
+.save-project:has(.tour) .share-project:hover:not(:disabled) {
+  background: #005aba;
+  color: white;
+}
+.save-project:has(.tour) .share-project :is(small, svg) {
+  color: white;
+}
+@media (max-height: 760px), (max-width: 510px) {
+  .save-project:has(.tour) .save-option {
+    padding: 12px 9px;
+    gap: 12px;
+    font-size: 16px;
+  }
+  .save-project:has(.tour) .save-option small {
+    font-size: 13px;
+  }
+  .save-project:has(.tour) .name {
+    height: 40px;
+  }
+  .save-project:has(.tour) .share-project {
+    margin-top: 6px;
+  }
+}

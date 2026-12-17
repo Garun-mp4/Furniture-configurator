@@ -170,8 +170,10 @@ export function LightingPanel() {
               else save({ ...light, outside, daylight: light.outside === 'night' ? 84 : light.daylight })
             }}
           >
-            <option value="forest">Природа</option>
-            <option value="city">Город</option>
+            <option value="brooklyn">Нью-Йорк · Бруклин</option>
+            <option value="lake">Горное озеро</option>
+            <option value="forest">Сосновый лес</option>
+            <option value="city">Улица у парка</option>
             <option value="night">Ночной город</option>
           </select>
         </label>

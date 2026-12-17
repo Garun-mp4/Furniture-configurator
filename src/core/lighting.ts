@@ -206,7 +206,7 @@ export function schemes(p: Project) {
       const light: Lighting = {
         version: 1,
         mode: 'auto',
-        outside: p.lighting?.outside ?? 'forest',
+        outside: p.lighting?.outside ?? 'brooklyn',
         daylight: win.length ? 84 : 0,
         contrast,
         power,
@@ -265,7 +265,7 @@ export function lighting(p: Project): Lighting {
     const base: Lighting = {
       version: 1,
       mode: 'day',
-      outside: 'forest',
+      outside: 'brooklyn',
       daylight: sun ? 84 : 0,
       power: sun ? 38 : 87,
       kelvin: 3900,

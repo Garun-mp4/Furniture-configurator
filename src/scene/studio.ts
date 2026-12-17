@@ -67,7 +67,7 @@ export function studio(canvas: HTMLCanvasElement, invalidate: () => void) {
     if (room) disposeTree(room.root)
     current = r
     planOnly = plan
-    room = buildRoom(r, floor, planOnly)
+    room = buildRoom(r, floor, planOnly, lights)
     gl.shadowMap.needsUpdate = true
     scene.add(room.root)
     invalidate()
@@ -76,7 +76,7 @@ export function studio(canvas: HTMLCanvasElement, invalidate: () => void) {
     const plan = camera === rig.camera && rig.view === 'plan'
     if (planOnly !== plan && current) setRoom(current, plan)
     lights.fixtures.visible = !plan
-    room?.daylight(lights.panorama(), lights.daylight, lights.night)
+    room?.daylight(lights.daylight)
     room?.update(camera.position, plan, preview, interior)
   }
   function render(preview: string) {

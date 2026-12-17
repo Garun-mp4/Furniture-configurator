@@ -1,16 +1,57 @@
 dialog:has(.tour) {
-  width: min(544px, 94vw);
-  max-height: 94dvh;
+  --tour-pad: clamp(14px, 3vw, 22px);
+  width: min(680px, 95vw, max(510px, calc((96dvh - 394px) / 0.45)));
+  max-height: 96dvh;
+  overscroll-behavior: contain;
+  box-shadow: 0 24px 80px #18141a33;
 }
-.tour {
-  margin: 0 0 12px;
+dialog:not(.guide) article:has(.tour) {
+  position: relative;
+  padding: 0 var(--tour-pad) var(--tour-pad);
+}
+dialog article:has(.tour) > h2 {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  z-index: 3;
+  margin: 0;
+}
+dialog article:has(.tour) > h2 span {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+dialog article:has(.tour) > h2 button {
+  width: 44px;
+  height: 44px;
+  color: #141414;
+  border-radius: 50%;
+  filter: drop-shadow(0 0 3px #fffd);
+}
+dialog article:has(.tour) > h2 button:hover {
+  background: #ffffffc9;
+}
+dialog article:has(.tour) > h2 svg {
+  width: 27px;
+  height: 27px;
+  stroke-width: 1.75;
+}
+dialog section.tour {
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+}
+.tour-screen,
+.tour-track {
+  margin-inline: calc(-1 * var(--tour-pad));
 }
 .tour-screen {
   position: relative;
   overflow: hidden;
-  border-radius: 16px;
   background: var(--canvas);
-  aspect-ratio: 16/9;
+  aspect-ratio: 20/9;
   display: grid;
   place-items: center;
 }
@@ -20,12 +61,13 @@ dialog:has(.tour) {
   height: 100%;
   pointer-events: none;
 }
+.tour-track {
+  height: 5px;
+  background: #e9e9ee;
+}
 .tour-time {
-  height: 3px;
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 100%;
+  display: block;
+  height: 100%;
   background: var(--accent);
   transform-origin: left;
   transform: scaleX(0);
@@ -33,47 +75,48 @@ dialog:has(.tour) {
 .tour-actions {
   display: flex;
   align-items: center;
-  margin-top: 5px;
-  gap: 4px;
+  min-height: 49px;
+  gap: 1px;
+  border-bottom: 1px solid var(--line);
 }
 .tour button {
-  min-width: 40px;
-  height: 40px;
+  min-width: 44px;
+  height: 44px;
   color: var(--accent);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
-  border-radius: 22px;
+  border-radius: 12px;
 }
 .tour button:hover {
   background: var(--pale);
 }
 .tour-actions button:last-child {
-  padding: 0 12px;
+  padding: 0 6px;
   margin-left: auto;
 }
 .tour button svg {
-  width: 18px;
-  height: 18px;
+  width: 21px;
+  height: 21px;
+  stroke-width: 1.8;
 }
 .tour [role='status'] {
   font-size: 13px;
   color: var(--muted);
 }
-@media (max-height: 790px) {
-  .tour-screen {
-    max-height: 31dvh;
-    margin: auto;
+@media (max-height: 760px) {
+  .tour-actions {
+    min-height: 44px;
   }
-  .tour-screen canvas {
-    object-fit: contain;
+  dialog section.tour {
+    margin-bottom: 10px;
   }
 }
-@media (max-width: 600px) {
+@media (max-width: 420px) {
   .tour button {
-    min-width: 44px;
-    height: 44px;
+    font-size: 14px;
   }
-  .tour {
-    margin-bottom: 6px;
+  dialog article:has(.tour) > h2 svg {
+    width: 23px;
+    height: 23px;
   }
 }

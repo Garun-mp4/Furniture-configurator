@@ -20,7 +20,7 @@ import { snapshotProject } from '../scene/snapshots'
 import './save.css'
 
 type Bundle = { file: Blob; name: string }
-export function Save() {
+export function Save({ children }: { children?: React.ReactNode }) {
   const p = useStore((s) => s.p)
   const [name, rename] = useState(p.name)
   const [send, show] = useState(false)
@@ -86,6 +86,7 @@ export function Save() {
   return (
     <div className="save-project">
       {!send && <Tour name={name} />}
+      {children}
       {send ? (
         <>
           <button
@@ -199,7 +200,7 @@ export function Save() {
             </button>
           )}
           {commerce && (
-            <button className="save-option" onClick={() => set({ dialog: 'Смета' })}>
+            <button className="save-option share-project" onClick={() => set({ dialog: 'Смета' })}>
               <Send />
               <div>
                 <strong>Открыть смету</strong>

@@ -29,6 +29,19 @@ try {
       p.screenshot({ path: 'artifacts/' + name + (mobile ? '-mobile' : '') + '.png' })
     await click('Пропустить')
     await click('Свет')
+    const outside = p.getByRole('combobox', { name: 'За окном' })
+    assert.equal(await outside.inputValue(), 'brooklyn')
+    assert.equal(await outside.locator('option').count(), 5)
+    for (const view of ['lake', 'forest', 'night', 'brooklyn']) {
+      await outside.selectOption(view)
+      await p.waitForFunction(
+        (name) =>
+          performance.getEntriesByName(location.origin + '/interiors/views/' + name + '.webp').length >
+          0,
+        view,
+      )
+      assert.equal(await outside.inputValue(), view)
+    }
     await click('Рекомендуемое')
     await p.locator('.light-map').waitFor()
     await p.waitForTimeout(500)
@@ -75,6 +88,21 @@ try {
     console.log({ mobile, latency })
     assert(latency < 5000)
     await click('Пауза')
+    const layout = await p.locator('dialog').evaluate((dialog) => {
+      const screen = dialog.querySelector('.tour-screen').getBoundingClientRect()
+      const box = dialog.getBoundingClientRect()
+      const close = dialog.querySelector('h2 button').getBoundingClientRect()
+      return {
+        top: screen.top - box.top,
+        width: screen.width - box.width,
+        ratio: screen.width / screen.height,
+        overflow: dialog.scrollWidth - dialog.clientWidth,
+        overlay: close.top >= screen.top && close.bottom <= screen.bottom && close.right <= screen.right,
+      }
+    })
+    assert(Math.abs(layout.top) <= 1 && Math.abs(layout.width) <= 1)
+    assert(Math.abs(layout.ratio - 20 / 9) < 0.02)
+    assert(layout.overlay && !layout.overflow)
     await snap('tour')
     const download = async (name, file) => {
       const [d] = await Promise.all([p.waitForEvent('download', { timeout: 120000 }), click(name)])
@@ -97,8 +125,8 @@ try {
       ).streams[0]
       console.log(data.codec_name, data.width, data.height, data.nb_frames, data.duration)
       assert.equal(data.codec_name, 'h264')
-      assert.equal(data.width, 1280)
-      assert.equal(data.height, 720)
+      assert.equal(data.width, 1920)
+      assert.equal(data.height, 864)
       assert.equal(data.nb_frames, '288')
     }
     await p.keyboard.press('Escape')

@@ -1,7 +1,9 @@
 import * as T from 'three'
 import { fits, lighting, temperature, windows } from '../core/lighting'
 import { extent, direction } from '../core/outline'
-import { finishes, type Project, type Lighting, type Lamp, type Room } from '../core/model'
+import { finishes, type Project, type Lamp, type Room } from '../core/model'
+import { exterior } from './exterior'
+import { WindowFill } from './surface'
 import { disposeTree } from './room'
 
 function tint(k: number) {
@@ -26,12 +28,16 @@ export function illumination(
   sky: T.HemisphereLight,
   invalidate: () => void,
 ) {
-  const maps = new Map<string, T.Texture>()
+  const views = exterior(invalidate)
   const local: T.SpotLight[] = []
-  let area: T.RectAreaLight | undefined,
-    areaLoading = false,
-    requested = false
+  const fill = new WindowFill()
   const fixtures = new T.Group()
+  // Oriented bounds for broad, soft occlusion on surfaces behind cabinetry.
+  // Fixed limits keep shader cost independent of the catalog size.
+  const centers = Array.from({ length: 8 }, () => new T.Vector4())
+  const sizes = centers.map(() => new T.Vector4())
+  const windowLight = new T.Vector4()
+  const indirect = { centers, sizes, windowLight, count: { value: 0 } }
   const body = new T.CylinderGeometry(1, 1, 1, 24)
   const bulb = new T.SphereGeometry(1, 20, 12)
   const shell = new T.MeshStandardMaterial({ color: 0x505054, metalness: 0.45, roughness: 0.43 })
@@ -42,30 +48,7 @@ export function illumination(
     glass: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>
   }> = []
   scene.add(sun.target, fixtures)
-  let updateArea: () => void = () => {}
-  let disposed = false
-  let active: Lighting['outside'] = 'forest',
-    day = 1
-  function panorama() {
-    const map = maps.get(active)
-    return map?.image ? map : undefined
-  }
-  function load(name: string) {
-    if (maps.has(name)) return
-    const tex = new T.TextureLoader().load(
-      '/' + name + '.webp',
-      () => {
-        if (!disposed) invalidate()
-      },
-      undefined,
-      () => {
-        if (!disposed) invalidate()
-      },
-    )
-    tex.colorSpace = T.SRGBColorSpace
-    tex.wrapS = T.RepeatWrapping
-    maps.set(name, tex)
-  }
+  let day = 1
   function fixture(i: number, l: Lamp, ceiling: number) {
     if (!indicators[i]) {
       const group = new T.Group(),
@@ -104,15 +87,34 @@ export function illumination(
     day = key ? light.daylight * 0.01 : 0
     // Redistribute fill into directional light. Zero preserves existing projects.
     const contrast = (light.contrast ?? 0) / 100
-    active = light.outside
-    if (key) load(active)
+    views.set(key ? light.outside : undefined, day)
     const span = Math.hypot(r.w, r.d, r.h) * 0.56
     const normal = key?.n ?? { x: 0.55, z: -0.85 }
+    const detailed = level === 3
+    indirect.count.value = 0
+    windowLight.set(
+      key?.x ?? 0,
+      key?.y ?? 0,
+      key?.z ?? 0,
+      detailed && key ? day * Math.min(1, key.area / 2800000) : 0,
+    )
+    if (detailed) {
+      const area = (o: Project['items'][number]) => o.w * o.h
+      for (const o of [...p.items].sort((a, b) => area(b) - area(a)).slice(0, centers.length)) {
+        const i = indirect.count.value++
+        const axis = direction(-o.angle)
+        const thin = o.sku === 'desk' || o.sku === 'office' || o.sku === 'dining' || o.sku === 'round'
+        const half = thin ? o.t / 2 : o.h / 2
+        centers[i].set(o.x, o.y + o.h - half, o.z, axis.x)
+        sizes[i].set(o.w / 2, half, o.d / 2, axis.z)
+      }
+    }
+    const slant = detailed ? 0.89 * (normal.x < -0.5 ? -1 : 1) : 0.58
     sun.target.position.set(c.x, r.h / 2, c.z)
     sun.position.set(
-      c.x - normal.x * span * 1.9 - normal.z * span * 0.58,
-      r.h / 2 + span * 1.24,
-      c.z - normal.z * span * 1.9 + normal.x * span * 0.58,
+      c.x - normal.x * span * 1.9 - normal.z * span * slant,
+      r.h / 2 + span * (detailed ? 0.87 : 1.24),
+      c.z - normal.z * span * 1.9 + normal.x * span * slant,
     )
     Object.assign(sun.shadow.camera, {
       near: 10,
@@ -123,37 +125,11 @@ export function illumination(
       bottom: -span,
     })
     sun.shadow.camera.updateProjectionMatrix()
-    // Load LTC lookup tables only for the explicit high quality profile.
-    // Direct sunlight and the window's diffuse contribution share the same normal.
-    requested = !!key && level === 3
-    if (requested && !areaLoading) {
-      areaLoading = true
-      void import('three/addons/lights/RectAreaLightUniformsLib.js')
-        .then(({ RectAreaLightUniformsLib }) => {
-          if (disposed) return
-          RectAreaLightUniformsLib.init()
-          area = new T.RectAreaLight(0xe4eeff)
-          scene.add(area)
-          updateArea()
-          invalidate()
-        })
-        .catch(() => {
-          areaLoading = false
-        })
-    }
-    updateArea = () => {
-      if (!area) return
-      area.visible = requested
-      if (!requested) return
-      area.position.set(key.x, key.y, key.z)
-      area.lookAt(key.x + normal.x, key.y, key.z + normal.z)
-      area.width = key.w
-      area.height = key.h
-      area.intensity = 1.65 * day * (1 + contrast)
-    }
-    updateArea()
-    sun.intensity = day * 2.15 * (1 + contrast)
-    sun.color.set(0xfff1dc)
+    fill.center.copy(windowLight)
+    fill.center.w = detailed ? 1.65 * day * (1 + contrast) : 0
+    fill.axis.set(normal.x, 0, normal.z, (key?.area ?? 0) / Math.PI)
+    sun.intensity = day * (detailed ? 3.65 : 2.15) * (1 + contrast)
+    sun.color.set(detailed ? 0xffe6c6 : 0xfff1dc)
     const lamps = light.lamps.filter((l) => fits(p, l))
     indicators.forEach((v) => (v.group.visible = v.stem.visible = false))
     lamps.forEach((l, i) => fixture(i, { ...l, power: (l.power * light.power) / 100 }, r.h))
@@ -164,7 +140,7 @@ export function illumination(
       Math.min(1, on.reduce((s, l) => s + l.power / 100, 0) * strength * 0.75) * (1 - 0.48 * contrast)
     const diffuseDay = day * (1 - 0.085 * contrast)
     scene.environmentIntensity = 0.055 + 0.32 * diffuseDay + 0.24 * ambience
-    sky.color.copy(tint(light.kelvin)).lerp(new T.Color(0xe4eeff), day)
+    sky.color.copy(tint(light.kelvin)).lerp(new T.Color(detailed ? 0xfff3e7 : 0xe4eeff), day)
     sky.groundColor.copy(sky.color).multiply(bounceTint(r))
     sky.intensity = 0.22 + 1.04 * diffuseDay + 0.85 * ambience
     // Keep the number of shader permutations bounded. Excess lamps share nearby slots.
@@ -222,7 +198,9 @@ export function illumination(
   }
   return {
     apply,
-    panorama,
+    fill,
+    indirect,
+    views,
     fixtures,
     get daylightShadows() {
       return day >= 0.15
@@ -230,14 +208,8 @@ export function illumination(
     get daylight() {
       return day
     },
-    get night() {
-      return active === 'night'
-    },
     dispose() {
-      disposed = true
-      area?.removeFromParent()
-      area?.dispose()
-      maps.forEach((m) => m.dispose())
+      views.dispose()
       disposeTree(fixtures)
       body.dispose()
       bulb.dispose()
