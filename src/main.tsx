@@ -29,6 +29,7 @@ import {
   Trash2,
   Undo2,
   PanelsTopLeft,
+  Lightbulb,
   Save,
   Calculator,
   Cuboid,
@@ -268,6 +269,7 @@ function Nav() {
           ['Мебель', <Sofa />],
           ['Комната', <House />],
           ['Отделка', <Layers />],
+          ['Свет', <Lightbulb />],
           ['Проект', <Folder />],
         ] as const
       )
@@ -547,7 +549,7 @@ function App() {
     )
   const roomNote = s.mobile && !s.full && s.sheet && s.panel === 'Комната' && !s.id
   const preview = s.sketch && sketchPreview(s.sketch)
-  const right = s.mobile ? s.sheet : !s.compact,
+  const right = s.mobile ? s.sheet : !s.compact && (s.panel !== 'Свет' || !!s.id),
     left = s.panel && (!s.mobile || !right)
   const menu =
     s.mobile &&
@@ -598,7 +600,7 @@ function App() {
           </div>
         )}
         {s.guide?.panel && <Left example={s.guide.panel} />}
-        {!s.mobile && s.compact && !s.full && (
+        {!s.mobile && s.panel !== 'Свет' && s.compact && !s.full && (
           <button className="reopen" onClick={() => set({ compact: false })}>
             <Settings2 />
           </button>

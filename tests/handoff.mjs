@@ -108,7 +108,7 @@ try {
   assert.equal(await sample.locator('.line').count(), 4)
   await sample.locator('header .save').click()
   await by(sample, 'Сохранить копию').click()
-  await sample.locator('nav button').nth(3).click()
+  await sample.locator('nav').getByRole('button', { name: 'Проект', exact: true }).click()
   await by(sample, 'Мои проекты').click()
   await sample.locator('dialog .row small').filter({ hasText: 'Черновик' }).waitFor()
   assert.equal(await sample.locator('dialog .row').count(), 2)
@@ -272,11 +272,11 @@ try {
   assert.equal(destinations.length, 2)
   await page.keyboard.press('Escape')
   await by(page, 'В комнату').click()
-  await page.locator('nav button').nth(3).click()
+  await page.locator('nav').getByRole('button', { name: 'Проект', exact: true }).click()
   await by(page, 'Новый проект').click()
   await by(page, 'Продолжить').click()
   assert.equal((await saved(page)).items.length, 0)
-  await page.locator('nav button').nth(3).click()
+  await page.locator('nav').getByRole('button', { name: 'Проект', exact: true }).click()
   const input = page.locator('input[type=file]')
   await input.setInputFiles({
     name: 'invalid.zip',

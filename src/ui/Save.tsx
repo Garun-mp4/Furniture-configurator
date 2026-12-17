@@ -1,3 +1,4 @@
+import { Tour } from './Tour'
 import { useEffect, useRef, useState } from 'react'
 import {
   Archive,
@@ -84,6 +85,7 @@ export function Save() {
   }
   return (
     <div className="save-project">
+      {!send && <Tour name={name} />}
       {send ? (
         <>
           <button

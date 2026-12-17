@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { doorSwing } from '../core/door'
 import { at, axisRect, depth, edges, extent, next, dot, degrees } from '../core/outline'
 import { finishes, wood, type Room, rad } from '../core/model'
@@ -41,8 +42,18 @@ export function shadow(w: number, d: number, alpha: number) {
   mesh.position.y = 2
   return mesh
 }
-export function buildRoom(r: Room, floorMap: T.Texture, forest: T.Texture, plan: boolean) {
+export function buildRoom(r: Room, floorMap: T.Texture, plan: boolean) {
   const root = new T.Group()
+  const blockers: T.BufferGeometry[] = []
+  const views: T.MeshBasicMaterial[] = [],
+    glows: T.MeshBasicMaterial[] = []
+  function block(mesh: T.Mesh) {
+    mesh.updateWorldMatrix(true, false)
+    const geo = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone()
+    geo.applyMatrix4(mesh.matrixWorld)
+    for (const a of Object.keys(geo.attributes)) if (a !== 'position') geo.deleteAttribute(a)
+    blockers.push(geo)
+  }
   const leaves = new Map<string, { leaf: T.Group; angle: number }>()
   const list = edges(r),
     sides: T.Group[] = []
@@ -74,7 +85,7 @@ export function buildRoom(r: Room, floorMap: T.Texture, forest: T.Texture, plan:
   plaster.color.multiplyScalar(0.79)
   if (wood.includes(r.wall)) plaster.map = floorMap
   const ceil = paint('#ffffff')
-  ceil.emissive.setHex(0x5a5a62)
+  ceil.emissive.setHex(0x22222a)
   const trim = paint('#f5eee7')
   const charcoal = paint('#423d39')
   const frame = paint('#f7f4ed')
@@ -99,7 +110,7 @@ export function buildRoom(r: Room, floorMap: T.Texture, forest: T.Texture, plan:
   vec3 edges=roomSize-abs(wp-roomCenter);
   float nearEdge=${isFloor ? 'min(edges.x,edges.z)' : mat === ceil ? 'min(edges.x,edges.z)' : 'min(max(edges.x,edges.z),min(edges.y,wp.y))'};
   float occ=1.-.24*exp(-max(0.,nearEdge)/240.)-.16*exp(-max(0.,nearEdge)/36.);
-  outgoingLight*=occ*(1.-.15*(wp.x-roomCenter.x)/roomSize.x);
+  outgoingLight*=occ;
   #include <opaque_fragment>`,
         )
     }
@@ -120,6 +131,7 @@ export function buildRoom(r: Room, floorMap: T.Texture, forest: T.Texture, plan:
   }
   slab(floor, -90, 90)
   const ceiling = plan ? undefined : slab(ceil, r.h, 80)
+  if (ceiling) block(ceiling)
   if (!plan)
     for (const a of r.obstacles) {
       const metal = a.kind === 'pipe' || a.kind === 'radiator'
@@ -196,6 +208,7 @@ export function buildRoom(r: Room, floorMap: T.Texture, forest: T.Texture, plan:
           pos.setX(j, x + T.MathUtils.clamp(shift, -(b - a) * 0.45, (b - a) * 0.45))
         }
         panel.geometry.computeVertexNormals()
+        block(panel)
         if (!low) box(g, trim, (a + b) / 2, 42, 7, b - a, 84, 14, 2)
       }
       for (const o of r.openings.filter((o) => o.wall === side).sort((a, b) => a.offset - b.offset)) {
@@ -227,11 +240,30 @@ export function buildRoom(r: Room, floorMap: T.Texture, forest: T.Texture, plan:
             box(leaf, charcoal, sign * (o.w - 151), 1010, faceZ + face * 66, 145, 21, 24, 9)
           }
         } else {
-          const view = new T.MeshBasicMaterial({ map: forest, color: new T.Color(3.2, 3.2, 3.1) })
+          const view = new T.MeshBasicMaterial({ color: 0xe9f1fb })
+          views.push(view)
+          // A single horizon for all windows, with a small shift for nearby scenery.
+          view.onBeforeCompile = (shader) => {
+            shader.vertexShader =
+              'varying vec3 windowWorld;\n' +
+              shader.vertexShader.replace(
+                '#include <project_vertex>',
+                '#include <project_vertex>\n windowWorld=(modelMatrix*vec4(transformed,1.)).xyz;',
+              )
+            shader.fragmentShader =
+              'varying vec3 windowWorld;\n' +
+              shader.fragmentShader.replace(
+                '#include <map_fragment>',
+                `
+              #ifdef USE_MAP
+              vec3 ray=normalize(normalize(windowWorld-cameraPosition)+vec3(windowWorld.x,0.,windowWorld.z)/40000.);
+              vec2 pano=vec2(fract(atan(ray.z,ray.x)/6.2831853+.5),asin(clamp(ray.y,-1.,1.))/3.14159265+.5);
+              diffuseColor*=texture2D(map,pano);
+              #endif
+            `,
+              )
+          }
           const outside = new T.Mesh(new T.PlaneGeometry(o.w, o.h), view)
-          const uv = outside.geometry.attributes.uv
-          for (let n = 0; n < uv.count; n++)
-            uv.setXY(n, 0.3 + uv.getX(n) * 0.21, 0.38 + uv.getY(n) * 0.31)
           outside.position.set(mid, o.sill + o.h / 2, -124)
           g.add(outside)
           for (const x of [a + 27, b - 27, mid])
@@ -286,6 +318,7 @@ export function buildRoom(r: Room, floorMap: T.Texture, forest: T.Texture, plan:
               depthWrite: false,
             }),
           )
+          glows.push(glow.material)
           glow.rotation.x = -Math.PI / 2
           glow.position.set(mid, 13, inward * 0.38)
           g.add(glow)
@@ -294,14 +327,35 @@ export function buildRoom(r: Room, floorMap: T.Texture, forest: T.Texture, plan:
       }
       segment(left, len / 2)
     })
+  if (blockers.length) {
+    const geometry = mergeGeometries(blockers)
+    blockers.forEach((g) => g.dispose())
+    const mask = new T.Mesh(
+      geometry,
+      new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: T.DoubleSide }),
+    )
+    mask.castShadow = true
+    mask.userData.shadowOnly = true
+    root.add(mask)
+  }
   return {
     root,
-    update(p: T.Vector3, plan: boolean, preview: string) {
+    daylight(tex: T.Texture | undefined, strength: number, night: boolean) {
+      for (const m of views) {
+        if (tex && m.map !== tex) {
+          m.map = tex
+          m.needsUpdate = true
+        }
+        m.color.setScalar(night ? 0.85 : 0.07 + 2.1 * strength)
+      }
+      for (const m of glows) m.opacity = strength * 0.085
+    },
+    update(p: T.Vector3, plan: boolean, preview: string, interior = false) {
       if (!ceiling) return
       for (const [id, { leaf, angle }] of leaves) leaf.rotation.y = id === preview ? angle : 0
       ceiling.visible = !plan && p.y < r.h - 35
       list.forEach((e, i) => {
-        sides[i].visible = !plan && depth(e, p) >= 0
+        sides[i].visible = !plan && (interior || depth(e, p) >= 0)
       })
     },
   }

@@ -1,3 +1,4 @@
+import { LightingPanel } from './LightingPanel'
 import { useRef, useState } from 'react'
 import {
   Check,
@@ -580,7 +581,9 @@ export function Left({ example, hidden }: { example?: 'Комната' | 'Меб
           <X />
         </button>
       </h2>
-      {panel === 'Мебель' ? (
+      {panel === 'Свет' ? (
+        <LightingPanel />
+      ) : panel === 'Мебель' ? (
         <Catalog />
       ) : panel === 'Проект' ? (
         <Project />

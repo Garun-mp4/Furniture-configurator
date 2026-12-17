@@ -41,7 +41,7 @@ const screenshot = async (name) => {
 }
 const nav = (i) => p.locator('nav button').nth(i).click()
 const empty = async () => {
-  await nav(3)
+  await p.locator('nav').getByRole('button', { name: 'Проект', exact: true }).click()
   await p.locator('main').getByRole('button', { name: 'Новый проект', exact: true }).click()
   await click('Продолжить')
 }

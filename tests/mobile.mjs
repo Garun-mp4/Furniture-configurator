@@ -90,7 +90,12 @@ try {
   await page.goto(url + '?profile')
   await tap('Пропустить')
   await page.waitForFunction(() => document.querySelector('canvas').stats().frames > 1)
-  assert.deepEqual(await page.locator('nav button').allTextContents(), ['Мебель', 'Комната', 'Проект'])
+  assert.deepEqual(await page.locator('nav button').allTextContents(), [
+    'Мебель',
+    'Комната',
+    'Свет',
+    'Проект',
+  ])
   const home = await screen('home')
   await page.touchscreen.tap(188, 400)
   const peek = await screen('selected')

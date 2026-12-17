@@ -1,9 +1,13 @@
 # Ресурсы и лицензии
 
-В проекте использованы две локальные карты [Poly Haven](https://polyhaven.com/license) под [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Условия допускают коммерческое использование и переработку.
+В проекте использованы локальные карты [Poly Haven](https://polyhaven.com/license) под [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Условия допускают коммерческое использование и переработку.
 
 - [Wood Floor](https://polyhaven.com/a/wood_floor), [исходная карта цвета 1K](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_floor/wood_floor_diff_1k.jpg) хранится в `public/floor.jpg`. Для отделок приложение выделяет фрагмент доски, меняет яркость, повторение и оттенок.
-- [Forest Slope](https://polyhaven.com/a/forest_slope) Андреаса Мишока, [исходная панорама 1K](https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/forest_slope_1k.hdr) хранится в `public/forest.hdr`. Вид из окна использует фрагмент панорамы.
+- [Forest Slope](https://polyhaven.com/a/forest_slope) Андреаса Мишока, [исходная панорама 1K](https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/forest_slope_1k.hdr) хранится в `public/forest.hdr`. Для окон используется версия Tonemapped JPG в формате WebP шириной 2048 пикселей (`forest.webp`).
+- [Urban Street 01](https://polyhaven.com/a/urban_street_01) и [Shanghai Bund](https://polyhaven.com/a/shanghai_bund) — дневная и ночная городские панорамы. Файлы `public/city.webp` и `public/night.webp` получены из Tonemapped JPG, ширина 2048 пикселей.
+- [Wood Table 001](https://polyhaven.com/a/wood_table_001) — карты цвета, нормалей OpenGL и шероховатости 1K для мебели. У карты цвета убран исходный оттенок и скорректирована яркость под каталог. Файлы `wood.webp`, `grain-normal.webp` и `grain-rough.webp` размещены в public.
+
+Для экспорта MP4 используется [Mediabunny 1.66.8](https://www.npmjs.com/package/mediabunny/v/1.66.8) под MPL-2.0. [Исходный код версии](https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz) входит в публичный пакет. Библиотека загружается при запросе видео.
 
 Геометрия мебели, комнаты и декора создана процедурно в проекте. Миниатюры в `public/models` получены скриптом из этой геометрии. Концепты пользователя использованы как визуальные ориентиры. Загружать их для работы страницы не требуется.
 

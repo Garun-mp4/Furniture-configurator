@@ -1,0 +1,79 @@
+dialog:has(.tour) {
+  width: min(544px, 94vw);
+  max-height: 94dvh;
+}
+.tour {
+  margin: 0 0 12px;
+}
+.tour-screen {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--canvas);
+  aspect-ratio: 16/9;
+  display: grid;
+  place-items: center;
+}
+.tour-screen canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.tour-time {
+  height: 3px;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  transform: scaleX(0);
+}
+.tour-actions {
+  display: flex;
+  align-items: center;
+  margin-top: 5px;
+  gap: 4px;
+}
+.tour button {
+  min-width: 40px;
+  height: 40px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 500;
+  border-radius: 22px;
+}
+.tour button:hover {
+  background: var(--pale);
+}
+.tour-actions button:last-child {
+  padding: 0 12px;
+  margin-left: auto;
+}
+.tour button svg {
+  width: 18px;
+  height: 18px;
+}
+.tour [role='status'] {
+  font-size: 13px;
+  color: var(--muted);
+}
+@media (max-height: 790px) {
+  .tour-screen {
+    max-height: 31dvh;
+    margin: auto;
+  }
+  .tour-screen canvas {
+    object-fit: contain;
+  }
+}
+@media (max-width: 600px) {
+  .tour button {
+    min-width: 44px;
+    height: 44px;
+  }
+  .tour {
+    margin-bottom: 6px;
+  }
+}

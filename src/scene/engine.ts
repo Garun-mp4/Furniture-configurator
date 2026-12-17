@@ -1,6 +1,10 @@
 import * as T from 'three'
 import { get, selected, begin, finish, change, choose, useStore, note, set } from '../core/store'
 import { commerce } from '../core/commerce'
+import { occlusion } from './occlusion'
+import { PerspectiveCamera } from 'three'
+import { registerTour, type Stage } from './presentation'
+import { storyboard, frame } from './tour'
 import { captureViews, registerCamera } from './snapshots'
 import { persist } from '../core/store'
 import { extent } from '../core/outline'
@@ -87,9 +91,12 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
     frames = 0,
     slow = 0,
     adaptive = false,
+    stable = 0,
     dirty = true,
     dead = false
   let roomDirty = false
+  let refine = 0
+  let tour: Stage | undefined
   let saved: ReturnType<CameraRig['snapshot']> | undefined
   let beforePreview: ReturnType<CameraRig['snapshot']> | undefined
   function invalidate() {
@@ -97,6 +104,15 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
   }
   const app = studio(canvas, invalidate)
   const { gl, rig, scene, sun } = app
+  const ao = occlusion(gl, scene)
+  let calls = 0,
+    triangles = 0
+  function renderEditor(preview: string) {
+    app.render(preview)
+    // Keep diagnostics tied to geometry, not the fullscreen AO compositing triangle.
+    calls = gl.info.render.calls
+    triangles = gl.info.render.triangles
+  }
   const focus = mobileFocus(rig, canvas, invalidate)
   const lib = new Library(commerce?.store)
   lib.onload = () => {
@@ -123,7 +139,7 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
     labels.height = h * Math.min(devicePixelRatio, 2)
   }
   const observer = new ResizeObserver(() => {
-    if (dead || (canvas.clientWidth === rig.width && canvas.clientHeight === rig.height)) return
+    if (tour || dead || (canvas.clientWidth === rig.width && canvas.clientHeight === rig.height)) return
     // Resizing clears both buffers. Draw before paint so a moving divider
     // never exposes a blank canvas between the resize and the next frame.
     cancelAnimationFrame(raf)
@@ -160,7 +176,8 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
   function sync() {
     const s = get(),
       lvl = quality()
-    sun.castShadow = lvl > 0
+    app.lights.apply(s.p, lvl)
+    sun.castShadow = lvl > 0 && app.lights.daylightShadows
     gl.shadowMap.autoUpdate = false
     if (sun.shadow.mapSize.x !== [512, 1024, 1536, 2048][lvl]) {
       sun.shadow.mapSize.setScalar([512, 1024, 1536, 2048][lvl])
@@ -224,7 +241,7 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
   }
   function draw(t: number) {
     raf = 0
-    if (dead) return
+    if (dead || tour) return
     const delta = t - last
     last = t
     const s = get()
@@ -234,6 +251,15 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
       adaptive = true
       dirty = true
       sizing()
+    }
+    if (adaptive && s.quality === 'Авто') {
+      stable = delta < 24 && delta > 6 ? stable + 1 : 0
+      if (stable >= 150) {
+        adaptive = false
+        stable = slow = 0
+        dirty = true
+        sizing()
+      }
     }
     if (roomDirty) {
       roomDirty = false
@@ -276,7 +302,20 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
       if (canvas.dataset.assets !== next) canvas.dataset.assets = next
     }
     const door = previewDoor(s)
-    app.render(door?.id ?? '')
+    renderEditor(door?.id ?? '')
+    clearTimeout(refine)
+    if (rig.view === '3d' && !s.preview && !ghost) {
+      if (quality() === 3) ao.render(rig.perspective)
+      else if (quality() === 2 && !raf && !s.before && !s.dialog) {
+        // Refine once when interaction stops. No continuous render loop.
+        refine = window.setTimeout(() => {
+          if (dead || tour || raf || get().dialog || rig.view !== '3d' || quality() !== 2) return
+          renderEditor(previewDoor(get())?.id ?? '')
+          ao.render(rig.perspective)
+          frames++
+        }, 180)
+      }
+    }
     overlay(
       labels,
       rig.camera,
@@ -330,6 +369,13 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
       arrival = reveal && !reduce.matches ? performance.now() : 0
     }
     if (s.p.room !== prev.p.room) roomDirty = true
+    if (s.p.lighting !== prev.p.lighting && s.p.room === prev.p.room && s.p.items === prev.p.items) {
+      app.lights.apply(s.p, quality())
+      const shadow = quality() > 0 && app.lights.daylightShadows
+      if (!shadow || sun.castShadow !== shadow) gl.shadowMap.needsUpdate = true
+      sun.castShadow = shadow
+      invalidate()
+    }
     if (s.edit !== prev.edit) {
       if (s.edit && o) {
         saved = rig.snapshot()
@@ -401,7 +447,8 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
     }
     if (
       s.preview !== prev.preview ||
-      s.p !== prev.p ||
+      s.p.items !== prev.p.items ||
+      s.p.room !== prev.p.room ||
       s.pose !== prev.pose ||
       s.id !== prev.id ||
       s.quality !== prev.quality ||
@@ -419,14 +466,96 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
       s.grid !== prev.grid ||
       s.dims !== prev.dims ||
       cmd ||
-      s.warning !== prev.warning
+      s.warning !== prev.warning ||
+      (!!prev.dialog && !s.dialog)
     )
       invalidate()
+  })
+  const detachTour = registerTour(() => {
+    if (dead || gl.getContext().isContextLost()) return
+    if (tour) return tour
+    cancelAnimationFrame(raf)
+    draw(performance.now())
+    const p = get().p
+    const models = [...objects.values()]
+    const pending = models.filter((m) => !m.preview && m.model && m.model.state !== 'ready')
+    if (pending.some((m) => m.model?.state === 'error')) throw Error('Не удалось загрузить модель.')
+    if (pending.length) return
+    const shots = storyboard(p),
+      camera = new PerspectiveCamera(55, 16 / 9, 18, 120000)
+    const overlayCanvas = labels.getContext('2d')!
+    overlayCanvas.save()
+    overlayCanvas.setTransform(1, 0, 0, 1, 0, 0)
+    overlayCanvas.globalCompositeOperation = 'destination-over'
+    overlayCanvas.drawImage(canvas, 0, 0, labels.width, labels.height)
+    overlayCanvas.restore()
+    batch.clear()
+    const old = models.map((m) => ({
+      m,
+      visible: m.root.visible,
+      pose: m.pose,
+      pull: m.pull,
+      swing: m.swing,
+      y: m.root.position.y,
+    }))
+    for (const m of models) {
+      m.root.visible = !m.preview
+      m.root.position.y = m.item.y
+      m.pose = closed
+      m.pull = m.swing = 0
+      m.place()
+    }
+    function group() {
+      if (models.length > 10) batch.update(models.filter((m) => !m.preview))
+    }
+    group()
+    gl.shadowMap.needsUpdate = true
+    const stage: Stage = {
+      camera,
+      shots,
+      gl,
+      scene,
+      paint(target, time) {
+        if (tour !== stage || dead || gl.getContext().isContextLost())
+          throw Error('Графика недоступна. Повторите после восстановления.')
+        if (gl.getPixelRatio() !== 1) gl.setPixelRatio(1)
+        if (canvas.width !== target.width || canvas.height !== target.height)
+          gl.setSize(target.width, target.height, false)
+        group()
+        app.prepare('', camera, frame(camera, shots, time))
+        gl.render(scene, camera)
+        if (quality() >= 2) ao.render(camera)
+        target.getContext('2d')!.drawImage(canvas, 0, 0)
+      },
+      release() {
+        if (tour !== stage) return
+        tour = undefined
+        if (dead) return
+        batch.clear()
+        for (const { m, visible, pose, pull, swing, y } of old) {
+          m.root.visible = visible
+          m.pose = pose
+          m.pull = pull
+          m.swing = swing
+          m.root.position.y = y
+          m.place()
+        }
+        sizing()
+        sync()
+        invalidate()
+      },
+    }
+    tour = stage
+    return stage
   })
   const detachCapture = registerCamera(() => {
     draw(performance.now())
     batch.clear()
     return captureViews(app, get().p, [...objects.values()], () => {
+      if (tour) {
+        gl.shadowMap.needsUpdate = true
+        return
+      }
       sizing()
       sync()
       draw(performance.now())
@@ -461,8 +590,8 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
         frames,
         ...gl.info.memory,
         models: [...objects.values()].filter((m) => m.model?.state === 'ready').length,
-        calls: gl.info.render.calls,
-        triangles: gl.info.render.triangles,
+        calls,
+        triangles,
         dpr: gl.getPixelRatio(),
         level: quality(),
       }),
@@ -485,16 +614,20 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
     },
     dispose() {
       dead = true
+      clearTimeout(refine)
       cancelAnimationFrame(raf)
       unsub()
       observer.disconnect()
       focus.dispose()
       drag.dispose()
+      detachTour()
+      tour?.release()
       detachCapture()
       detach()
       batch.clear()
       objects.forEach((m) => m.dispose())
       lib.dispose()
+      ao.dispose()
       app.dispose()
     },
   }

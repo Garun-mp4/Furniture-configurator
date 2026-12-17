@@ -13,7 +13,7 @@ import { findPlace, problem, resizeRoom, snap, invalidRoom, blocked } from './pl
 import { uid, type Item, type Project, type Room } from './model'
 import type { Tool, View } from '../scene/camera'
 import { closed, type Pose } from '../scene/furniture'
-export type Panel = 'Мебель' | 'Комната' | 'Отделка' | 'Проект' | ''
+export type Panel = 'Мебель' | 'Комната' | 'Отделка' | 'Свет' | 'Проект' | ''
 export type Level = 'peek' | 'work' | 'large'
 export type Quality = 'Авто' | 'Низкое' | 'Среднее' | 'Высокое'
 export type Dialog =

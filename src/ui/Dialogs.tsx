@@ -1,3 +1,4 @@
+import { Tour } from './Tour'
 import { useEffect, useRef, useState } from 'react'
 import { X, Trash2, Download } from 'lucide-react'
 import { cost, summary, total } from '../core/price'
@@ -14,6 +15,7 @@ function Estimate() {
   if (commerce)
     return (
       <>
+        <Tour name={p.name} />
         {commerce.checkout(p)}
         {!commerce.readonly && (
           <button className="wide" onClick={() => set({ dialog: 'Сохранить' })}>

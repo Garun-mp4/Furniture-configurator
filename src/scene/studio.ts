@@ -1,11 +1,13 @@
 import * as T from 'three'
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
+import { illumination } from './illumination'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { CameraRig } from './camera'
 import { buildRoom, disposeTree } from './room'
 import type { Room } from '../core/model'
 export function studio(canvas: HTMLCanvasElement, invalidate: () => void) {
   const gl = new T.WebGLRenderer({ canvas, antialias: true, alpha: false })
+  gl.toneMapping = T.NeutralToneMapping
+  gl.toneMappingExposure = 0.92
   gl.shadowMap.type = T.PCFShadowMap
   gl.shadowMap.enabled = true
   const scene = new T.Scene()
@@ -59,26 +61,34 @@ export function studio(canvas: HTMLCanvasElement, invalidate: () => void) {
   floor.colorSpace = T.SRGBColorSpace
   floor.anisotropy = 4
   floor.wrapS = floor.wrapT = T.RepeatWrapping
-  const forest = new HDRLoader().load('/forest.hdr', refresh)
+  const lights = illumination(scene, sun, sky, invalidate)
   let planOnly = false
-  function setRoom(r: Room) {
+  function setRoom(r: Room, plan = rig.view === 'plan') {
     if (room) disposeTree(room.root)
     current = r
-    planOnly = rig.view === 'plan'
-    room = buildRoom(r, floor, forest, planOnly)
+    planOnly = plan
+    room = buildRoom(r, floor, planOnly)
+    gl.shadowMap.needsUpdate = true
     scene.add(room.root)
     invalidate()
   }
+  function prepare(preview: string, camera: T.Camera = rig.camera, interior = false) {
+    const plan = camera === rig.camera && rig.view === 'plan'
+    if (planOnly !== plan && current) setRoom(current, plan)
+    lights.fixtures.visible = !plan
+    room?.daylight(lights.panorama(), lights.daylight, lights.night)
+    room?.update(camera.position, plan, preview, interior)
+  }
   function render(preview: string) {
-    // The plan uses its own interactive overlay. Build the wall meshes only in 3D.
-    if (planOnly !== (rig.view === 'plan') && current) setRoom(current)
-    room?.update(rig.camera.position, rig.view === 'plan', preview)
+    prepare(preview)
     gl.render(scene, rig.camera)
   }
   return {
     gl,
     rig,
     scene,
+    prepare,
+    lights,
     setRoom,
     render,
     sun,
@@ -89,7 +99,7 @@ export function studio(canvas: HTMLCanvasElement, invalidate: () => void) {
       rig.controls.dispose()
       if (room) disposeTree(room.root)
       floor.dispose()
-      forest.dispose()
+      lights.dispose()
       environment.dispose()
       sun.shadow.dispose()
       gl.dispose()

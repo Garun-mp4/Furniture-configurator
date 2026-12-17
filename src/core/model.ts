@@ -147,8 +147,36 @@ export const roomSchema = z.object({
   openings: z.array(openingSchema).max(24),
 })
 export type Room = z.infer<typeof roomSchema>
+const percent = z.number().min(0).max(100)
+const kelvin = z.number().min(2200).max(7000)
+const lampSchema = z.object({
+  kind: z.enum(['ceiling', 'spot', 'lamp']),
+  x: coord,
+  z: coord,
+  y: mm,
+  power: percent,
+  kelvin,
+  enabled: z.boolean(),
+  angle: z.number().min(0).max(360),
+})
+export type Lamp = z.infer<typeof lampSchema>
+const setupSchema = z.object({
+  daylight: percent,
+  power: percent,
+  kelvin,
+  lamps: z.array(lampSchema).max(12),
+})
+export type LightSetup = z.infer<typeof setupSchema>
+const lightingSchema = setupSchema.extend({
+  version: z.literal(1),
+  mode: z.enum(['auto', 'day', 'evening', 'manual']),
+  outside: z.enum(['forest', 'city', 'night']),
+  manual: setupSchema.extend({ outside: z.enum(['forest', 'city', 'night']) }).optional(),
+})
+export type Lighting = z.infer<typeof lightingSchema>
 export const projectSchema = z.object({
   version: z.literal(2),
+  lighting: lightingSchema.optional(),
   company: z.string().max(64).optional(),
   release: z.int().nonnegative().optional(),
   name: z.string().max(100),

@@ -120,7 +120,7 @@ try {
   await doors.click()
   await shot(p, 'doors')
   await doors.click()
-  await p.locator('nav button').nth(3).click()
+  await p.locator('nav').getByRole('button', { name: 'Проект', exact: true }).click()
   await p.getByLabel('Графика').selectOption('Высокое')
   await p.locator('.line').first().click()
   await shot(p, 'mirror')
@@ -169,7 +169,7 @@ try {
   assert.equal(a.items.length, 4)
   assert.equal(a.items[0].w, 2200)
   await click(p, 'Вид сверху')
-  await p.locator('nav button').nth(3).click()
+  await p.locator('nav').getByRole('button', { name: 'Проект', exact: true }).click()
   await shot(p, '10-project')
   for (const name of ['Снимок PNG', 'Экспорт JSON']) {
     const dl = p.waitForEvent('download')
@@ -217,7 +217,7 @@ try {
     })),
   }
   {
-    await p.locator('nav button').nth(3).click()
+    await p.locator('nav').getByRole('button', { name: 'Проект', exact: true }).click()
     await p.locator('input[type=file]').setInputFiles({
       name: 'stress.json',
       mimeType: 'application/json',
@@ -280,7 +280,7 @@ try {
   }
   assert.equal((await save(p)).items[0].w, 1796)
   console.log('low graphics test')
-  await p.locator('nav button').nth(3).click()
+  await p.locator('nav').getByRole('button', { name: 'Проект', exact: true }).click()
   await p.getByLabel('Графика').selectOption('Низкое')
   await p.waitForTimeout(350)
   await session.send('Emulation.setCPUThrottlingRate', { rate: 4 })

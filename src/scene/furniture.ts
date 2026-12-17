@@ -36,6 +36,16 @@ export class Library {
   previewDepth = new T.MeshBasicMaterial({ transparent: true, colorWrite: false })
   grain = new T.CanvasTexture(document.createElement('canvas'))
   mats = new Map<string, T.MeshStandardMaterial>()
+  maps = new Map<string, T.Texture>()
+  private texture(name: string) {
+    if (!this.maps.has(name)) {
+      const tex = new T.TextureLoader().load('/' + name + '.webp', () => this.onload())
+      tex.wrapS = tex.wrapT = T.MirroredRepeatWrapping
+      if (name === 'wood') tex.colorSpace = T.SRGBColorSpace
+      this.maps.set(name, tex)
+    }
+    return this.maps.get(name)!
+  }
   shapes = new Map<string, { g: T.BufferGeometry; users: number }>()
   models: Models
   constructor(store?: Store) {
@@ -78,15 +88,18 @@ export class Library {
       const m = new T.MeshStandardMaterial({
         color: p.color || finishes[k][1],
         metalness: mirror ? 1 : metal ? 0.72 : 0,
-        roughness: mirror ? 0.035 : k === 'gloss' || glass ? 0.13 : metal ? 0.3 : 0.72,
+        roughness: grain ? 0.96 : mirror ? 0.035 : k === 'gloss' || glass ? 0.13 : metal ? 0.3 : 0.72,
         envMapIntensity: mirror ? 2 : metal ? 1 : 0.34,
         transparent: glass || preview,
         opacity: (glass ? 0.36 : 1) * (preview ? previewOpacity : 1),
         depthWrite: !glass && !preview,
-        map: grain ? this.grain : null,
+        map: grain ? (k === 'walnut' || k === 'wenge' ? this.texture('wood') : this.grain) : null,
+        normalMap: grain ? this.texture('grain-normal') : null,
+        normalScale: new T.Vector2(0.32, 0.32),
+        roughnessMap: grain ? this.texture('grain-rough') : null,
         emissive: p.role === 'light' ? 0xffdf95 : 0,
       })
-      // Diffuse falloff along tall panels from the window and the floor.
+      // Gentle contact darkening near the floor, independent of compass direction.
       if (!mirror && !metal)
         m.onBeforeCompile = (s) => {
           s.vertexShader =
@@ -101,7 +114,7 @@ export class Library {
               '#include <opaque_fragment>',
               `
      float fade=1.-.26*exp(-abs(worldPos.y)/275.);
-     outgoingLight*=fade*(.94+.14*cos((worldPos.x+1100.)*.0012+worldPos.y*.00045));
+     outgoingLight*=fade;
      #include <opaque_fragment>`,
             )
         }
@@ -151,6 +164,7 @@ export class Library {
   dispose() {
     this.previewDepth.dispose()
     this.grain.dispose()
+    this.maps.forEach((t) => t.dispose())
     this.mats.forEach((m) => m.dispose())
     this.shapes.forEach((v) => v.g.dispose())
     this.onload = () => {}
