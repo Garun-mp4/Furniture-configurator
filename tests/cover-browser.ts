@@ -101,6 +101,19 @@ try {
           .evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight),
       )
       await p.screenshot({ path: root + '/landscape.png' })
+      const tour = p.locator('.pf-tour')
+      for (const name of ['Комната', 'Наполнение', 'План']) {
+        await tour.getByRole('button', { name, exact: true }).tap()
+        const image = tour.getByAltText('Редактор Forma. ' + name)
+        await image.scrollIntoViewIfNeeded()
+        const cropped = await image.evaluate(async (el: HTMLImageElement) => {
+          await el.decode()
+          const { width, height } = el.getBoundingClientRect()
+          const scale = Math.max(width / el.naturalWidth, height / el.naturalHeight)
+          return Math.max(el.naturalWidth * scale - width, el.naturalHeight * scale - height)
+        })
+        assert(cropped < 1, name + ' — снимок не помещается в рамку')
+      }
     }
     await p.close()
     assert(ready > 0 && change > 0)
