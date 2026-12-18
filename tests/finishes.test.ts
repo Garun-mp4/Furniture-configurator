@@ -24,5 +24,5 @@ test('Аналитика считает только отделки из рас�
   assert.deepEqual(detail.projects[0].quote, quote)
   const report = await a.call(a.path + '/report')
   assert.equal(report.average, quote.total)
-  assert.deepEqual(report.materials, { [finishes[item.body][0]]: 1 })
+  assert.deepEqual(report.materials, { [finishes[item.body][0]]: 1, [finishes[item.hardware][0]]: 1 })
 })

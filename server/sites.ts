@@ -1,3 +1,4 @@
+import { priceReview, approve } from './review'
 import { supported, showcaseNames } from '../src/platform/showcase'
 import { DB, ensure, decode, json, type Company } from './db'
 import { obviousBadUrl, verifyLinks } from './links'
@@ -329,10 +330,19 @@ export function validateSite(
   }
   return { errors, warnings, snapshot }
 }
-const bookSchema = draftSchema.pick({ products: true, tariff: true, delivery: true, assembly: true })
+const bookSchema = draftSchema.pick({
+  products: true,
+  tariff: true,
+  delivery: true,
+  assembly: true,
+  included: true,
+  serviceTerms: true,
+})
 const book = (d: Draft) => ({
   products: d.products,
   tariff: d.tariff,
+  included: d.included,
+  serviceTerms: d.serviceTerms,
   delivery: d.delivery,
   assembly: d.assembly,
 })
@@ -625,9 +635,18 @@ export function siteRoutes(app: FastifyInstance, db: DB) {
     return db.tx(() => saveDraft(db, c, user.id, draft, revision))
   })
   app.post(path + '/site', async (req) => {
-    const { action, revision, source, days, previewTarget } = z
+    const { action, revision, source, days, previewTarget, confirmations } = z
       .object({
-        action: z.enum(['validate', 'preview', 'publish', 'rollback', 'unpublish', 'contacts']),
+        confirmations: z.array(z.string().max(100)).max(300).default([]),
+        action: z.enum([
+          'review',
+          'validate',
+          'preview',
+          'publish',
+          'rollback',
+          'unpublish',
+          'contacts',
+        ]),
         revision: z.int(),
         source: z.int().optional(),
         previewTarget: z
@@ -688,6 +707,14 @@ export function siteRoutes(app: FastifyInstance, db: DB) {
     if (view?.startsWith('widget-')) ensure(subset.widgets?.length, 'Виджет не найден', 404)
     if (room) ensure(subset.blocks.length, 'Комната больше недоступна в черновике', 404)
     const { errors, warnings, snapshot } = validateSite(db, current, subset)
+    if (action === 'review') {
+      const target = source ? release(db, c, source) : snapshot
+      const problems = source
+        ? validateSite(db, c, { ...target.site, notify: draft.notify }).errors
+        : errors
+      ensure(!problems.length, problems[0]?.message || 'Проверьте каталог', 422, problems)
+      return priceReview(db, c, target)
+    }
     if (examples) snapshot.examples = true
     if (action === 'validate' || action === 'publish' || action === 'rollback') {
       const toCheck = action === 'rollback' && source ? release(db, c, source).site : snapshot.site
@@ -725,9 +752,11 @@ export function siteRoutes(app: FastifyInstance, db: DB) {
       ensure(prev.theme === 'forma' || prev.theme === c.theme, 'Тема недоступна')
       const problems = validateSite(db, current, { ...prev.site, notify: draft.notify }).errors
       ensure(!problems.length, problems[0]?.message || 'Устаревшая версия', 422, problems)
+      approve(db, c, prev, confirmations)
       return { id: db.tx(() => publish(db, c, user.id, prev, source)) }
     }
     ensure(!errors.length, errors[0]?.message || 'Не удалось опубликовать', 422, errors)
+    approve(db, c, snapshot, confirmations)
     return { id: db.tx(() => publish(db, c, user.id, snapshot)) }
   })
   app.post(path + '/revoke', async (req) => {

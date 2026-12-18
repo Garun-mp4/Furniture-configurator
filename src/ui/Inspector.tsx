@@ -41,6 +41,7 @@ import {
   drop,
   selected,
 } from '../core/store'
+import { palette, hardwareChoices } from '../platform/products'
 import { fmt, rub, finishes, type Item, type Section } from '../core/model'
 import { axisRect, extent, edges, edge } from '../core/outline'
 import {
@@ -342,11 +343,11 @@ function Other({ o }: { o: Item }) {
 function FinishPanel({ o }: { o: Item }) {
   const product = offer(o)
   const fixed = product?.variants.find((v) => v.id === o.variant)?.finish
-  const choices = fixed ? [fixed] : product?.finishes
+  const choices = fixed ? [fixed] : product ? palette(product, 'frontFinishes') : undefined
   const frontFirst = useStore((s) => s.mobile) && !isTable(o)
   const body = (
     <Palette
-      choices={choices}
+      choices={fixed ? [fixed] : product ? palette(product, 'bodyFinishes') : undefined}
       label={isTable(o) ? 'Столешница' : 'Корпус'}
       v={o.body}
       on={(body) => change({ body })}
@@ -445,6 +446,7 @@ function FinishPanel({ o }: { o: Item }) {
       {(isTable(o) || o.base === 'feet' || (!isRack(o) && o.handle !== 'none')) && (
         <Palette
           label={isTable(o) ? 'Опоры' : 'Фурнитура'}
+          choices={product ? hardwareChoices(product, o) : undefined}
           v={o.hardware}
           on={(hardware) => change({ hardware })}
         />

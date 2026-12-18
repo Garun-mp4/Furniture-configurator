@@ -531,9 +531,14 @@ export function Publish({
   useEffect(() => {
     show(undefined)
   }, [data.company.revision])
+  const [published, done] = useState(false)
+  type Review = ReturnType<typeof import('../../server/review').priceReview>
+  const [review, setReview] = useState<{ rows: Review; source?: number; revision: number }>()
+  const [confirmed, mark] = useState<string[]>([])
   const latest = issues ?? data.errors
   function request(action: string, source?: number) {
     if (
+      !review &&
       ['publish', 'unpublish', 'rollback', 'contacts'].includes(action) &&
       !confirm(
         action === 'contacts'
@@ -551,29 +556,96 @@ export function Publish({
       )
     )
       return
+    done(false)
     w.run(
       async () => {
         const revision = await w.flush()
+        if (action === 'publish' || action === 'rollback') {
+          const rows = await api<Review>(w.path + '/site', { revision, action: 'review', source })
+          if (
+            rows.length &&
+            (!review ||
+              review.source !== source ||
+              review.revision !== revision ||
+              rows.some((r) => !confirmed.includes(r.key)))
+          ) {
+            mark([])
+            setReview({ rows, revision, source })
+            return
+          }
+        }
         const result = await api<{
           id?: number
           errors?: typeof latest
           warnings?: typeof warnings
-        }>(w.path + '/site', { revision, action, source })
+        }>(w.path + '/site', { revision, action, source, confirmations: confirmed })
         if (result.errors) {
           show(result.errors)
           warn(result.warnings || [])
         }
         if (action !== 'validate') {
+          setReview(undefined)
+          mark([])
+          done(true)
           show(undefined)
           w.refresh()
         }
       },
-      action === 'validate' ? 'Проверка завершена' : 'Состояние сайта обновлено',
+      action === 'validate' ? 'Проверка завершена' : undefined,
     )
   }
   return (
     <section className="pf-card pf-stack">
       <h2>Проверка перед публикацией</h2>
+      {published && <p role="status">Состояние сайта обновлено</p>}
+      {review && (
+        <section className="pf-card pf-stack" data-price-review="">
+          <h3>Сверьте цены с прайсом фабрики</h3>
+          <p>
+            Примеры на границах размеров с базовыми опциями. Сверьте также доплаты и ставки в каталоге.
+            При несовместимости шаблона добавлена отдельная модель.
+          </p>
+          {review.rows.map((r) => (
+            <article key={r.key} className="pf-card pf-stack">
+              <strong>
+                {r.sku} · {r.name}
+                {r.auto ? ' · добавлено автоматически' : ''}
+                {r.example ? ' · учебные ставки' : ''}
+              </strong>
+              <small>
+                {r.scenes.join(' · ') || 'Каталог'} · {r.services}
+              </small>
+              {r.samples.map((v, i) => (
+                <div key={i}>
+                  {v.sku} · {{ min: 'Минимум', value: 'База', max: 'Максимум' }[v.side]} ·{' '}
+                  {'error' in v
+                    ? v.error
+                    : v.size +
+                      ' мм · секций ' +
+                      v.sections +
+                      ' · ' +
+                      (v.amount === null
+                        ? 'по запросу'
+                        : (v.amount ?? 0).toLocaleString('ru-RU') + ' ₽')}
+                </div>
+              ))}
+              <Check
+                checked={confirmed.includes(r.key)}
+                on={(yes) => mark((old) => (yes ? [...old, r.key] : old.filter((x) => x !== r.key)))}
+              >
+                Подтверждаю {r.sku}, ставки и услуги{r.fixed ? ' и единую цену при смене размеров' : ''}
+              </Check>
+            </article>
+          ))}
+          <button
+            disabled={w.busy || confirmed.length !== review.rows.length}
+            onClick={() => request(review.source ? 'rollback' : 'publish', review.source)}
+          >
+            Выпустить проверенные позиции
+          </button>
+          <button onClick={() => setReview(undefined)}>Вернуться к правкам</button>
+        </section>
+      )}
       <Check
         checked={w.draft.publishPage !== false}
         on={(publishPage) => {

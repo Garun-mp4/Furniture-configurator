@@ -1,3 +1,4 @@
+import { generate } from '../core/parts'
 import {
   catalog,
   make,
@@ -22,10 +23,13 @@ import { suggestPlace } from '../core/catalogPlacement'
 import type { Product, PublicProduct, ModelMeta, Showroom } from './schema'
 
 export function projectFinishes(item: Item) {
+  // A GLB only sells explicit slot replacements. Built-in rails, lamps and rods
+  // have unit rates and no selectable finish.
+  if (item.asset) return new Set(Object.values(item.slots || {}))
   return new Set(
-    item.asset
-      ? Object.values(item.slots || {})
-      : [item.body, item.front, ...(item.mode === 'none' ? [] : item.doors.map((d) => d.mat))],
+    generate(item)
+      .filter((p) => !['light', 'rod', 'rail'].includes(p.role))
+      .map((p) => p.mat),
   )
 }
 
@@ -50,9 +54,31 @@ export function dimension(p: Offer, axis: (typeof axes)[number], variant?: strin
   const v = selectedVariant(p, variant)?.[axis]
   return v ? { min: v, max: v, step: 1, value: v } : p[axis]
 }
+export function palette(p: Offer, role: 'bodyFinishes' | 'frontFinishes' | 'supports' | 'fittings') {
+  if (role === 'supports' || role === 'fittings')
+    return (
+      p[role] ??
+      Array.from(
+        new Set<Finish>([
+          'black',
+          'steel',
+          ...p.finishes.filter((f) => f !== 'glass' && f !== 'mirror'),
+          ...(p.template === 'glb' ? [] : [make(p.template).hardware]),
+        ]),
+      )
+    )
+  return p.finishes.filter((f) => !p[role] || p[role].includes(f))
+}
+export function hardwareChoices(p: Offer, item: Item) {
+  const parts = generate(normalize(item))
+  const legs = parts.some((t) => t.role === 'leg'),
+    handles = parts.some((t) => t.role === 'handle')
+  const fittings = palette(p, 'fittings')
+  return legs ? palette(p, 'supports').filter((f) => !handles || fittings.includes(f)) : fittings
+}
 export function productItem(p: Offer, models: Models, variantId?: string, finish?: Finish): Item {
   const v = selectedVariant(p, variantId)
-  const mat = v?.finish || finish || p.finishes[0]
+  const mat = v?.finish || finish || palette(p, 'bodyFinishes')[0]
   check(mat && p.finishes.includes(mat), 'Выберите доступную отделку')
   if (p.template === 'glb') {
     const asset = v?.asset || p.asset
@@ -80,17 +106,25 @@ export function productItem(p: Offer, models: Models, variantId?: string, finish
   }
   check(Object.hasOwn(catalog, p.template), 'Неизвестный тип изделия')
   const base = make(p.template)
+  const fronts = palette(p, 'frontFinishes')
+  const front = v?.finish || (fronts.includes(mat) ? mat : fronts[0])
+  check(front, 'Выберите доступный фасад')
   const item: Item = {
     ...base,
     product: p.id,
     variant: v?.id,
     body: mat,
-    front: mat,
-    doors: base.doors.map((d) => ({ ...d, mat })),
+    front,
+    t: p.thickness ?? base.t,
+    doors: base.doors.map((d) => ({ ...d, mat: front })),
     w: v?.w ?? p.w.value,
     h: v?.h ?? p.h.value,
     d: v?.d ?? p.d.value,
     mode: family(base) === 'wardrobe' ? p.modes[0] : 'none',
+  }
+  if (p.supports || p.fittings) {
+    const choices = hardwareChoices(p, item)
+    item.hardware = choices.includes(base.hardware) ? base.hardware : (choices[0] ?? base.hardware)
   }
   if (catalog[p.template].fixed) return item
   const o = resizeSections(item, p.sections, p)
@@ -171,6 +205,19 @@ export function checkItem(raw: Item, p: Offer, models: Models) {
   }
   const normalized = normalize(item)
   check(canonical(item) === canonical(normalized), 'Параметры конструкции несовместимы')
+  check(!p.thickness || item.t === p.thickness, 'Проверьте толщину материала')
+  check(palette(p, 'bodyFinishes').includes(item.body), 'Этот материал корпуса недоступен')
+  const parts = generate(normalized)
+  if (parts.some((t) => t.role === 'handle' || t.role === 'leg'))
+    check(hardwareChoices(p, item).includes(item.hardware), 'Материал опор или фурнитуры недоступен')
+  for (const part of parts)
+    if (part.role === 'drawer' || part.role === 'door') {
+      check(palette(p, 'frontFinishes').includes(part.mat), 'Недоступная отделка фасадов')
+      check(
+        !p.incompatible?.some((x) => x.body === item.body && x.front === part.mat),
+        'Корпус и фасад несовместимы',
+      )
+    }
   return normalized
 }
 export function checkProduct(p: Product, models: Models) {

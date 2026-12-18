@@ -161,7 +161,7 @@ export function prepareShowcase(d: Draft, single?: Block) {
     const matches = items.filter((i) => i.sku === template)
     let product = products.find((p) => p.template === template && fits(p, matches))
     if (!product) {
-      product = { ...starter(template), status: 'available', priceMode: 'parts' }
+      product = { ...starter(template), fromTemplate: true, status: 'available', priceMode: 'parts' }
       const sku = product.sku
       for (let n = 2; taken.has(product.sku); n++) product.sku = sku + '-' + n
       products.push(product)

@@ -100,6 +100,7 @@ try {
   await page.getByText('Дождитесь публикации', { exact: false }).first().waitFor()
   await page.getByLabel('Публиковать сайт вместе с конфигуратором').uncheck()
   await click('Опубликовать')
+  await (await import('./review-browser')).reviewPrices(page)
   await page.getByText('Состояние сайта обновлено').waitFor()
   const html = await page.getByLabel('Фрагмент HTML').inputValue()
   assert(html.includes('widget='))

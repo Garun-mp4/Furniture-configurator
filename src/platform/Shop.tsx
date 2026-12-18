@@ -30,6 +30,7 @@ import {
   type Quote,
 } from './schema'
 import { catalog, normalize } from '../core/catalog'
+import { palette } from './products'
 import { finishes, type Finish, type Item } from '../core/model'
 import { axisNames, axes, dimension, productItem, roomWith } from './products'
 import { editorUrl, photo, picked, storefront, type Store } from './shopContext'
@@ -303,7 +304,9 @@ function TryProduct({
         {!variant?.finish && (!item.asset || p.slots.length > 0) && (
           <Swatches
             current={item.asset && !Object.keys(item.slots || {}).length ? undefined : item.body}
-            values={p.finishes.filter((f) => !item.asset || p.slots.some((s) => s.finishes.includes(f)))}
+            values={palette(p, 'bodyFinishes').filter(
+              (f) => !item.asset || p.slots.some((s) => s.finishes.includes(f)),
+            )}
             choose={(f) => {
               const next = productItem(p, s.site.models, item.variant, f)
               select(

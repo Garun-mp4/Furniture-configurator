@@ -3,7 +3,7 @@ import { Archive, ArrowLeft, Copy, Plus, Trash2 } from 'lucide-react'
 import { catalog, limits } from '../core/catalog'
 import { finishKeys, finishes, uid, type Finish } from '../core/model'
 import { rates } from '../core/tariff'
-import { axes, axisNames } from './products'
+import { axes, axisNames, palette } from './products'
 import { labelAmount, starter, type Draft, type Product, type QuoteLine } from './schema'
 import { api, date, useAction, useQuery, type Workplace } from './api'
 import { Check, Feedback, Field, Loading, Modal, Select, Text } from './common'
@@ -91,6 +91,33 @@ function Tariff({ w }: { w: Workplace }) {
             min={0}
           />
         </div>
+        {(['delivery', 'assembly'] as const).map(
+          (k) =>
+            !w.draft[k] && (
+              <Check
+                key={k}
+                checked={!!w.draft.included?.includes(k)}
+                on={(yes) =>
+                  w.edit({
+                    included: [...(w.draft.included ?? []).filter((i) => i !== k), ...(yes ? [k] : [])],
+                  })
+                }
+              >
+                {k === 'delivery' ? 'Доставка включена' : 'Монтаж включён'} в цену. Иначе стоимость
+                уточняется после замера.
+              </Check>
+            ),
+        )}
+        <Field
+          label="Условия и исключения для всех зон"
+          value={w.draft.serviceTerms ?? ''}
+          on={(serviceTerms) => w.edit({ serviceTerms })}
+        />
+        <Field
+          label="Когда ответит менеджер"
+          value={w.draft.responseTime ?? ''}
+          on={(responseTime) => w.edit({ responseTime })}
+        />
         {!t ? (
           <div className="pf-toolbar">
             <Field
@@ -680,9 +707,59 @@ export function ProductEditor({
             })
           }
         />
+        {!glb && (
+          <details>
+            <summary>Ограничения фабрики</summary>
+            <p>
+              Корпус и фасады используют основную палитру. Для опор и ручек одного изделия нужен общий
+              материал.
+            </p>
+            {(['bodyFinishes', 'frontFinishes', 'supports', 'fittings'] as const).map((role, i) => (
+              <div key={role}>
+                <strong>{['Корпус', 'Фасады', 'Опоры', 'Ручки'][i]}</strong>
+                <FinishPicker
+                  value={palette(p, role)}
+                  choices={i < 2 ? p.finishes : finishKeys}
+                  on={(v) => change({ [role]: v })}
+                />
+                <button type="button" onClick={() => change({ [role]: undefined })}>
+                  По умолчанию
+                </button>
+              </div>
+            ))}
+            {!fixed && (
+              <Field
+                type="number"
+                label="Толщина плиты, мм"
+                min={16}
+                max={60}
+                value={p.thickness ?? ''}
+                on={(v) => change({ thickness: v ? +v : undefined })}
+              />
+            )}
+            <p>Отметьте запрещённые фасады для каждого корпуса</p>
+            {palette(p, 'bodyFinishes').map((body) => (
+              <div key={body}>
+                {finishes[body][0]}
+                <FinishPicker
+                  choices={palette(p, 'frontFinishes')}
+                  value={(p.incompatible ?? []).filter((x) => x.body === body).map((x) => x.front)}
+                  on={(v) =>
+                    change({
+                      incompatible: [
+                        ...(p.incompatible ?? []).filter((x) => x.body !== body),
+                        ...v.map((front) => ({ body, front })),
+                      ],
+                    })
+                  }
+                />
+              </div>
+            ))}
+          </details>
+        )}
         <small>Доплата за материал учитывается один раз на изделие.</small>
         <div className="pf-grid">
-          {p.finishes.map((f) => (
+          {[...new Set([...p.finishes, ...(p.supports ?? []), ...(p.fittings ?? [])])].map((f) => (
             <Field
               key={f}
               label={finishes[f][0] + ' · ₽'}

@@ -133,6 +133,7 @@ try {
   await icon.waitFor()
   p.once('dialog', (dialog) => dialog.accept())
   await button('Опубликовать').click()
+  await (await import('./review-browser')).reviewPrices(p)
   await p.getByText('Состояние сайта обновлено').waitFor()
   await p.goto(origin + '/s/' + shop.slug)
   const published = p.locator('.hero .primary img')

@@ -188,6 +188,7 @@ try {
   await page.getByText('Обязательные поля заполнены').waitFor()
   await shot('publish')
   await click('Опубликовать')
+  await (await import('./review-browser')).reviewPrices(page)
   await page.getByText('Перейти на сайт').waitFor()
   const popup = page.waitForEvent('popup')
   await page.getByText('Открыть форму покупателя').click()

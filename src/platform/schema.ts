@@ -75,6 +75,16 @@ export const productSchema = z.object({
   template: z.string().refine((k) => k === 'glb' || Object.hasOwn(catalog, k)),
   asset,
   variants: z.array(variantSchema).max(40),
+  fromTemplate: z.boolean().optional(),
+  bodyFinishes: z.array(finish).max(14).optional(),
+  frontFinishes: z.array(finish).max(14).optional(),
+  supports: z.array(finish).max(14).optional(),
+  fittings: z.array(finish).max(14).optional(),
+  incompatible: z
+    .array(z.object({ body: finish, front: finish }))
+    .max(196)
+    .optional(),
+  thickness: z.int().min(16).max(60).optional(),
   priceMode: z.enum(['fixed', 'parts', 'request']),
   price: rubles.nullable(),
   cost: rubles.nullable(),
@@ -418,6 +428,12 @@ export const draftSchema = z.object({
   blocks: z.array(sectionSchema).max(60),
   products: z.array(productSchema).max(300),
   tariff: tariffSchema.nullable(),
+  included: z
+    .array(z.enum(['assembly', 'delivery']))
+    .max(2)
+    .optional(),
+  serviceTerms: text.optional(),
+  responseTime: text.optional(),
   delivery: rubles,
   assembly: rubles,
   embeds: z
@@ -541,6 +557,8 @@ export type Quote = {
   items: QuoteLine[]
   partial: boolean
   total: number | null
+  serviceTerms?: string
+  pending?: ('delivery' | 'assembly')[]
   delivery: number
   assembly: number
   release: number

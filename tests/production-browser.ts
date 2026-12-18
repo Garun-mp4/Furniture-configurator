@@ -116,6 +116,7 @@ try {
   await click(client, 'К черновику')
   await client.getByText('Atelier, индивидуальная тема', { exact: false }).first().waitFor()
   await click(client, 'Опубликовать')
+  await (await import('./review-browser')).reviewPrices(client)
   await client.getByText('Состояние сайта обновлено').waitFor()
   assert.equal((await a.site()).theme, 'atelier')
   assert.equal((await a.site()).blocks[0].title, title)

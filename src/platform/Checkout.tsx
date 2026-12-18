@@ -31,6 +31,17 @@ export function Breakdown({ q }: { q: Quote }) {
           {!row.lines.length && <p>Стоимость уточнит компания.</p>}
         </details>
       ))}
+      {q.pending &&
+        (['delivery', 'assembly'] as const).map(
+          (k) =>
+            !q[k] && (
+              <div key={k}>
+                {k === 'delivery' ? 'Доставка' : 'Монтаж'}{' '}
+                <span>{q.pending?.includes(k) ? 'После замера' : 'Включено'}</span>
+              </div>
+            ),
+        )}
+      {q.serviceTerms && <p>{q.serviceTerms}</p>}
       {q.delivery > 0 && (
         <div>
           Доставка <span>{labelAmount(q.delivery)}</span>

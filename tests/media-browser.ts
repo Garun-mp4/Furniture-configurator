@@ -101,6 +101,7 @@ try {
   await page.locator('.pf-fold > summary').filter({ hasText: 'Изделие' }).click()
   await page.getByLabel('Основное изделие').selectOption(prod.id)
   await click('Опубликовать')
+  await (await import('./review-browser')).reviewPrices(page)
   await page.getByText('Состояние сайта обновлено').waitFor()
   const publicPage = origin + '/s/' + a.slug
   await page.goto(publicPage)

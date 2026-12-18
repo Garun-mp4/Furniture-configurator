@@ -106,6 +106,7 @@ try {
   assert.equal((await shop.site()).products.length, 1)
   p.once('dialog', (dialog) => dialog.accept())
   await button('Опубликовать').click()
+  await (await import('./review-browser')).reviewPrices(p)
   await p.getByText('Состояние сайта обновлено').waitFor()
   const site = await shop.site()
   assert.equal(site.products.length, 5)

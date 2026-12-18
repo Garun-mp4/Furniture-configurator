@@ -134,6 +134,7 @@ try {
   await p.getByRole('dialog').getByRole('button', { name: 'Закрыть' }).click()
   p.once('dialog', (dialog) => dialog.accept())
   await button('Опубликовать').click()
+  await (await import('./review-browser')).reviewPrices(p)
   await p.getByText('Состояние сайта обновлено').waitFor()
   await p.goto(origin + '/s/' + shop.slug)
   assert.deepEqual(await images(p.locator('main>section').nth(1)), ['/interiors/desk.webp'])

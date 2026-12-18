@@ -11,6 +11,8 @@ import { Field, Select, Feedback } from './common'
 import {
   axes,
   axisNames,
+  palette,
+  hardwareChoices,
   complexity,
   blankProject,
   checkProject,
@@ -408,13 +410,42 @@ function Simple({
                             : {
                                 ...item,
                                 body: f,
-                                front: f,
-                                doors: item.doors.map((d) => ({ ...d, mat: f })),
+                                ...(palette(offer, 'frontFinishes').includes(f)
+                                  ? { front: f, doors: item.doors.map((d) => ({ ...d, mat: f })) }
+                                  : {}),
                               },
                         )
                       }}
-                      options={Object.fromEntries(offer.finishes.map((f) => [f, finishes[f][0]]))}
+                      options={Object.fromEntries(
+                        palette(offer, 'bodyFinishes').map((f) => [f, finishes[f][0]]),
+                      )}
                     />
+                  )}
+                  {!model && !offer.variants.find((v) => v.id === item.variant)?.finish && (
+                    <>
+                      <Select<string>
+                        label="Фасады"
+                        value={item.front}
+                        on={(front) =>
+                          select({
+                            ...item,
+                            front: front as Finish,
+                            doors: item.doors.map((d) => ({ ...d, mat: front as Finish })),
+                          })
+                        }
+                        options={Object.fromEntries(
+                          palette(offer, 'frontFinishes').map((f) => [f, finishes[f][0]]),
+                        )}
+                      />
+                      <Select<string>
+                        label="Опоры и фурнитура"
+                        value={item.hardware}
+                        on={(hardware) => select({ ...item, hardware: hardware as Finish })}
+                        options={Object.fromEntries(
+                          hardwareChoices(offer, item).map((f) => [f, finishes[f][0]]),
+                        )}
+                      />
+                    </>
                   )}
                   {model &&
                     !offer.variants.find((v) => v.id === item.variant)?.finish &&

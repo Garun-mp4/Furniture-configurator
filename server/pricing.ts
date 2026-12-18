@@ -12,7 +12,13 @@ import type { Draft, Product, Quote, QuoteLine, Showroom } from '../src/platform
 import { DB, ensure, decode, type Company } from './db'
 import { access } from './access'
 
-export type Snapshot = { examples?: boolean; site: Draft; models: Models; theme: string }
+export type Snapshot = {
+  approvals?: string[]
+  examples?: boolean
+  site: Draft
+  models: Models
+  theme: string
+}
 export function release(db: DB, c: Company, id = c.published) {
   ensure(id, 'Витрина не опубликована', 404)
   const data = db.value<string>('SELECT snapshot FROM releases WHERE id=? AND company=?', id, c.id)
@@ -59,12 +65,17 @@ export function quote(p: Project, s: Snapshot, version: number): Quote {
     return priceLine(checkItem(item, product, s.models), product, s)
   })
   const { assembly, delivery } = s.site
+  const pending = (['delivery', 'assembly'] as const).filter(
+    (k) => !s.site[k] && !s.site.included?.includes(k),
+  )
   const total = items.some((i) => i.amount !== null)
     ? items.reduce((sum, i) => sum + (i.amount ?? 0), 0) + assembly + delivery
     : null
   return {
     items,
-    partial: items.some((i) => i.amount === null),
+    pending,
+    serviceTerms: s.site.serviceTerms,
+    partial: pending.length > 0 || items.some((i) => i.amount === null),
     total,
     assembly,
     delivery,

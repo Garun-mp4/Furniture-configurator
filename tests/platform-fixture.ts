@@ -29,7 +29,20 @@ export async function platform(file = ':memory:', url?: string) {
       status = 200,
       extra: Record<string, string> = {},
       method?: 'GET' | 'POST' | 'PUT',
-    ) {
+    ): Promise<any> {
+      // Owner fixtures explicitly review successful publications. Refusal tests use
+      // the original payload, including stale, missing and forged approvals.
+      if (
+        path.endsWith('/site') &&
+        status === 200 &&
+        body &&
+        'action' in body &&
+        body.action === 'publish' &&
+        !('confirmations' in body)
+      ) {
+        const rows: { key: string }[] = await call(path, { ...body, action: 'review' })
+        body = { ...body, confirmations: rows.map((r) => r.key) }
+      }
       const res = await app.inject({
         method: method ?? (body ? 'POST' : 'GET'),
         url: '/api/' + path,
@@ -85,6 +98,7 @@ export async function platform(file = ':memory:', url?: string) {
     const shop = 'store/' + slug
     const draft: Draft = (await who.call(path)).draft
     Object.assign(draft, {
+      included: ['delivery', 'assembly'],
       phone: who.phone,
       email: who.email,
       privacy: 'Тестовая политика',

@@ -88,8 +88,11 @@ export const total = (p: Project) => {
 export const totalLabel = (p: Project) => {
   const n = total(p)
   return (
-    (Number.isFinite(n) && commerce && p.items.some((o) => Number.isNaN(cost(o).total)) ? 'от ' : '') +
-    rub(n)
+    (Number.isFinite(n) &&
+    commerce &&
+    (commerce.quote?.partial || p.items.some((o) => Number.isNaN(cost(o).total)))
+      ? 'от '
+      : '') + rub(n)
   )
 }
 const mm = (n: number) => Number(n.toFixed(2)).toLocaleString('ru-RU')
@@ -254,8 +257,13 @@ export function summary(p: Project) {
     ),
     ...(commerce && p.items.length
       ? [
-          'Доставка ' + rub((commerce.quote || commerce.store.site).delivery),
-          'Монтаж ' + rub((commerce.quote || commerce.store.site).assembly),
+          ...(['delivery', 'assembly'] as const).map((k) => {
+            const fee = (commerce!.quote || commerce!.store.site)[k]
+            return (
+              (k === 'delivery' ? 'Доставка ' : 'Монтаж ') +
+              (fee ? rub(fee) : commerce!.store.site.included?.includes(k) ? 'включено' : 'после замера')
+            )
+          }),
         ]
       : []),
     '\nПредварительная стоимость ' + totalLabel(p),
