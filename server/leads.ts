@@ -19,6 +19,7 @@ import {
   operator,
   mask,
 } from './identity'
+import { assignment } from '../src/platform/experiment'
 import { notify } from './jobs'
 import { forgetChallenge } from './erasure'
 import type { Project } from '../src/core/model'
@@ -53,6 +54,9 @@ const tracking = z.object({
     .default(''),
   device: z.enum(['mobile', 'tablet', 'desktop']).default('desktop'),
   variant: z.enum(['form', 'configurator']).default('configurator'),
+  experiment: z.int().nonnegative().optional(),
+  actual: z.enum(['form', 'configurator']).optional(),
+  fallback: z.enum(['', 'no-webgl', 'direct-form', 'switch-form', 'switch-3d']).optional(),
 })
 type Tracking = z.infer<typeof tracking>
 const common = z.object({
@@ -114,14 +118,26 @@ export function event(
   reason = '',
   unique = '',
 ) {
+  const c = db.company(company)
+  const setting =
+    track.experiment && track.experiment === c.published ? release(db, c).site.experiment : 'off'
+  const version = setting === 'off' ? 0 : track.experiment!
   const session = db.hash('analytics:' + company, track.session)
   const project = db.hash('project:' + company, track.projectId)
   const key = db.hash(
     'event:' + company,
-    [kind, unique || session, unique ? '' : project, product, reason].join(':'),
+    [
+      kind,
+      version,
+      kind === 'editor' ? track.actual : '',
+      unique || session,
+      unique ? '' : project,
+      product,
+      reason,
+    ].join(':'),
   )
   db.run(
-    'INSERT OR IGNORE INTO events(company,kind,created,session,project,source,device,product,variant,reason,uniq) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+    'INSERT OR IGNORE INTO events(company,kind,created,session,project,source,device,product,variant,reason,uniq,experiment,actual,fallback) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
     company,
     kind,
     db.now,
@@ -130,9 +146,12 @@ export function event(
     track.source,
     track.device,
     product,
-    track.variant,
+    version ? assignment(setting, track.session) : track.variant,
     reason,
     key,
+    version,
+    track.actual ?? '',
+    track.fallback ?? '',
   )
 }
 function ensureOpen(db: DB, c: Company) {
@@ -571,6 +590,11 @@ export function leadRoutes(app: FastifyInstance, db: DB) {
     const { c, user, l } = detail(req)
     const d = z
       .object({
+        reached: z.boolean().optional(),
+        qualified: z.boolean().optional(),
+        preparation: z.int().min(0).max(100000).nullable().optional(),
+        received: z.int().positive().max(100000000).nullable().optional(),
+        margin: z.int().min(-100000000).max(100000000).nullable().optional(),
         sale: z.int().positive().max(100000000).nullable().optional(),
         stage: z.enum(['new', 'contact', 'estimate', 'measure', 'contract', 'paid', 'declined']),
         refusal: z.string().trim().max(500).default(''),
@@ -591,12 +615,20 @@ export function leadRoutes(app: FastifyInstance, db: DB) {
       'Сотрудник недоступен',
     )
     const stamp = Math.max(db.now, l.updated + 1)
+    const details = JSON.parse(l.detail)
+    const milestones = (details.milestones ??= {})
+    milestones[d.stage] ??= db.now
+    if (d.reached) milestones.reached ??= db.now
+    if (d.qualified) milestones.qualified ??= db.now
+    if (d.received) milestones.received ??= db.now
+    for (const key of ['received', 'margin', 'preparation'] as const)
+      if (d[key] !== undefined) details[key] = d[key]
     db.tx(() => {
       ensure(
         db.run(
           'UPDATE leads SET detail=?,stage=?,manager=?,next_at=?,refusal=?,updated=? WHERE company=? AND id=? AND updated=?',
           json({
-            ...JSON.parse(l.detail),
+            ...details,
             sale:
               d.stage === 'paid' ? (d.sale === undefined ? JSON.parse(l.detail).sale : d.sale) : null,
           }),

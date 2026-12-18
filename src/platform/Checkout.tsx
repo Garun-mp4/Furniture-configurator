@@ -556,7 +556,7 @@ export function Checkout({
             }
           >
             {step === 'start'
-              ? 'Получить точный расчёт'
+              ? 'Отправить на расчёт'
               : step === 'contacts'
                 ? simulated
                   ? 'Проверить форму'

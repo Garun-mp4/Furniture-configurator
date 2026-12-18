@@ -46,6 +46,24 @@ export async function openSaved(root: HTMLElement) {
   await openEditor(root, s, data)
 }
 
+function switchMode(s: Store, p: Project, full: boolean) {
+  if (!p.items.length) return
+  try {
+    const { key } = draftWriter(localStorage, freshKey('d'))(p)
+    const params = new URLSearchParams(location.search)
+    for (const k of ['room', 'item', 'simple', 'full', 'variant', 'finish', 'width', 'scene'])
+      params.delete(k)
+    params.set(full ? 'full' : 'simple', '1')
+    history.pushState(
+      full ? { formaDraft: key } : { simple: key, simpleRoom: p.items.length > 1 },
+      '',
+      s.base + '/edit?' + params + location.hash,
+    )
+    location.reload()
+  } catch {
+    alert('Не удалось сохранить копию. Скачайте проект JSON и откройте его на другом устройстве.')
+  }
+}
 export async function openEditor(root: HTMLElement, s: Store, saved?: Saved) {
   const site = s.site
   const readonly = !!saved && !saved.lead
@@ -66,14 +84,25 @@ export async function openEditor(root: HTMLElement, s: Store, saved?: Saved) {
     (manager ? ':staff:' + manager.id : readonly ? ':view' : site.preview ? ':preview' : '')
   bindDrafts(scope, project, validate)
   document.title = site.name + ' · Проект в 3D'
-  const test = document.createElement('canvas').getContext('webgl2')
-  const fallback =
-    !test ||
-    params.has('simple') ||
-    location.pathname.endsWith('/form') ||
-    (!site.preview && tracking(s).variant === 'form' && !room)
+  const explicit = params.has('simple') || location.pathname.endsWith('/form')
+  const assigned = !saved && !site.preview && tracking(s).variant === 'form'
+  const full = params.has('full')
+  const simple = explicit || (assigned && !full)
+  const test = simple ? null : document.createElement('canvas').getContext('webgl2')
+  const fallback = simple || !test
+  const cause = explicit
+    ? params.has('simple')
+      ? 'switch-form'
+      : 'direct-form'
+    : simple
+      ? ''
+      : !test
+        ? 'no-webgl'
+        : full
+          ? 'switch-3d'
+          : ''
   test?.getExtension('WEBGL_lose_context')?.loseContext()
-  if (!saved) track(s, 'editor', product?.id, project.room.id, fallback ? 'form' : 'configurator')
+  if (!saved) track(s, 'editor', product?.id, project.room.id, fallback ? 'form' : 'configurator', cause)
   if (fallback) {
     createRoot(root).render(
       <Simple
@@ -86,7 +115,29 @@ export async function openEditor(root: HTMLElement, s: Store, saved?: Saved) {
     )
     return
   }
+  if (!saved && !site.preview) {
+    const loading = document.createElement('div')
+    loading.className = 'pf pf-boot-scene'
+    loading.setAttribute('role', 'status')
+    loading.textContent = 'Подготавливаем комнату и материалы… '
+    const quick = document.createElement('a')
+    const url = new URL(location.href)
+    url.searchParams.set('simple', '1')
+    quick.href = url.href
+    quick.textContent = 'Продолжить без 3D'
+    quick.onclick = (e) => {
+      if (history.state?.formaDraft) {
+        e.preventDefault()
+        history.replaceState(history.state, '', url)
+        location.reload()
+      }
+    }
+    loading.append(quick)
+    root.append(loading)
+  }
   const context: EditorContext = {
+    simple: (p, preview) =>
+      switchMode(s, p.items.length ? p : preview ? roomWith(site, [preview]) : p, false),
     store: s,
     initial,
     manager,
@@ -249,6 +300,7 @@ function Simple({
   const write = useRef<ReturnType<typeof draftWriter> | undefined>(undefined)
   const from = useRef<string | undefined>(previous?.key)
   const [busy, freeze] = useState(false)
+  const [price, setPrice] = useState<{ p: Project; q: Quote }>()
   const [copy, saved] = useState('')
   const model = !!item.asset
   const result = useMemo(() => {
@@ -329,6 +381,26 @@ function Simple({
         </div>
         {!site.preview && !site.accepting && <Contacts site={site} />}
         <p>Расчёт без 3D · габариты указаны в миллиметрах.</p>
+        {editable && result.p && (
+          <div className="pf-simple-price pf-row between">
+            <strong aria-live="polite">
+              {price && price.p === result.p
+                ? (price.q.partial ? 'от ' : '≈ ') + labelAmount(price.q.total)
+                : 'Расчёт…'}
+            </strong>
+            <button
+              type="button"
+              className="pf-primary"
+              onClick={() => {
+                const region = document.getElementById('estimate')
+                region?.scrollIntoView({ block: 'start' })
+                region?.focus({ preventScroll: true })
+              }}
+            >
+              К смете
+            </button>
+          </div>
+        )}
         <div className="pf-split">
           <section className="pf-card pf-stack">
             <fieldset disabled={busy} className="pf-simple-choice pf-stack">
@@ -399,6 +471,50 @@ function Simple({
                       value={item.sections.length}
                       on={(v) => select(normalize(resizeSections(item, +v, offer)))}
                     />
+                  )}
+                  {!fixed && family(item) === 'wardrobe' && (
+                    <details>
+                      <summary>Наполнение секций</summary>
+                      {item.sections.map((sec, i) => {
+                        const update = (patch: Partial<typeof sec>) =>
+                          select(
+                            normalize({
+                              ...item,
+                              sections: item.sections.map((s, index) =>
+                                index === i ? { ...s, ...patch } : s,
+                              ),
+                            }),
+                          )
+                        return (
+                          <div key={i} className="pf-split">
+                            <Field
+                              type="number"
+                              label={'Секция ' + (i + 1) + ' · ящики'}
+                              min={0}
+                              max={offer.drawers}
+                              value={sec.drawers}
+                              on={(v) =>
+                                update({ drawers: Math.max(0, Math.min(offer.drawers, Math.floor(+v))) })
+                              }
+                            />
+                            <Field
+                              type="number"
+                              label={'Секция ' + (i + 1) + ' · полки'}
+                              min={0}
+                              max={offer.shelves}
+                              value={sec.shelves.length}
+                              on={(v) =>
+                                update({
+                                  shelves: Array(
+                                    Math.max(0, Math.min(offer.shelves, Math.floor(+v) || 0)),
+                                  ).fill(0),
+                                })
+                              }
+                            />
+                          </div>
+                        )
+                      })}
+                    </details>
                   )}
                   {!model && !offer.variants.find((v) => v.id === item.variant)?.finish && (
                     <Select<string>
@@ -500,6 +616,11 @@ function Simple({
                 </details>
               )}
             </fieldset>
+            {editable && result.p && (
+              <button disabled={busy} onClick={() => switchMode(s, result.p!, true)}>
+                Спроектировать комнату в 3D
+              </button>
+            )}
             {error && <Feedback error={error} />}
             <small>{copy}</small>
             {result.p && (
@@ -513,9 +634,16 @@ function Simple({
               </button>
             )}
           </section>
-          <section className="pf-card">
+          <section className="pf-card" id="estimate" tabIndex={-1}>
             {result.p ? (
-              <Checkout s={s} project={result.p} stored={stored} manager={manager} onLock={freeze} />
+              <Checkout
+                s={s}
+                project={result.p}
+                stored={stored}
+                manager={manager}
+                onLock={freeze}
+                onQuote={(p, q) => setPrice({ p, q })}
+              />
             ) : (
               <Feedback error={result.error} />
             )}

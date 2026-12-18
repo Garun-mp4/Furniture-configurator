@@ -194,7 +194,7 @@ try {
   await page.getByText('Открыть форму покупателя').click()
   const form = await popup
   await form.waitForURL(origin + '/s/master-test/form')
-  await button('Получить точный расчёт', form).waitFor()
+  await button('Отправить на расчёт', form).waitFor()
   await form.close()
   await click('Обзор')
   await shot('office')
@@ -215,7 +215,7 @@ try {
   }
   const receipts: string[] = []
   async function send(p: Page, phone: string, before: number) {
-    await click('Получить точный расчёт', p)
+    await click('Отправить на расчёт', p)
     await p.getByLabel('Где установить или доставить мебель').selectOption({ index: 1 })
     await fill('Телефон', phone, p)
     await p.getByLabel('Согласен на обработку данных для расчёта проекта').check()

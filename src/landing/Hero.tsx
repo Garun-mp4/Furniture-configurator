@@ -42,7 +42,9 @@ export function Hero({
   const [src, setSource] = useState(source)
   const [auto, allow] = useState(() => {
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
-    return !matchMedia(motion).matches && !connection?.saveData
+    return (
+      !(sameTab && matchMedia(mobile).matches) && !matchMedia(motion).matches && !connection?.saveData
+    )
   })
   const finish = manual ?? current
   useEffect(() => {

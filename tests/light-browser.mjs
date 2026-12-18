@@ -1,3 +1,4 @@
+import { readyToSkip } from './scene-ready.mjs'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 import { path as probe } from '@seankit/ffprobe'
@@ -32,7 +33,7 @@ try {
     }
     const snap = async (name) =>
       p.screenshot({ path: 'artifacts/' + name + (mobile ? '-mobile' : '') + '.png' })
-    await click('Пропустить')
+    await readyToSkip(p)
     await click('Свет')
     const outside = p.getByRole('combobox', { name: 'За окном' })
     assert.equal(await outside.inputValue(), 'brooklyn')

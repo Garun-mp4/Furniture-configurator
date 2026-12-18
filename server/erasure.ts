@@ -145,6 +145,7 @@ export function forgetCompany(db: DB, c: Company, actor: string) {
     'catalogs',
     'assets',
     'events',
+    'operating_costs',
     'data_totals',
     'metrics',
   ])

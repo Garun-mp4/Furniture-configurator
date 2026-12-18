@@ -1,3 +1,4 @@
+import { readyToSkip } from './scene-ready.mjs'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 import assert from 'node:assert/strict'
@@ -20,7 +21,7 @@ async function start(mobile = false) {
     if (m.type() === 'error') errors.push(m.text())
   })
   await p.goto(url)
-  await p.getByRole('button', { name: 'Пропустить', exact: true }).click()
+  await readyToSkip(p)
   await p.waitForFunction(() => document.querySelector('canvas')?.stats?.().frames > 1)
 }
 const button = (name) => p.getByRole('button', { name, exact: true })

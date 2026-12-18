@@ -44,7 +44,13 @@ type Activity = {
 }
 type Detail = Omit<Lead, 'late'> & {
   related: Pick<Lead, 'created' | 'stage' | 'id'>[]
-  detail: { sale?: number | null }
+  detail: {
+    sale?: number | null
+    milestones?: Record<string, number>
+    received?: number
+    margin?: number
+    preparation?: number
+  }
   marketing: boolean
   updated: number
   verified: number
@@ -91,8 +97,11 @@ function clientSummary(row: Entry) {
         labelAmount(line.amount)
       )
     }),
-    'Доставка ' + labelAmount(q.delivery),
-    'Монтаж ' + labelAmount(q.assembly),
+    ...(['delivery', 'assembly'] as const).map(
+      (k) =>
+        (k === 'delivery' ? 'Доставка ' : 'Монтаж ') +
+        (q.pending?.includes(k) ? 'после замера' : q.pending && !q[k] ? 'включено' : labelAmount(q[k])),
+    ),
     (q.partial ? 'Известная часть ' : 'Предварительно ') + labelAmount(q.total),
   ].join('\n')
 }
@@ -376,6 +385,13 @@ function Editor({
   const base = w.path + '/leads/' + l.id
   const staff = managers(w),
     zone = w.data.company.timezone
+  const [reached, reach] = useState(!!l.detail.milestones?.reached)
+  const [qualified, qualify] = useState(!!l.detail.milestones?.qualified)
+  const [facts, updateFacts] = useState({
+    received: String(l.detail.received ?? ''),
+    margin: String(l.detail.margin ?? ''),
+    preparation: String(l.detail.preparation ?? ''),
+  })
   const [sale, amount] = useState(String(l.detail?.sale || ''))
   const [stage, set] = useState(l.stage),
     [manager, assign] = useState(l.manager || ''),
@@ -453,6 +469,11 @@ function Editor({
             w.run(async () => {
               await api(base, {
                 stage,
+                reached,
+                qualified,
+                ...Object.fromEntries(
+                  Object.entries(facts).map(([k, v]) => [k, v === '' ? null : Number(v)]),
+                ),
                 sale: stage === 'paid' && sale ? Number(sale) : null,
                 manager: manager || null,
                 next: next ? utcTime(next, zone) : null,
@@ -474,6 +495,30 @@ function Editor({
               on={assign}
             />
           </div>
+          <details>
+            <summary>Дозвон и фактические показатели</summary>
+            <p>
+              Отметьте первый успешный контакт и квалификацию по мере работы. Пустое поле означает
+              отсутствие данных.
+            </p>
+            <Check checked={reached} on={reach} disabled={!!l.detail.milestones?.reached}>
+              Связались с покупателем
+            </Check>
+            <Check checked={qualified} on={qualify} disabled={!!l.detail.milestones?.qualified}>
+              Запрос квалифицирован
+            </Check>
+            {(['preparation', 'received', 'margin'] as const).map((k, i) => (
+              <Field
+                key={k}
+                type="number"
+                label={['Работа над предложением, мин', 'Поступило за мебель, ₽', 'Маржа заказа, ₽'][i]}
+                min={k === 'margin' ? -100000000 : k === 'received' ? 1 : 0}
+                max={k === 'preparation' ? 100000 : 100000000}
+                value={facts[k]}
+                on={(v) => updateFacts({ ...facts, [k]: v })}
+              />
+            ))}
+          </details>
           {stage === 'paid' && (
             <Field
               label="Сумма заказа, ₽"

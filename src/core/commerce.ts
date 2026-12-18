@@ -8,6 +8,7 @@ export type EditorContext = {
   store: Store
   initial?: Item
   manager?: { lead: string; id: string }
+  simple: (project: Project, preview?: Item) => void
   readonly: boolean
   error: string
   quote?: Quote

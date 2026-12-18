@@ -1,3 +1,4 @@
+import { readyToSkip } from './scene-ready.mjs'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 import assert from 'node:assert/strict'
@@ -60,7 +61,7 @@ try {
     }
   })
   await p.goto(url + '?profile')
-  await click('Пропустить')
+  await readyToSkip(p)
   const original = await stored()
   const total = await p.locator('header .primary').textContent()
   await card('swing').click()

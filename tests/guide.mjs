@@ -1,3 +1,4 @@
+import { sameView, capture } from './camera-check.mjs'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 import { mkdirSync } from 'node:fs'
@@ -20,7 +21,7 @@ async function open(width, height, touch = false, query = '') {
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text())
   })
-  await page.goto(url + query)
+  await page.goto(url + (query ? query + '&' : '?') + 'profile')
   await page.locator('dialog.guide[open]').waitFor()
   return page
 }
@@ -108,12 +109,16 @@ try {
   assert.equal(await saved(p), initial)
   await returning(p)
   await p.waitForTimeout(350)
+  const camera = await capture(p)
+  const unchanged = await saved(p)
   const roomView = await p.locator('.stage').screenshot()
   await button(p, 'Обучение').click()
   await button(p, 'Показать план').click()
   await p.keyboard.press('Escape')
   await p.waitForTimeout(250)
-  assert(roomView.equals(await p.locator('.stage').screenshot()), 'View changed after closing the guide')
+  assert.deepEqual(await capture(p), camera)
+  assert.equal(await saved(p), unchanged)
+  await sameView(roomView, await p.locator('.stage').screenshot())
   // The guide should leave a partially configured item and the search untouched.
   await p.getByPlaceholder('Поиск мебели').fill('шкаф')
   await p.locator('.card').first().click()

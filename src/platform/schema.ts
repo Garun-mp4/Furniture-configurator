@@ -509,7 +509,7 @@ export function startingSite(name: string, notify: string, launch: Launch = 'sit
       {
         ...block('form'),
         title: 'Обсудим ваш проект',
-        button: 'Получить точный расчёт',
+        button: 'Отправить на расчёт',
         look: 'accent',
       },
       { ...block('contacts'), menu: 'Контакты' },

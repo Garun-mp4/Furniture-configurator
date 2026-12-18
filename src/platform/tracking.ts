@@ -1,7 +1,8 @@
 import { uid } from '../core/model'
 import { api } from './api'
 import type { Store } from './shopContext'
-const activeMode = new WeakMap<Store, 'form' | 'configurator'>()
+import { assignment } from './experiment'
+const activeMode = new WeakMap<Store, { actual: 'form' | 'configurator'; fallback: string }>()
 const inMemory = new Map<string, string>()
 function remember(name: string, value: string) {
   try {
@@ -36,15 +37,7 @@ export function tracking(s: Store, projectId?: string) {
       ? location.hash.match(/^#session-([a-zA-Z0-9_-]{12,80})$/)?.[1]
       : undefined
   const session = transfer || remember(prefix + 'session', uid())
-  const variant =
-    activeMode.get(s) ??
-    (s.site.experiment === 'split'
-      ? parseInt(session.slice(0, 2), 16) % 2
-        ? 'form'
-        : 'configurator'
-      : s.site.experiment === 'form'
-        ? 'form'
-        : 'configurator')
+  const variant = assignment(s.site.experiment, session)
   return {
     session,
     projectId: projectId || session,
@@ -55,6 +48,8 @@ export function tracking(s: Store, projectId?: string) {
     ),
     device: innerWidth < 700 ? 'mobile' : innerWidth < 1050 ? 'tablet' : 'desktop',
     variant,
+    experiment: s.site.release,
+    ...activeMode.get(s),
   }
 }
 const interacted = new WeakMap<Store, Set<string>>()
@@ -64,8 +59,9 @@ export function track(
   product = '',
   projectId?: string,
   mode?: 'form' | 'configurator',
+  fallback = '',
 ) {
-  if (mode) activeMode.set(s, mode)
+  if (mode) activeMode.set(s, { actual: mode, fallback })
   if (s.site.preview || s.design) return
   if (kind === 'interact') {
     const seen = interacted.get(s) || new Set<string>()

@@ -347,6 +347,11 @@ function TryProduct({
           )}
         <div className="pf-row">
           <Actions s={s} b={b} href={editorUrl(s, p, item)} />
+          {!s.key && !s.design && (
+            <a href={editorUrl(s, p, item).replace('/edit?', '/form?')} {...openOutsideWidget(s)}>
+              Быстрый расчёт
+            </a>
+          )}
           <strong>
             {s.design
               ? labelAmount(p.base)

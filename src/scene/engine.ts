@@ -608,6 +608,7 @@ function start(canvas: HTMLCanvasElement, labels: HTMLCanvasElement) {
   rig.home(s.p.room, s.view === '3d' && openFront(s.p))
   if (import.meta.env.DEV || location.search.includes('profile')) {
     Object.assign(canvas, {
+      cameraSnapshot: () => rig.snapshot(),
       stats: () => ({
         frames,
         ...gl.info.memory,

@@ -1,3 +1,4 @@
+import { readyToSkip } from './scene-ready.mjs'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 import { mkdir } from 'node:fs/promises'
@@ -29,7 +30,7 @@ async function open(width, height, touch = false) {
   })
   p.setDefaultTimeout(5200)
   await p.goto(url)
-  await p.getByRole('button', { name: 'Пропустить', exact: true }).click()
+  await readyToSkip(p)
   await p.waitForFunction(() => document.querySelector('canvas')?.stats?.().frames > 1)
   return p
 }

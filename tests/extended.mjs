@@ -1,3 +1,4 @@
+import { readyToSkip } from './scene-ready.mjs'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 import assert from 'node:assert/strict'
@@ -23,7 +24,7 @@ try {
     return p.evaluate(() => JSON.parse(localStorage.getItem('mebel:v1:auto')))
   }
   await p.goto(url)
-  await p.getByRole('button', { name: 'Пропустить', exact: true }).click()
+  await readyToSkip(p)
   await p.locator('.line').first().click()
   await click('Редактировать отдельно')
   await click('В комнату')
@@ -85,7 +86,7 @@ try {
     isMobile: true,
   })
   await mobile.goto(url)
-  await mobile.getByRole('button', { name: 'Пропустить', exact: true }).click()
+  await readyToSkip(mobile)
   await mobile.waitForFunction(() => document.querySelector('canvas')?.stats?.().frames > 1)
   const session = await mobile.context().newCDPSession(mobile)
   const frames = () => mobile.evaluate(() => document.querySelector('canvas').stats().frames)

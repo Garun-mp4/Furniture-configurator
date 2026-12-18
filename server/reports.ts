@@ -81,6 +81,26 @@ export function reports(app: FastifyInstance, db: DB) {
       }),
     }
   })
+  app.post(base + '/costs', async (req) => {
+    const { c, user } = member(db, req, ['owner'])
+    const amount = z.int().min(0).max(100000000)
+    const v = z.object({ id: z.uuid(), setup: amount, support: amount }).parse(req.body)
+    ensure(v.setup + v.support > 0, 'Укажите затраты')
+    db.tx(() => {
+      if (
+        db.run(
+          'INSERT OR IGNORE INTO operating_costs VALUES(?,?,?,?,?)',
+          c.id,
+          v.id,
+          db.now,
+          v.setup,
+          v.support,
+        ).changes
+      )
+        db.audit(c.id, user.id, 'report.cost', v.id, 'Затраты компании', v)
+    })
+    return { ok: true }
+  })
   app.get(base + '/report', async (req) => {
     const { c } = member(db, req, ['owner', 'manager'])
     const { from, to, source, product, device } = z
@@ -94,28 +114,63 @@ export function reports(app: FastifyInstance, db: DB) {
       .parse(req.query)
     ensure(to === undefined || from <= to, 'Начальная дата позже конечной')
     const timezone = decode<Draft>(c.draft).timezone
-    const events = db
-      .all<{
-        kind: string
-        project: string
-        session: string
-        created: number
-        product: string
-        device: string
-        source: string
-        reason: string
-        variant: string
-      }>('SELECT * FROM events WHERE company=? AND created BETWEEN ? AND ?', c.id, from, to ?? db.now)
-      .filter((e) => (!source || e.source === source) && (!device || e.device === device))
+    type EventRow = {
+      kind: string
+      project: string
+      session: string
+      created: number
+      product: string
+      device: string
+      source: string
+      reason: string
+      variant: string
+      experiment: number
+      actual: string
+      fallback: string
+    }
+    // Project only report fields. Batch conversion avoids a native object crossing per event.
+    const events: EventRow[] = JSON.parse(
+      db.value<string>(
+        `SELECT json_group_array(json_object(
+    'kind',kind,'session',session,'project',project,'created',created,'product',product,
+    'source',source,'device',device,'variant',variant,'reason',reason,'experiment',experiment,
+    'actual',actual,'fallback',fallback)) FROM events WHERE company=? AND created BETWEEN ? AND ?
+    AND (?='' OR source=?) AND (?='' OR device=?)`,
+        c.id,
+        from,
+        to ?? db.now,
+        source || '',
+        source || '',
+        device || '',
+        device || '',
+      ),
+    )
+    const expenses = db.one(
+      'SELECT sum(setup) setup,sum(support) support FROM operating_costs WHERE company=? AND created BETWEEN ? AND ?',
+      c.id,
+      from,
+      to ?? db.now,
+    )
     const relevant = new Set(events.filter((e) => e.product === product).map((e) => e.session))
     const rows = events.filter((e) => !product || relevant.has(e.session))
-    const count = (arr: typeof rows) =>
-      Object.fromEntries(
-        [...new Set(arr.map((x) => x.kind))].map((k) => [k, arr.filter((e) => e.kind === k).length]),
-      )
+    const count = (arr: typeof rows) => {
+      const result: Record<string, number> = {}
+      for (const row of arr) result[row.kind] = (result[row.kind] ?? 0) + 1
+      return result
+    }
     const distinct = (arr: typeof rows) => new Set(arr.map((x) => x.session)).size
+    const experiment = c.published
+    const assigned = new Map<string, string>()
+    for (const e of rows)
+      if (e.experiment && e.experiment === experiment) {
+        const previous = assigned.get(e.session)
+        assigned.set(e.session, previous !== undefined && previous !== e.variant ? '' : e.variant)
+      }
+    const compared = rows.filter(
+      (e) => e.experiment === experiment && assigned.get(e.session) === e.variant,
+    )
     const variants = ['form', 'configurator'].map((key) => {
-      const list = rows.filter((x) => x.variant === key)
+      const list = compared.filter((x) => x.variant === key)
       return {
         key,
         sessions: distinct(list),
@@ -130,8 +185,9 @@ export function reports(app: FastifyInstance, db: DB) {
         source: string
         detail: string
         stage: string
+        created: number
       }>(
-        `SELECT p.project,p.quote,l.contact_key,l.source,l.detail,l.stage FROM projects p JOIN leads l ON l.company=p.company AND l.id=p.lead WHERE p.company=? AND p.author='customer' AND p.created BETWEEN ? AND ? AND l.deleted IS NULL AND p.id=(SELECT id FROM projects WHERE company=p.company AND lead=p.lead AND author='customer' ORDER BY created,rowid LIMIT 1)`,
+        `SELECT l.created,p.project,p.quote,l.contact_key,l.source,l.detail,l.stage FROM projects p JOIN leads l ON l.company=p.company AND l.id=p.lead WHERE p.company=? AND p.author='customer' AND p.created BETWEEN ? AND ? AND l.deleted IS NULL AND p.id=(SELECT id FROM projects WHERE company=p.company AND lead=p.lead AND author='customer' ORDER BY created,rowid LIMIT 1)`,
         c.id,
         from,
         to ?? db.now,
@@ -182,6 +238,35 @@ export function reports(app: FastifyInstance, db: DB) {
         totals: count(list),
       }))
     }
+    const details = projects.map((p) => ({ ...JSON.parse(p.detail), created: p.created }))
+    const metrics = (fn: (d: (typeof details)[number]) => number | undefined) => {
+      const values = details
+        .map(fn)
+        .filter((v): v is number => typeof v === 'number')
+        .sort((a, b) => a - b)
+      const n = values.length
+      return {
+        n,
+        total: n ? values.reduce((a, b) => a + b, 0) : null,
+        median: n ? (values[Math.floor(n / 2)] + values[Math.floor((n - 1) / 2)]) / 2 : null,
+      }
+    }
+    const outcome = {
+      leads: details.length,
+      stages: Object.fromEntries(
+        ['reached', 'qualified', 'estimate', 'measure', 'contract', 'paid', 'declined'].map((k) => [
+          k,
+          details.filter((x) => x.milestones?.[k]).length,
+        ]),
+      ),
+      response: metrics((d) =>
+        d.milestones?.reached ? (d.milestones.reached - d.created) / 60000 : undefined,
+      ),
+      preparation: metrics((d) => d.preparation),
+      received: metrics((d) => d.received),
+      margin: metrics((d) => d.margin),
+    }
+    const cache = new Map<number, string>()
     const fmt = new Intl.DateTimeFormat('sv-SE', { timeZone: timezone, dateStyle: 'short' })
     return {
       totals: count(rows),
@@ -195,6 +280,12 @@ export function reports(app: FastifyInstance, db: DB) {
       materials,
       goods: [...goods.values()].sort((a, b) => b.count - a.count),
       variants,
+      experiment,
+      outcome,
+      expenses,
+      excluded: rows.length - compared.length,
+      actual: group((e) => (e.kind === 'editor' ? e.actual : '')),
+      fallback: group((e) => (e.kind === 'editor' ? e.fallback : '')),
       ...orders(projects),
       sources: Array.from(
         new Map([
@@ -204,7 +295,11 @@ export function reports(app: FastifyInstance, db: DB) {
         (g) => ({ ...g, ...orders(projects.filter((p) => p.source === g.key)) }),
       ),
       devices: group((e) => e.device),
-      dates: group((e) => fmt.format(e.created)),
+      dates: group((e) => {
+        const minute = Math.floor(e.created / 60000)
+        if (!cache.has(minute)) cache.set(minute, fmt.format(e.created))
+        return cache.get(minute)!
+      }),
       refusals: group((e) => e.reason),
     }
   })

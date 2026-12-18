@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
+import { sameView, capture } from './camera-check.mjs'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 
@@ -168,13 +169,15 @@ try {
   await swipe(stage, 52, 5)
   await page.waitForTimeout(500)
   const manual = await stage.screenshot()
+  const manualPose = await capture(page)
   assert(!manual.equals(auto), 'One-finger rotation should change the view')
   await tap('Настройки вида')
   await tap('Сетка 250 мм')
   await tap('Настройки вида')
   await tap('Сетка 250 мм')
   await page.waitForTimeout(300)
-  assert(manual.equals(await stage.screenshot()), 'Rendering should preserve a manual camera pose')
+  assert.deepEqual(await capture(page), manualPose)
+  await sameView(manual, await stage.screenshot())
   await tap('Готово')
   await tap('Мебель')
   await screen('catalog')

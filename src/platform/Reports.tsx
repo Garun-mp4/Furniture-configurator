@@ -1,4 +1,5 @@
 import { Meter, Trend, percent } from './Dashboard'
+import { uid } from '../core/model'
 import { useState } from 'react'
 import { usePeriod } from './PeriodFields'
 import { api, date, useQuery, type Workplace } from './api'
@@ -13,7 +14,21 @@ type Group = {
   sessions: number
   totals: Record<string, number>
 }
+type Series = { n: number; total: number | null; median: number | null }
 type Report = {
+  experiment: number | null
+  excluded: number
+  actual: Group[]
+  fallback: Group[]
+  expenses: { setup: number | null; support: number | null }
+  outcome: {
+    leads: number
+    stages: Record<string, number>
+    response: Series
+    preparation: Series
+    received: Series
+    margin: Series
+  }
   sessions: number
   sales: number
   orders: number
@@ -45,7 +60,12 @@ export function Reports({ w }: { w: Workplace }) {
   if (from) args.set('from', String(range.first))
   if (to) args.set('to', String(range.last))
   const q = useQuery<Report>(range.error ? '' : w.path + '/report?' + args)
+  const [setup, onSetup] = useState(''),
+    [support, onSupport] = useState(''),
+    [request, renew] = useState(uid)
   const data = q.data
+  const typical = (v: Series) =>
+    v.n ? Math.round(v.median!) + ' мин · ' + v.n + ' наблюд.' : 'нет данных'
   const daily = new Map(data?.dates.map((row) => [row.key, row.sessions]))
   const dates = [...daily.keys()].sort()
   const day = 86400000
@@ -147,6 +167,55 @@ export function Reports({ w }: { w: Workplace }) {
             />
           </div>
           <section className="pf-card pf-stack">
+            <h2>Результаты заявок периода</h2>
+            <p>
+              Принято {data.outcome.leads} · дозвон {data.outcome.stages.reached} · квалифицировано{' '}
+              {data.outcome.stages.qualified} · смета {data.outcome.stages.estimate} · замер{' '}
+              {data.outcome.stages.measure} · договор {data.outcome.stages.contract} · этап оплаты{' '}
+              {data.outcome.stages.paid} · отказы {data.outcome.stages.declined}.
+            </p>
+            <small>
+              Первое достижение по отметкам менеджера, включая последующие изменения. Пропущенные этапы и
+              старые записи без отметок не восстанавливаются.
+            </small>
+            <p>
+              Медиана до первого контакта · {typical(data.outcome.response)}. Работа над предложением ·{' '}
+              {typical(data.outcome.preparation)}.
+            </p>
+            <p>
+              Фактические поступления по данным менеджера · {labelAmount(data.outcome.received.total)} (
+              {data.outcome.received.n} из {data.outcome.leads}). Маржа ·{' '}
+              {labelAmount(data.outcome.margin.total)} ({data.outcome.margin.n} из {data.outcome.leads}).
+              Это заявки периода, без банковской сверки.
+            </p>
+            <p>
+              Затраты всей компании за период по дате записи · подключение{' '}
+              {labelAmount(data.expenses.setup)}, поддержка {labelAmount(data.expenses.support)}. Фильтры
+              трафика к расходам не применяются.
+            </p>
+            {w.data.role === 'owner' && (
+              <details>
+                <summary>Записать расходы за сегодня</summary>
+                <Field label="Подключение, ₽" value={setup} type="number" min={0} on={onSetup} />
+                <Field label="Поддержка, ₽" value={support} type="number" min={0} on={onSupport} />
+                <button
+                  disabled={w.busy || !(+setup || +support)}
+                  onClick={() =>
+                    w.run(async () => {
+                      await api(w.path + '/costs', { id: request, setup: +setup, support: +support })
+                      renew(uid())
+                      onSetup('')
+                      onSupport('')
+                      q.refresh()
+                    })
+                  }
+                >
+                  Добавить расходы
+                </button>
+              </details>
+            )}
+          </section>
+          <section className="pf-card pf-stack">
             <div className="pf-row between">
               <h2>Оплаченные заказы · {data.orders}</h2>
               <strong>{data.priced ? labelAmount(data.sales) : 'Суммы не указаны'}</strong>
@@ -194,6 +263,35 @@ export function Reports({ w }: { w: Workplace }) {
             </section>
             <section className="pf-card pf-stack">
               <h2>Сравнение вариантов</h2>
+              <p>
+                Назначение для версии № {data.experiment ?? '—'} действует на товары, комнаты и виджеты.
+                Прямая форма, ручное переключение и отсутствие WebGL меняют экран, но сохраняют группу. В
+                обычном режиме сравнение выключено. Исключено событий других версий, без назначения или с
+                конфликтом · {data.excluded}.
+              </p>
+              <small>
+                Фактические открытия за период ·{' '}
+                {data.actual
+                  .map((r) => (r.key === 'form' ? 'форма' : '3D') + ' ' + r.totals.editor)
+                  .join(', ') || 'нет данных'}
+                . Причины ·{' '}
+                {data.fallback
+                  .map(
+                    (r) =>
+                      ((
+                        ({
+                          'no-webgl': 'нет WebGL',
+                          'switch-form': 'переход в форму',
+                          'direct-form': 'прямая форма',
+                          'switch-3d': 'переход в 3D',
+                        }) as Record<string, string>
+                      )[r.key] || r.key) +
+                      ' ' +
+                      r.sessions,
+                  )
+                  .join(', ') || 'нет данных'}
+                .
+              </small>
               <p>
                 Доля сессий с принятой заявкой = сессии с заявкой / все сессии в группе за выбранный
                 период.
