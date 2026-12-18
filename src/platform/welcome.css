@@ -321,9 +321,9 @@
   border-color: #ccd2db;
 }
 .pf .pf-access .pf-entry .pf-surface > input:not([type='checkbox']) {
-  min-height: 48px;
-  padding-block: 10px;
-  border-radius: 11px;
+  min-height: calc(48px / var(--control-scale));
+  padding-block: calc(10px / var(--control-scale));
+  border-radius: calc(11px / var(--control-scale));
 }
 .pf .pf-access .pf-reveal {
   width: 46px;

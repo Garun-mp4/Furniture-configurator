@@ -1134,6 +1134,7 @@ canvas[data-assets='error'] ~ .asset-missing {
   gap: 5px;
 }
 .pf .pf-entry .pf-surface {
+  --control-scale: 1;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -1156,9 +1157,7 @@ canvas[data-assets='error'] ~ .asset-missing {
   letter-spacing: normal;
   padding: 8px 13px 0;
   overflow-wrap: anywhere;
-  transition:
-    transform 0.15s,
-    color 0.15s;
+  transition: color 0.15s;
   cursor: text;
 }
 .pf
@@ -1167,12 +1166,13 @@ canvas[data-assets='error'] ~ .asset-missing {
   > :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
   display: block;
   min-width: 0;
-  min-height: 30px;
+  min-height: calc(30px / var(--control-scale));
   width: 100%;
   margin: 0;
   border: 0;
-  border-radius: 10px;
-  padding: 2px 13px 8px;
+  border-radius: calc(10px / var(--control-scale));
+  padding: calc(2px / var(--control-scale)) calc(13px / var(--control-scale))
+    calc(8px / var(--control-scale));
   line-height: 1.35;
   box-shadow: none;
   background: transparent;
@@ -1192,16 +1192,33 @@ canvas[data-assets='error'] ~ .asset-missing {
   cursor: pointer;
 }
 .pf .pf-entry .pf-surface:has(.pf-reveal) > :is(input:not([type='checkbox']), label) {
-  padding-right: 46px;
+  padding-right: calc(46px / var(--control-scale));
 }
 .pf .pf-entry .pf-surface:has(input[type='search']) > :is(input:not([type='checkbox']), label) {
   padding-left: 42px;
 }
-.pf .pf-entry .pf-surface[data-resting='true']:not(:focus-within, :has(:autofill)) > label {
-  transform: translateY(10px);
-  color: #505c6e;
-  font-size: 15px;
-  line-height: 1.04;
+/* Chromium renders saved values in its own system font until the first gesture.
+   Use that font throughout and scale both states from 13⅓ to 16 CSS px.
+   Leave iOS controls at their native 16px to avoid focus zoom. */
+@supports (font: -webkit-small-control) and (not (-webkit-touch-callout: none)) {
+  .pf
+    .pf-entry
+    div.pf-surface
+    > input:is(
+      [type='email'],
+      [type='tel'],
+      [autocomplete$='-password'],
+      [autocomplete='given-name'],
+      [autocomplete='one-time-code']
+    ) {
+    --control-scale: 1.2;
+    font: -webkit-small-control;
+    font-family: sans-serif;
+    font-feature-settings: normal;
+    line-height: 1.35;
+    letter-spacing: normal;
+    zoom: var(--control-scale);
+  }
 }
 .pf .pf-surface:hover {
   border-color: #b4bdcb;
@@ -1268,14 +1285,6 @@ canvas[data-assets='error'] ~ .asset-missing {
   }
   .pf .pf-properties .pf-entry .pf-surface > textarea {
     min-height: 54px;
-  }
-  .pf
-    .pf-properties
-    .pf-entry
-    .pf-surface[data-resting='true']:not(:focus-within, :has(:autofill))
-    > label {
-    font-size: 13px;
-    transform: translateY(8px);
   }
 }
 @media (max-width: 1020px) {

@@ -226,16 +226,7 @@ export function Field({
   return (
     <div className="pf-field pf-entry" data-error={invalid}>
       {labelAbove && caption}
-      <div
-        className="pf-input pf-surface"
-        data-resting={
-          !labelAbove &&
-          label.length <= 16 &&
-          value === '' &&
-          !props.placeholder &&
-          ['text', 'email', 'tel', 'password', 'url', 'search'].includes(props.type || 'text')
-        }
-      >
+      <div className="pf-input pf-surface">
         {!labelAbove && caption}
         {props.type === 'search' && <Search aria-hidden />}
         <input

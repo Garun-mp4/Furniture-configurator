@@ -214,15 +214,37 @@ try {
       const filled = p.locator('.pf-access input:autofill')
       assert.equal(await filled.count(), 2)
       for (const input of await filled.all()) {
+        // Forcing :autofill alone does not render Chrome's pre-interaction preview.
+        // Check the native control font and the painted size in both focus states.
+        const typography = () =>
+          input.evaluate((el) => {
+            const style = getComputedStyle(el)
+            const reference = document.createElement('span')
+            reference.style.font = '-webkit-small-control'
+            document.body.append(reference)
+            const native = getComputedStyle(reference).fontSize
+            reference.remove()
+            return {
+              native: style.fontSize === native,
+              size: Math.round(parseFloat(style.fontSize) * Number(style.zoom)),
+              family: style.fontFamily,
+            }
+          })
+        await input.blur()
+        const idle = await typography()
+        assert.deepEqual(idle, { native: true, size: 16, family: 'sans-serif' })
+        await input.focus()
+        assert.deepEqual(await typography(), idle)
         assert(
           await input.evaluate((el: HTMLInputElement) => {
             const box = el.parentElement!
             const label = el.labels?.[0]
+            const rect = el.getBoundingClientRect()
             return (
               label &&
               label.getBoundingClientRect().bottom < box.getBoundingClientRect().top &&
-              el.offsetHeight === box.clientHeight &&
-              el.offsetWidth === box.clientWidth
+              Math.round(rect.height) === box.clientHeight &&
+              Math.round(rect.width) === box.clientWidth
             )
           }),
         )
