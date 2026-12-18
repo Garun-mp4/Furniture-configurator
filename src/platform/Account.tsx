@@ -183,6 +183,7 @@ export function SignIn({
           </div>
           <Field
             label="Электронная почта"
+            labelAbove
             type="email"
             autoComplete="email"
             placeholder="name@example.com"
@@ -203,6 +204,7 @@ export function SignIn({
             <Field
               key={mode}
               label={reset ? 'Новый пароль' : 'Пароль'}
+              labelAbove
               type="password"
               autoComplete={register || reset ? 'new-password' : 'current-password'}
               minLength={12}
@@ -216,6 +218,7 @@ export function SignIn({
           {(admin || (reset && id)) && (
             <Field
               label={admin ? 'Код из приложения' : 'Код из письма'}
+              labelAbove
               inputMode="numeric"
               autoComplete="one-time-code"
               pattern="[0-9]{6}"

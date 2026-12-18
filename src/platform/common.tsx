@@ -197,6 +197,7 @@ function issue(input: HTMLInputElement, patternHint?: string) {
 }
 export function Field({
   label,
+  labelAbove,
   value,
   on,
   help,
@@ -204,6 +205,7 @@ export function Field({
   ...props
 }: {
   label: string
+  labelAbove?: boolean
   value: string | number
   on: (v: string) => void
   help?: string
@@ -220,18 +222,21 @@ export function Field({
   const error = !props.disabled && problem?.value === String(display) ? problem.message : ''
   const invalid = !!error || props['aria-invalid']
   const password = props.type === 'password'
+  const caption = <label htmlFor={props.id || id}>{label}</label>
   return (
     <div className="pf-field pf-entry" data-error={invalid}>
+      {labelAbove && caption}
       <div
         className="pf-input pf-surface"
         data-resting={
+          !labelAbove &&
           label.length <= 16 &&
           value === '' &&
           !props.placeholder &&
           ['text', 'email', 'tel', 'password', 'url', 'search'].includes(props.type || 'text')
         }
       >
-        <label htmlFor={props.id || id}>{label}</label>
+        {!labelAbove && caption}
         {props.type === 'search' && <Search aria-hidden />}
         <input
           id={id}

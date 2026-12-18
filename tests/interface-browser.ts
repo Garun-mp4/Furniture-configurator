@@ -198,6 +198,36 @@ try {
       assert.equal(await p.locator('.pf-access h1').count(), 1)
     }
     if (name === 'login') {
+      // Chrome paints autofill on the input only. It must cover the entire field up to its border.
+      const session = await p.context().newCDPSession(p)
+      await session.send('DOM.enable')
+      await session.send('CSS.enable')
+      const { root } = await session.send('DOM.getDocument')
+      const { nodeIds } = await session.send('DOM.querySelectorAll', {
+        nodeId: root.nodeId,
+        selector: '.pf-access input',
+      })
+      assert.equal(nodeIds.length, 2)
+      for (const nodeId of nodeIds) {
+        await session.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: ['autofill'] })
+      }
+      const filled = p.locator('.pf-access input:autofill')
+      assert.equal(await filled.count(), 2)
+      for (const input of await filled.all()) {
+        assert(
+          await input.evaluate((el: HTMLInputElement) => {
+            const box = el.parentElement!
+            const label = el.labels?.[0]
+            return (
+              label &&
+              label.getBoundingClientRect().bottom < box.getBoundingClientRect().top &&
+              el.offsetHeight === box.clientHeight &&
+              el.offsetWidth === box.clientWidth
+            )
+          }),
+        )
+      }
+      await session.detach()
       const field = p.getByLabel('Электронная почта')
       await field.fill('incorrect')
       await field.blur()

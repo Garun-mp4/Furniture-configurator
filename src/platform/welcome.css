@@ -150,8 +150,7 @@
   gap: 12px 24px;
   margin-top: 32px;
 }
-.pf .pf-marketing .pf-primary,
-.pf .pf-access .pf-primary {
+.pf .pf-marketing .pf-primary {
   font-size: 17px;
   padding: 11px 22px;
   border-radius: 99px;
@@ -288,8 +287,8 @@
 .pf .pf-agreements {
   animation: pf-enter 0.25s ease-out;
 }
-.pf .pf-access {
-  gap: 16px;
+.pf form.pf-access {
+  gap: 18px;
   animation: pf-enter 0.3s ease-out;
 }
 .pf-access-title {
@@ -298,14 +297,53 @@
 .pf .pf-access h1 {
   font-size: 34px;
   line-height: 1.15;
-  margin: 6px 0 10px;
+  margin: 8px 0;
 }
 .pf .pf-access-title p {
-  font-size: 14px;
-  margin-bottom: 6px;
+  font-size: 15px;
+  color: #545e6d;
+  margin-bottom: 4px;
 }
-.pf .pf-access input:not([type='checkbox']) {
+.pf .pf-access .pf-entry {
+  gap: 7px;
+}
+.pf .pf-access .pf-entry > label {
+  font-weight: 550;
+  cursor: pointer;
+}
+.pf .pf-access .pf-entry[data-error='true'] > label {
+  color: #ae261d;
+}
+.pf .pf-access .pf-surface {
+  background: white;
+}
+.pf .pf-access .pf-surface:where(:not(:hover)) {
+  border-color: #ccd2db;
+}
+.pf .pf-access .pf-entry .pf-surface > input:not([type='checkbox']) {
   min-height: 48px;
+  padding-block: 10px;
+  border-radius: 11px;
+}
+.pf .pf-access .pf-reveal {
+  width: 46px;
+}
+.pf .pf-access .pf-reveal svg {
+  width: 20px;
+  height: 20px;
+}
+.pf .pf-access .pf-primary {
+  margin-top: 4px;
+  font-size: 16px;
+  font-weight: 600;
+  border-radius: 12px;
+}
+.pf .pf-access > .pf-link {
+  margin-block: -10px;
+  align-self: center;
+  font-weight: 500;
+  background: transparent;
+  border-color: transparent;
 }
 .pf .pf-access input[autocomplete='one-time-code'] {
   letter-spacing: 0.3em;
@@ -327,6 +365,7 @@
   box-sizing: border-box;
   border-radius: 10px;
   background: white;
+  box-shadow: 0 1px 3px #1c233010;
   z-index: -1;
   transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -337,6 +376,12 @@
   background: none;
   border-color: transparent;
   min-width: 0;
+  font-size: 15px;
+  color: #545e6d;
+}
+.pf .pf-access .pf-switch button[aria-pressed='true'] {
+  font-weight: 600;
+  color: var(--ink);
 }
 .pf .pf-access button.pf-terms {
   display: flex;
@@ -384,12 +429,13 @@
 }
 .pf .pf-access .pf-local summary {
   justify-content: center;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 .pf .pf-local {
   text-align: center;
-  margin-top: -8px;
+  border-top: 1px solid #e8ebf0;
+  padding-top: 4px;
 }
 @media (max-width: 1250px) {
   .pf .pf-intro p {
