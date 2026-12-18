@@ -243,8 +243,13 @@ try {
   await click('Добавить в комнату')
   await page.getByText('48 000 ₽', { exact: false }).first().waitFor()
   await shot('tenant-editor')
+  let estimates = 0
+  page.on('request', (r) => {
+    if (r.url().endsWith('/quote')) estimates++
+  })
   await page.getByTitle('Предварительная смета').click()
   await send(page, '+79259990001', 0)
+  assert.equal(estimates, 1, 'Общая смета для редактора и диалога')
   const project = JSON.parse(db.value<string>('SELECT project FROM projects'))
   assert.equal(project.items[0].body, 'walnut')
   assert.equal(project.items[0].w, 1801)

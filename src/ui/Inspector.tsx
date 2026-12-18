@@ -190,14 +190,7 @@ function Wardrobe({ o }: { o: Item }) {
     cap = Math.min(capacity(o), product?.maxSections ?? 8)
   const [min, max] = doorRange(o)
   function count(v: number) {
-    const next = resizeSections(o, v)
-    if (product)
-      next.sections = next.sections.map((s) => ({
-        ...s,
-        drawers: Math.min(s.drawers, product.drawers),
-        rod: s.rod && product.rod,
-        shelves: s.shelves.slice(0, product.shelves),
-      }))
+    const next = resizeSections(o, v, product)
     if (ward && o.doors.length === n) next.doors = doorsFor(o, v)
     change(next)
     set({ pose: { ...pose, section: Math.min(v - 1, pose.section) } })

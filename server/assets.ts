@@ -271,17 +271,36 @@ export function sendMedia(
     'Файл недоступен',
     404,
   )
+  const source =
+    " FROM assets WHERE company=? AND id=? AND state IN ('ready','queued','working') AND web IS NOT NULL"
+  const range = part === 'web' && req.headers.range
+  const size = range && db.value<number>('SELECT length(web)' + source + " AND kind='video'", c.id, id)
+  let slice: [number, number] | undefined
+  if (size && range) {
+    req.accounted = c.id
+    res.header('Accept-Ranges', 'bytes')
+    const match = /^bytes=(\d*)-(\d*)$/i.exec(range)
+    const start = !match ? -1 : match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]))
+    const end = match?.[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1
+    if (start < 0 || start > end)
+      return res
+        .code(416)
+        .header('Content-Range', 'bytes */' + size)
+        .send()
+    // SQLite BLOB offsets are one-based. Only transfer the requested bytes into Node.
+    slice = [start + 1, end - start + 1]
+    res.code(206).header('Content-Range', 'bytes ' + start + '-' + end + '/' + size)
+  }
   // Only the enum above may be interpolated as an SQLite column.
   const row = db.one<{ kind: Kind; name: string; data: Uint8Array | null }>(
-    'SELECT kind,name,' +
-      part +
-      " AS data FROM assets WHERE company=? AND id=? AND state IN ('ready','queued','working') AND web IS NOT NULL",
+    'SELECT kind,name,' + (slice ? 'substr(web,?,?)' : part) + ' AS data' + source,
+    ...(slice ?? []),
     c.id,
     id,
   )
   ensure(row?.data, 'Файл недоступен. Повторите загрузку или обратитесь в компанию.', 404)
   req.accounted = c.id
-  let data = Buffer.from(row.data.buffer, row.data.byteOffset, row.data.length)
+  const data = Buffer.from(row.data.buffer, row.data.byteOffset, row.data.length)
   if (part === 'source') {
     db.audit(
       c.id,
@@ -296,18 +315,6 @@ export function sendMedia(
   } else if (part === 'web' && row.kind === 'glb') res.type('model/gltf-binary')
   else if (part === 'web' && row.kind === 'video') {
     res.type('video/mp4').header('Accept-Ranges', 'bytes')
-    if (req.headers.range) {
-      const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range)
-      const start = m ? Number(m[1]) : -1,
-        end = m?.[2] ? Math.min(Number(m[2]), data.length - 1) : data.length - 1
-      if (start < 0 || start > end)
-        return res
-          .code(416)
-          .header('Content-Range', 'bytes */' + data.length)
-          .send()
-      res.code(206).header('Content-Range', 'bytes ' + start + '-' + end + '/' + data.length)
-      data = data.subarray(start, end + 1)
-    }
   } else res.type('image/webp')
   return res.send(data)
 }

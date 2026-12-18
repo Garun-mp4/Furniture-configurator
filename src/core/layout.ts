@@ -1,4 +1,4 @@
-import { uid, type Point, type Room, type Obstacle, type Opening } from './model'
+import { uid, type Lamp, type Point, type Room, type Obstacle, type Opening } from './model'
 import { action, commit, get, note, room, set, view, type Target, type Sketch } from './store'
 import { findPlace, invalidRoom, overlaps, problem, validOpening } from './placement'
 import { previewWall, sketchPreview } from './sketch'
@@ -13,6 +13,7 @@ import {
   reshape,
   reattach,
   transform,
+  planMapping,
   preset,
   wrap,
   direction,
@@ -92,14 +93,35 @@ export function applyPreset(name: string) {
 export function rotatePlan(mirror: boolean) {
   const { p } = get(),
     r = transform(p.room, mirror),
-    c = extent(p.room.vertices)
+    map = planMapping(p.room, mirror)
   const items = p.items.map((o) => ({
     ...o,
-    x: mirror ? 2 * c.x - o.x : c.x - o.z + c.z,
-    z: mirror ? o.z : c.z + o.x - c.x,
+    ...map(o),
     angle: wrap(mirror ? -o.angle : o.angle - 90),
   }))
   const next = { ...p, room: r, items }
+  if (p.lighting) {
+    // Spot angles follow the floor direction vector, unlike furniture yaw.
+    const move = (lamp: Lamp) => ({
+      ...lamp,
+      ...map(lamp),
+      angle: wrap(mirror ? 180 - lamp.angle : lamp.angle + 90),
+    })
+    const { lamps, manual } = p.lighting
+    next.lighting = {
+      ...p.lighting,
+      lamps: lamps.map(move),
+      manual: manual && { ...manual, lamps: manual.lamps.map(move) },
+    }
+    if (
+      [...next.lighting.lamps, ...(next.lighting.manual?.lamps ?? [])].some(
+        (l) => Math.max(Math.abs(l.x), Math.abs(l.z)) > 30000,
+      )
+    ) {
+      note('Светильник выходит за границы рабочего поля. Проверьте освещение.')
+      return
+    }
+  }
   const error = invalidRoom(r) || items.some((o) => problem(o, next))
   if (error) {
     note('Не удалось повернуть план. Проверьте расположение предметов.')

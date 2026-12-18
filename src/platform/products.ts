@@ -93,13 +93,7 @@ export function productItem(p: Offer, models: Models, variantId?: string, finish
     mode: family(base) === 'wardrobe' ? p.modes[0] : 'none',
   }
   if (catalog[p.template].fixed) return item
-  const o = resizeSections(item, p.sections)
-  o.sections = o.sections.map((s) => ({
-    ...s,
-    shelves: s.shelves.slice(0, p.shelves),
-    drawers: Math.min(p.drawers, s.drawers),
-    rod: p.rod && s.rod,
-  }))
+  const o = resizeSections(item, p.sections, p)
   if (isChest(o) || o.pedestal) o.heights = o.heights.slice(0, p.drawers)
   return normalize(o)
 }

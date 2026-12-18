@@ -35,11 +35,19 @@ export const doorRange = (o: Item) =>
   o.mode === 'slide'
     ? [Math.max(2, Math.ceil(o.w / 1350)), Math.min(8, Math.floor(o.w / 300))]
     : [Math.ceil(o.w / 950), Math.min(10, Math.floor(o.w / 230))]
-export function resizeSections(o: Item, n: number) {
-  const sections = Array.from({ length: clamp(n, 1, capacity(o)) }, (_, i) => ({
+type SectionLimits = { maxSections: number; drawers: number; shelves: number; rod: boolean }
+export function resizeSections(o: Item, n: number, limits?: SectionLimits) {
+  const max = Math.min(capacity(o), limits?.maxSections ?? 8)
+  const sections = Array.from({ length: clamp(n, 1, max) }, (_, i) => ({
     ...(o.sections[i] ?? (isRack(o) ? { ...section(0), drawers: 0, shelves: [0, 0] } : section(i))),
     width: 0,
   }))
+  if (limits)
+    for (const section of sections) {
+      section.drawers = Math.min(section.drawers, limits.drawers)
+      section.rod = section.rod && limits.rod
+      section.shelves = section.shelves.slice(0, limits.shelves)
+    }
   return { ...o, sections }
 }
 export const doorsFor = (o: Item, n: number) =>
@@ -81,6 +89,7 @@ export function normalize(raw: Item): Item {
     d: clamp(raw.d, d, D),
     t: clamp(raw.t, 16, isTable(raw) ? 60 : 30),
     angle: ((raw.angle % 360) + 360) % 360,
+    pedestal: raw.pedestal && isTable(raw) && raw.top !== 'oval' && raw.legs !== 'center',
     y: family(raw) === 'wall' ? raw.y : 0,
   }
   const wardrobe = family(o) === 'wardrobe'

@@ -71,6 +71,14 @@ try {
   const download = p.waitForEvent('download')
   await click('Скачать сводку')
   assert.ok((await download).suggestedFilename().endsWith('.txt'))
+  await p.evaluate(() => localStorage.setItem('mebel:v1:auto', '{broken'))
+  await p.reload()
+  await p.locator('.line').first().click()
+  await click('Дублировать')
+  await p.waitForFunction(() => history.state?.formaDraft)
+  await p.reload()
+  await p.locator('.line').nth(4).waitFor()
+  assert.equal(await p.evaluate(() => localStorage.getItem('mebel:v1:auto')), '{broken')
   const mobile = await browser.newPage({
     viewport: { width: 390, height: 844 },
     hasTouch: true,

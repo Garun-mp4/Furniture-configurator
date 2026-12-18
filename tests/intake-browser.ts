@@ -37,6 +37,43 @@ const shot = async (name: string) => {
   )
 }
 try {
+  const showroom = await f.company(3)
+  const product = showroom.draft.products[0]
+  Object.assign(product, { shelves: 1, drawers: 0, rod: false, maxSections: 4, sections: 1 })
+  product.w.step = 100
+  await publishDraft(showroom, 2)
+  const base = origin + '/s/' + showroom.slug
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto(base + '/form')
+  await button('Получить точный расчёт').waitFor()
+  await input('Секции').fill('4')
+  await button('Получить точный расчёт').waitFor()
+  await page.reload()
+  await button('Получить точный расчёт').waitFor()
+  assert.equal(await input('Секции').inputValue(), '4')
+  assert(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth))
+
+  const tablet = await browser.newPage({
+    viewport: { width: 1366, height: 768 },
+    reducedMotion: 'reduce',
+  })
+  tablet.on('pageerror', (e) => errors.push(e.message))
+  await tablet.goto(base + '/edit?via=salon&tablet=1&item=' + product.id)
+  await tablet.getByRole('button', { name: 'Пропустить', exact: true }).click()
+  const width = tablet.getByRole('spinbutton', { name: 'Ширина', exact: true })
+  await width.fill('1996')
+  await width.press('Enter')
+  assert.equal(await width.inputValue(), '2000')
+  const add = tablet.getByRole('button', { name: 'Добавить в комнату', exact: true })
+  await add.click()
+  await tablet.waitForFunction(() => history.state?.formaDraft)
+  await tablet.reload()
+  await add.waitFor()
+  assert.equal(await width.inputValue(), String(product.w.value))
+  await tablet.close()
+  console.log('PASS narrow form, catalog limits, custom size step and showroom isolation')
+
+  await page.setViewportSize({ width: 360, height: 740 })
   const path = origin + '/s/' + a.slug + '/form'
   await page.goto(path + '?via=manager')
   await button('Получить точный расчёт').click()

@@ -116,13 +116,14 @@ export function generate(o: Item) {
     })
     const radius = o.top === 'oval' ? 0.61 : 0.84
     if (o.legs === 'center') {
+      const diameter = Math.min(w, d) * 0.66
       add('leg', hardware, 0, height / 2, 0, 160, height, 160, { shape: 'round' })
-      add('leg', hardware, 0, 15, 0, d * 0.66, 30, d * 0.66, { shape: 'round' })
+      add('leg', hardware, 0, 15, 0, diameter, 30, diameter, { shape: 'round' })
     } else
       for (const i of [-1, 1]) {
         if (o.pedestal && i === 1) {
           const width = Math.min(435, w * 0.4),
-            x = w / 2 - width / 2 - 55
+            x = w / 2 - width / 2 - Math.max(55, t)
           for (const sign of [-1, 1])
             add('body', body, x + sign * (width / 2 + t / 2), height / 2, -15, t, height, d - 70)
           add('back', body, x, height / 2, back + 24, width, height, 8)

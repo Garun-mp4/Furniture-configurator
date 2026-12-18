@@ -11,6 +11,35 @@ import { storyboard, cameraSafe, frame, duration, tourAspect } from '../src/scen
 import { PerspectiveCamera } from 'three'
 import { total } from '../src/core/price'
 import { parse } from '../src/core/storage'
+import { get, set, travel } from '../src/core/store'
+import { rotatePlan } from '../src/core/layout'
+
+test('Дневной свет учитывает высокую мебель даже без изменения стен', () => {
+  const p = { ...demo(), room: emptyRoom(), items: [] }
+  const original = lighting(p).lamps[0]
+  const furnished = { ...p, items: [{ ...make('swing'), h: p.room.h }] }
+  assert(!fits(furnished, original))
+  assert(fits(furnished, lighting(furnished).lamps[0]))
+  assert.equal(lighting(p).lamps[0], original)
+})
+
+test('Поворот, отражение и отмена сохраняют споты и запасную ручную схему', () => {
+  const p = demo()
+  const spot = { ...lighting(p).lamps[0], kind: 'spot' as const, x: 800, z: 300, angle: 30 }
+  const manual = { ...lighting(p), mode: 'manual' as const, lamps: [spot] }
+  const auto = preset({ ...p, lighting: manual }, 'auto')
+  const project = { ...p, lighting: { ...auto, lamps: [{ ...spot, x: -800 }] } }
+  set({ p: project, past: [], future: [] })
+  rotatePlan(false)
+  assert.deepEqual(get().p.lighting?.lamps[0], { ...spot, x: -300, z: -800, angle: 120 })
+  rotatePlan(true)
+  const loaded = parse(JSON.stringify(get().p))
+  assert.deepEqual(loaded.lighting?.lamps[0], { ...spot, x: 300, z: -800, angle: 60 })
+  assert.deepEqual(preset(loaded, 'manual').lamps[0], { ...spot, x: 300, z: 800, angle: 60 })
+  travel()
+  travel()
+  assert.equal(get().p, project)
+})
 
 test('Освещение сохраняется отдельно от сметы и прежней ручной схемы', () => {
   const p = demo()

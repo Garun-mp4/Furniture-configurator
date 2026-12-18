@@ -187,6 +187,7 @@ export function operator(db: DB, req: FastifyRequest, sensitive = false) {
 }
 
 type Purpose = 'email' | 'phone' | 'reset' | 'lead' | 'privacy' | 'owner-delete' | 'account-delete'
+export const resetError = 'Проверьте почту и код. Если код истёк, запросите новый.'
 type Challenge = {
   id: string
   purpose: Purpose
@@ -227,6 +228,8 @@ export function sendCode(db: DB, input: RequestCode) {
   db.limit('send:' + key, 1, wait * 1000)
   db.limit('hour:' + key, 6, hour)
   db.limit('network:' + ip, 60, hour)
+  // Apply the same cooldown and channel checks even when there is no account.
+  if (purpose === 'reset' && !subject) return { id, expires, wait }
   db.tx(() => {
     db.run(
       'UPDATE challenges SET used=? WHERE purpose=? AND tenant=? AND subject=? AND address_key=? AND used IS NULL',
@@ -280,15 +283,15 @@ export function checkCode(
   const rules = tenant ? db.terms(db.company(tenant).policy) : db.terms()
   ensure(
     c && !c.verified && !c.used && c.expires > db.now && c.attempts < rules.attempts,
-    'Код истёк или уже использован. Запросите новый.',
+    purpose === 'reset' ? resetError : 'Код истёк или уже использован. Запросите новый.',
     410,
   )
   db.run('UPDATE challenges SET attempts=attempts+1 WHERE id=?', id)
   const actual = db.open(c.address, 'address:' + id)
   ensure(
     (!address || actual === address) && equal(c.digest, db.hash('otp:' + id, code)),
-    'Неверный код или контакт',
-    400,
+    purpose === 'reset' ? resetError : 'Неверный код или контакт',
+    purpose === 'reset' ? 410 : 400,
   )
   const proof = token()
   ensure(

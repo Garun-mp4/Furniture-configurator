@@ -16,6 +16,7 @@ import {
   codeSchema,
   idSchema,
   sendCode,
+  resetError,
   checkCode,
   consume,
   operator,
@@ -90,21 +91,20 @@ export function identityRoutes(app: FastifyInstance, db: DB) {
     const { email } = z.object({ email: emailSchema }).parse(req.body)
     db.limit('reset:' + req.ip, 20, hour)
     const row = db.one('SELECT id FROM users WHERE email=?', email)
-    if (!row) return { id: uid(), wait: 60 }
     const result = sendCode(db, {
       purpose: 'reset',
-      subject: row.id,
+      subject: row?.id ?? '',
       tenant: '',
       address: email,
       ip: req.ip,
     })
-    return { id: result.id, wait: 60 }
+    return { id: result.id, wait: result.wait }
   })
   app.post('/api/reset/finish', async (req) => {
     const { email, password, id, code } = credentials.merge(confirmation).parse(req.body)
     db.limit('reset-finish:' + req.ip, 15, minute)
     const u = db.one('SELECT id,password FROM users WHERE email=?', email)
-    ensure(u, 'Проверьте код и почту')
+    ensure(u, resetError, 410)
     const { c } = checkCode(db, id, code, 'reset', '', u.id, email)
     const pass = await hashPassword(password)
     db.tx(() => {

@@ -213,7 +213,27 @@ test('Фото и видео, чистая веб-версия, диапазон
   assert.equal((await media(f, a.shop, video.id)).statusCode, 404)
   await a.call(a.path + '/site', { action: 'publish', revision: 4 })
   assert.equal((await media(f, a.shop, video.id, 'web', undefined, 'bytes=9000000-')).statusCode, 416)
-  assert.equal((await media(f, a.shop, video.id)).headers['content-type'], 'video/mp4')
+  const full = await media(f, a.shop, video.id)
+  assert.equal(full.headers['content-type'], 'video/mp4')
+  const bytes = full.rawPayload
+  for (const range of [
+    'bytes=-32',
+    'bytes=' + (bytes.length - 32) + '-',
+    'bytes=' + (bytes.length - 32) + '-' + bytes.length,
+  ]) {
+    const tail = await media(f, a.shop, video.id, 'web', undefined, range)
+    assert.equal(tail.statusCode, 206)
+    assert.equal(
+      tail.headers['content-range'],
+      `bytes ${bytes.length - 32}-${bytes.length - 1}/${bytes.length}`,
+    )
+    assert.deepEqual(tail.rawPayload, bytes.subarray(-32))
+  }
+  for (const range of ['bytes=-0', 'bytes=-', 'bytes=40-20']) {
+    const invalid = await media(f, a.shop, video.id, 'web', undefined, range)
+    assert.equal(invalid.statusCode, 416)
+    assert.equal(invalid.headers['content-range'], 'bytes */' + bytes.length)
+  }
   Object.assign(hero, { mode: 'photo', poster: '', media: '', frames: [] })
   await a.call(a.path + '/draft', { draft: a.draft, revision: 4 }, 200, {}, 'PUT')
   for (const id of [image.id, video.id]) {

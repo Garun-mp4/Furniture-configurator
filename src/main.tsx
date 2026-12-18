@@ -40,6 +40,7 @@ import {
 } from 'lucide-react'
 import {
   previewModel,
+  restoredDraft,
   confirmPreview,
   cancelPreview,
   useStore,
@@ -611,7 +612,7 @@ function App() {
   )
 }
 const sku = new URLSearchParams(location.search).get('model')
-if (commerce?.initial && !get().p.items.length && !history.state?.formaDraft)
+if (commerce?.initial && !get().p.items.length && !restoredDraft)
   previewModel(productKey(commerce.initial), commerce.initial)
 if (!commerce && sku && Object.hasOwn(catalog, sku)) {
   previewModel(sku)

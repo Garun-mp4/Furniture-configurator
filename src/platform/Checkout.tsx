@@ -55,6 +55,7 @@ export function Checkout({
   stored,
   manager,
   onVersion,
+  onQuote,
   onLock,
 }: {
   onLock?: (busy: boolean) => void
@@ -63,6 +64,7 @@ export function Checkout({
   stored?: Quote
   manager?: { id: string; lead: string }
   onVersion?: (id: string) => void
+  onQuote?: (project: Project, quote: Quote) => void
 }) {
   const [priced, price] = useState<Priced>(),
     [changed, review] = useState<Change>()
@@ -94,7 +96,7 @@ export function Checkout({
     download('Проект.json', JSON.stringify(project, null, 2), 'application/json')
   useEffect(() => {
     if (!enabled) return
-    let cancelled = false
+    const controller = new AbortController()
     price(undefined)
     warn('')
     review(undefined)
@@ -110,16 +112,16 @@ export function Checkout({
     track(s, 'quote', '', project.room.id)
     if (stored) price({ quote: stored, signature: '' })
     else
-      s.estimate(project)
+      s.estimate(project, controller.signal)
         .then((q) => {
-          if (!cancelled) price(q)
+          if (controller.signal.aborted) return
+          price(q)
+          onQuote?.(project, q.quote)
         })
         .catch((e) => {
-          if (!cancelled) warn(message(e))
+          if (!controller.signal.aborted) warn(message(e))
         })
-    return () => {
-      cancelled = true
-    }
+    return () => controller.abort()
   }, [project, tick])
   useEffect(() => {
     onLock?.(task.busy || uncertain)
@@ -153,23 +155,30 @@ export function Checkout({
   }, [ticket, step])
   useEffect(() => {
     if (s.site.preview || !enabled || step === 'finished') return
-    let stopped = false
+    let active: AbortController | undefined
     const refresh = async () => {
+      active?.abort()
+      const controller = (active = new AbortController())
       try {
-        const r = await api<{ accepting: boolean }>(s.path + '/availability')
-        if (!stopped) {
+        const r = await api<{ accepting: boolean }>(
+          s.path + '/availability',
+          undefined,
+          'GET',
+          controller.signal,
+        )
+        if (!controller.signal.aborted) {
           allow(r.accepting)
           network(false)
         }
       } catch {
-        if (!stopped) network(true)
+        if (!controller.signal.aborted) network(true)
       }
     }
     void refresh()
     const timer = setInterval(refresh, 20000)
     window.addEventListener('focus', refresh)
     return () => {
-      stopped = true
+      active?.abort()
       clearInterval(timer)
       window.removeEventListener('focus', refresh)
     }
@@ -370,6 +379,7 @@ export function Checkout({
           <button
             onClick={() => {
               price(changed)
+              onQuote?.(project, changed.quote)
               task.clear()
             }}
           >

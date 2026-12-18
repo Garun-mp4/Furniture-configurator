@@ -89,10 +89,16 @@ let initial: Project | undefined,
   error = false
 try {
   initial = sample && !draftKey ? undefined : load(draftKey)
+  if (!initial && draftKey) {
+    draftKey = undefined
+    if (!sample) initial = load()
+  }
   if (!sample || draftKey) writeDraft = draftWriter(localStorage, draftKey)
 } catch {
+  draftKey = undefined
   error = true
 }
+export const restoredDraft = !!initial && !!draftKey
 const p = initial || sample || demo()
 function flag(key: string) {
   try {
@@ -136,8 +142,8 @@ export const useStore = create<State>(() => ({
   past: [],
   future: [],
   warning: '',
-  info: error ? 'Не удалось прочитать сохранение. Проверьте доступ к хранилищу.' : '',
-  saved: initial ? 'Сохранено' : sample ? 'Пример' : '',
+  info: error ? 'Не удалось прочитать сохранение. Новые правки запишем в отдельный черновик.' : '',
+  saved: error ? 'Ошибка чтения' : initial ? 'Сохранено' : sample ? 'Пример' : '',
   action: { name: '' },
   mobile,
   level: 'peek',
@@ -486,24 +492,24 @@ export function replace(p: Project, isDemo = false) {
   })
 }
 // Closing an unchanged catalog preview must not overwrite edits saved by a newer tab.
-let persisted: Project | undefined = initial
+let persisted: Project | undefined = initial ?? (error ? p : undefined)
 export function persist() {
   if (commerce?.readonly) return
   const { before, p, restoreError } = get()
-  if (before || restoreError) return
+  if (before || (restoreError && p === persisted)) return
   try {
     if (sample && p === sample && !draftKey) return
     if (p !== persisted) {
-      writeDraft ??= draftWriter(localStorage, sample ? freshKey('d') : draftKey)
+      writeDraft ??= draftWriter(localStorage, sample || restoreError ? freshKey('d') : draftKey)
       const { key, forked } = writeDraft(p)
-      if (key !== 'auto') {
+      if (key !== 'auto' && draftKey !== key) {
+        window.history.replaceState({ ...window.history.state, formaDraft: key }, '')
         draftKey = key
-        window.history.replaceState({ ...window.history.state, formaDraft: draftKey }, '')
       }
       if (forked) note('Другая вкладка изменила проект. Ваши правки сохранены отдельной копией.')
     }
     persisted = p
-    set({ saved: 'Сохранено' })
+    set({ saved: 'Сохранено', restoreError: false })
   } catch {
     set({ saved: 'Ошибка записи' })
     note('Нет доступа к хранилищу или оно заполнено. Экспортируйте JSON.')

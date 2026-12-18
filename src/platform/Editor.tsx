@@ -124,7 +124,13 @@ export async function openEditor(root: HTMLElement, s: Store, saved?: Saved) {
         site.models,
       ),
     checkout: (p) => (
-      <Checkout s={s} project={p} manager={manager} stored={readonly ? saved?.quote : undefined} />
+      <Checkout
+        s={s}
+        project={p}
+        manager={manager}
+        stored={readonly ? saved?.quote : undefined}
+        onQuote={applyQuote}
+      />
     ),
     track: (kind, product) => track(s, kind, product, project.room.id),
   }
@@ -133,29 +139,35 @@ export async function openEditor(root: HTMLElement, s: Store, saved?: Saved) {
   const { useStore, get, set, note } = await import('../core/store')
   let timer = 0,
     controller: AbortController | undefined
+  function applyQuote(p: Project, quote: Quote) {
+    if (get().p !== p) return
+    context.quote = quote
+    p.items.forEach((item, j) => context.lines.set(item, quote.items[j]))
+    context.error = ''
+    set({})
+  }
   function prices() {
     clearTimeout(timer)
     controller?.abort()
-    const { p, preview } = get()
-    if (readonly) return
-    const requests = [
-      ...(p.items.length ? [p] : []),
-      ...(preview ? [roomWith(site, [{ ...preview, angle: 0, x: 0, z: 0 }])] : []),
-    ]
+    const { p, preview, dialog } = get()
+    // Checkout owns the signed quote while the estimate is open.
+    if (readonly || dialog === 'Смета') return
     const ac = (controller = new AbortController())
     timer = window.setTimeout(async () => {
       try {
+        const requests = [
+          ...(p.items.length ? [p] : []),
+          ...(preview ? [roomWith(site, [{ ...preview, angle: 0, x: 0, z: 0 }])] : []),
+        ]
         await Promise.all(
           requests.map(async (order) => {
             const { quote } = await s.estimate(order, ac.signal)
             if (ac.signal.aborted) return
-            if (order === p) {
-              context.quote = quote
-              p.items.forEach((item, j) => context.lines.set(item, quote.items[j]))
-            } else if (preview) context.lines.set(preview, quote.items[0])
+            if (order === p) applyQuote(p, quote)
+            else if (preview) context.lines.set(preview, quote.items[0])
           }),
         )
-        if (!ac.signal.aborted) {
+        if (!ac.signal.aborted && (preview || !p.items.length)) {
           context.error = ''
           set({})
         }
@@ -168,8 +180,14 @@ export async function openEditor(root: HTMLElement, s: Store, saved?: Saved) {
     }, 170)
   }
   useStore.subscribe((a, b) => {
-    if (!a.before && (a.p !== b.p || a.preview !== b.preview || b.before)) prices()
-    if (a.dialog === 'Смета' && b.dialog !== a.dialog) prices()
+    const opening = a.dialog === 'Смета' && b.dialog !== a.dialog
+    const resume =
+      b.dialog === 'Смета' &&
+      a.dialog !== b.dialog &&
+      (a.p.items.some((item) => !context.lines.has(item)) ||
+        (a.preview && !context.lines.has(a.preview)))
+    if (opening || resume || (!a.before && (a.p !== b.p || a.preview !== b.preview || b.before)))
+      prices()
   })
   document.documentElement.style.setProperty('--accent', site.accent)
   document.body.style.margin = '0'
@@ -375,7 +393,7 @@ function Simple({
                       min={1}
                       max={Math.min(offer.maxSections, capacity(item))}
                       value={item.sections.length}
-                      on={(v) => select(normalize(resizeSections(item, +v)))}
+                      on={(v) => select(normalize(resizeSections(item, +v, offer)))}
                     />
                   )}
                   {!model && !offer.variants.find((v) => v.id === item.variant)?.finish && (

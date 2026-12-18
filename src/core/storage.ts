@@ -15,7 +15,7 @@ export function parse(text: string) {
   if (check) return check(p)
   if (p.company || p.items.some((o) => o.product || o.asset))
     throw Error('Откройте проект на витрине исходной компании.')
-  const ids = [...p.items, ...p.room.openings, ...p.room.obstacles].map((o) => o.id)
+  const ids = [...p.items, ...p.room.openings, ...p.room.obstacles, ...p.room.vertices].map((o) => o.id)
   if (new Set(ids).size !== ids.length || invalidRoom(p.room)) throw Error('Некорректная комната')
   p.items = p.items.map((o) => {
     if (!Object.hasOwn(catalog, o.sku)) throw Error('Неизвестная модель')

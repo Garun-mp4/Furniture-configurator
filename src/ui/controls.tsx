@@ -18,9 +18,13 @@ export function Field({ label, v, min, max, on, unit = 'мм', step = 1, slider 
   const [draft, setDraft] = useState<string>()
   function commit() {
     if (draft !== undefined && draft !== '') {
-      const n = Math.round(+draft)
+      const n = +draft
       if (n < min || n > max) note('Допустимо от ' + fmt(min) + ' до ' + fmt(max) + ' ' + unit)
-      if (isFinite(n)) on(clamp(n, min, max))
+      if (Number.isFinite(n)) {
+        const steps = clamp(Math.round((n - min) / step), 0, Math.floor((max - min) / step))
+        const value = min + steps * step
+        if (value !== v) on(value)
+      }
     }
     setDraft(undefined)
   }
@@ -46,6 +50,7 @@ export function Field({ label, v, min, max, on, unit = 'мм', step = 1, slider 
           aria-label={label}
           type="number"
           inputMode="numeric"
+          step={step}
           min={min}
           max={max}
           value={draft ?? Math.round(v)}

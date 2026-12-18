@@ -82,12 +82,7 @@ export function picked(s: Store, p: PublicProduct, params: URLSearchParams) {
       n <= Math.min(p.maxSections, capacity(item)) &&
       n !== item.sections.length
     ) {
-      item.sections = resizeSections(item, n).sections.map((s) => ({
-        ...s,
-        drawers: Math.min(s.drawers, p.drawers),
-        rod: p.rod && s.rod,
-        shelves: s.shelves.slice(0, p.shelves),
-      }))
+      item.sections = resizeSections(item, n, p).sections
     }
   }
   return checkItem(normalize(item), p, s.site.models)

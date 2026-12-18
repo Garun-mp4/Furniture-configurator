@@ -89,7 +89,7 @@ export function clear(p: Project, a: Position, b: Position, pad = 0, skip?: Poin
   }
   return true
 }
-export function positions(p: Project, y: number) {
+function candidates(p: Project, y: number) {
   const box = extent(p.room.vertices)
   const list: Lamp[] = []
   for (let i = 1; i < 10; i++)
@@ -104,18 +104,22 @@ export function positions(p: Project, y: number) {
         enabled: true,
         angle: 0,
       }
-      if (fits(p, l)) list.push(l)
+      list.push(l)
     }
   return list
+}
+export function positions(p: Project, y: number) {
+  return candidates(p, y).filter((l) => fits(p, l))
 }
 export function addLamp(p: Project, lamps: Lamp[], kind: Lamp['kind'], copy?: Lamp) {
   const center = extent(p.room.vertices)
   const y = copy?.y ?? (kind === 'lamp' ? Math.min(1250, p.room.h - 70) : p.room.h - 60)
   const cost = (a: Lamp) =>
     dist(a, copy ?? center) + lamps.reduce((s, b) => s + Math.max(0, 900 - dist(a, b)) * 2, 0)
-  const pos = positions(p, y)
-    .sort((a, b) => cost(a) - cost(b))
-    .find((a) => lamps.every((l) => dist(a, l) > 125))
+  const pos = candidates(p, y)
+    .map((l) => ({ l, score: cost(l) }))
+    .sort((a, b) => a.score - b.score)
+    .find(({ l }) => lamps.every((other) => dist(l, other) > 125) && fits(p, l))?.l
   return pos && { ...pos, ...copy, x: pos.x, z: pos.z, kind }
 }
 export function targets(p: Project) {
@@ -257,10 +261,10 @@ export function schemes(p: Project) {
     })
     .sort((a, b) => b.score - a.score)
 }
-const defaults = new WeakMap<Room, Lighting>()
+const defaults = new WeakMap<Project, Lighting>()
 export function lighting(p: Project): Lighting {
   if (p.lighting) return p.lighting
-  if (!defaults.has(p.room)) {
+  if (!defaults.has(p)) {
     const sun = windows(p.room).length
     const base: Lighting = {
       version: 1,
@@ -273,9 +277,9 @@ export function lighting(p: Project): Lighting {
     }
     const lamp = addLamp(p, [], 'ceiling')
     if (lamp) base.lamps.push(lamp)
-    defaults.set(p.room, base)
+    defaults.set(p, base)
   }
-  return defaults.get(p.room)!
+  return defaults.get(p)!
 }
 export function preset(p: Project, mode: Lighting['mode']): Lighting {
   const cur = lighting(p)

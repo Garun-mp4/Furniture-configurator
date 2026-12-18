@@ -394,10 +394,13 @@ export function reattach(old: Room, r: Room) {
   }
   return { ...r, openings }
 }
-export function transform(r: Room, mirror: boolean) {
+export function planMapping(r: Room, mirror: boolean) {
   const c = extent(r.vertices)
-  const map = (p: Point) =>
+  return (p: Point) =>
     mirror ? { x: 2 * c.x - p.x, z: p.z } : { x: c.x - (p.z - c.z), z: c.z + p.x - c.x }
+}
+export function transform(r: Room, mirror: boolean) {
+  const map = planMapping(r, mirror)
   const v = r.vertices.map((p, i) => ({ ...p, ...map(mirror ? next(r.vertices, i + 1) : p) }))
   const openings = r.openings.map((o) =>
     mirror

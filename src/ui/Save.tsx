@@ -42,7 +42,7 @@ export function Save({ children }: { children?: React.ReactNode }) {
     try {
       save(project, freshKey('p'))
       commerce?.track('save')
-      set({ restoreError: false, dialog: '' })
+      set({ dialog: '' })
       commit(project)
       note('Проект сохранён в этом браузере')
     } catch {

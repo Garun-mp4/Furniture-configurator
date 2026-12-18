@@ -28,6 +28,27 @@ import { emptyRoom } from '../src/core/model'
 import { begin, change, choose, finish, travel, get, set } from '../src/core/store'
 
 const close = (a: number, b: number) => assert.ok(Math.abs(a - b) < 0.001, a + ' ≠ ' + b)
+test('Опоры и боковины тумбы остаются под столешницей при крайних пропорциях', () => {
+  for (const sku of ['desk', 'office', 'dining']) {
+    const base = make(sku)
+    const [w, , , , , d] = limits[family(base)]
+    for (const legs of ['slab', 'center', 'square'] as const) {
+      const o = normalize({ ...base, w, d, t: 60, legs, pedestal: true })
+      assert.equal(o.pedestal, legs !== 'center')
+      assert.equal(normalize({ ...o, top: 'oval' }).pedestal, false)
+      for (const part of generate(o)) {
+        assert(Math.abs(part.x) + part.w / 2 <= w / 2)
+        assert(Math.abs(part.z) + part.d / 2 <= d / 2 || ['handle', 'rail'].includes(part.role))
+      }
+    }
+  }
+})
+
+test('Импорт не допускает совпадения идентификатора мебели с углом плана', () => {
+  const p = demo()
+  p.items[0].id = p.room.vertices[0].id
+  assert.throws(() => parse(JSON.stringify(p)), /Некорректная комната/)
+})
 test('Все семейства, границы параметров и положительные размеры деталей', () => {
   for (const sku in catalog) {
     const first = make(sku)

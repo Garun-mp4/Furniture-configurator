@@ -4,8 +4,42 @@ import { platform, secret } from './platform-fixture'
 import { provision } from '../server/identity'
 import { day, minute, token } from '../server/config'
 import { starter } from '../src/platform/schema'
-import { catalog } from '../src/core/catalog'
-import { checkProduct } from '../src/platform/products'
+import { catalog, normalize, resizeSections } from '../src/core/catalog'
+import { checkProduct, checkItem, productItem } from '../src/platform/products'
+
+test('Новые секции соблюдают ограничения фабрики даже при ручном вводе', () => {
+  const p = {
+    ...starter(),
+    status: 'available' as const,
+    sections: 1,
+    maxSections: 3,
+    rod: false,
+    drawers: 0,
+    shelves: 1,
+  }
+  const item = productItem(p, {})
+  const next = normalize(resizeSections(item, 7, p))
+  assert.equal(next.sections.length, 3)
+  assert(next.sections.every((s) => !s.rod && !s.drawers && s.shelves.length <= 1))
+  checkItem(next, p, {})
+})
+
+test('Восстановление одинаково обрабатывает ошибки и повторные запросы для обоих адресов', async (t) => {
+  const f = await platform()
+  t.after(f.close)
+  const a = await f.register(9, false)
+  const b = f.client()
+  const replies = []
+  for (const email of [a.email, 'unknown@example.test']) {
+    const { id, wait } = await b.call('reset/request', { email })
+    const cooldown = await b.call('reset/request', { email }, 429)
+    const code = email === a.email && (await f.code(id)) === '000000' ? '000001' : '000000'
+    const error = await b.call('reset/finish', { id, email, password: secret, code }, 410)
+    replies.push({ wait, cooldown, error })
+  }
+  assert.deepEqual(replies[0], replies[1])
+  assert.equal(f.db.value("SELECT count(*) FROM challenges WHERE purpose='reset'"), 1)
+})
 
 test('Все 16 исходных конструкций доступны независимо от артикула фабрики', () => {
   for (const key of Object.keys(catalog))
