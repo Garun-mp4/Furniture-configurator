@@ -223,7 +223,15 @@ try {
     'PASS slow network, focus, accessible names, rotation, price change, SMS, loss, exact retry, isolation',
   )
   const pc = await screen(1440, 900)
+  const viewing = await f
+    .client()
+    .call(a.shop + '/continue', { project: original.project, permission: 'view' })
+  await pc.goto(base + '/form?continue=1#' + viewing.key)
+  await pc.getByText('Только просмотр состава и сметы').waitFor()
+  assert.equal(await btn(pc, 'Принимаю текущий расчёт · создать свою копию').count(), 0)
+  assert.match(await pc.locator('main').innerText(), /ящики · 3/)
   await pc.goto(url!)
+  await btn(pc, 'Принимаю текущий расчёт · создать свою копию').waitFor()
   await pc.getByText(/Исходная смета/).waitFor()
   assert.match((await pc.locator('main').innerText()).replace(/\s/g, ''), /13500[\s\S]*15700/)
   await btn(pc, 'Принимаю текущий расчёт · создать свою копию').click()

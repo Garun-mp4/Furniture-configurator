@@ -24,6 +24,9 @@ test('В6 · отзыв, чтение, истечение, пересчёт, с�
   await b.call(b.shop + '/continue/open', { key: view.key }, 410)
   const response = await visitor.call(open, { key: view.key })
   assert(!JSON.stringify(response).includes(project.name))
+  assert.equal(response.project, undefined)
+  assert.equal(response.summary[0].w, project.items[0].w)
+  assert(!JSON.stringify(response).includes('vertices'))
   await visitor.call(open, { key: view.key, revoke: 'x'.repeat(43) }, 403)
   await visitor.call(open, view)
   await visitor.call(open, { key: view.key }, 410)
@@ -31,6 +34,8 @@ test('В6 · отзыв, чтение, истечение, пересчёт, с�
   a.draft.products[0].price = 21500
   await publishDraft(a, 2)
   const updated = await visitor.call(open, { key: copy.key, copy: true })
+  assert(!JSON.stringify(updated).includes(project.name))
+  assert.notEqual(updated.project.room.id, project.room.id)
   assert.equal(updated.previous.total, 13500)
   assert.equal(updated.quote.total, 21500)
   const expiry = await create('copy')

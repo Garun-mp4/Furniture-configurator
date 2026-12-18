@@ -1,8 +1,10 @@
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { comparison, template } from '../src/platform/catalogCsv'
 import { platform } from './platform-fixture'
 test('В4 · повтор, ручная сверка существующего SKU, границы и единицы', () => {
+  assert.equal(readFileSync('docs/catalog-example.csv', 'utf8').replaceAll('\r', ''), template)
   const first = comparison(template, [], [])
   assert.deepEqual(first.errors, [])
   const p = first.products

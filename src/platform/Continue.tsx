@@ -3,7 +3,7 @@ import { api, date, useAction } from './api'
 import { Feedback, Select } from './common'
 import { labelAmount, type Quote } from './schema'
 import type { Store } from './shopContext'
-import type { Project } from '../core/model'
+import { finishes, type Project, type Finish } from '../core/model'
 import { draftWriter, freshKey } from '../core/drafts'
 import { Breakdown } from './Checkout'
 type Ticket = { key: string; revoke: string; expires: number }
@@ -79,7 +79,23 @@ export function Continue({ s, project }: { s: Store; project: Project }) {
     </details>
   )
 }
-type Snapshot = { project: Project; quote: Quote; previous: Quote; permission: string; expires: number }
+type Snapshot = {
+  project?: Project
+  summary: {
+    id: string
+    w: number
+    h: number
+    d: number
+    sections: number
+    finishes: Finish[]
+    drawers: number
+    shelves: number
+  }[]
+  quote: Quote
+  previous: Quote
+  permission: 'view' | 'copy'
+  expires: number
+}
 export function OpenCopy({ s }: { s: Store }) {
   const key = location.hash.slice(1)
   const [data, show] = useState<Snapshot>()
@@ -97,9 +113,16 @@ export function OpenCopy({ s }: { s: Store }) {
             Снимок до {date(data.expires, s.site.timezone)}. Исходная смета № {data.previous.release} ·{' '}
             {labelAmount(data.previous.total)}. Текущий прайс № {data.quote.release}.
           </p>
-          {data.project.items.map((o, i) => (
+          {data.summary.map((o, i) => (
             <div key={o.id}>
-              {data.quote.items[i].name} · {[o.w, o.h, o.d].join(' × ')} мм · секций {o.sections.length}
+              <strong>{data.quote.items[i].name}</strong> · {[o.w, o.h, o.d].join(' × ')} мм
+              {o.finishes.length > 0 && <p>{o.finishes.map((f) => finishes[f][0]).join(', ')}</p>}
+              {(o.sections > 0 || o.drawers > 0 || o.shelves > 0) && (
+                <p>
+                  {o.sections > 0 && 'Секции · ' + o.sections + ', '} ящики · {o.drawers}, полки ·{' '}
+                  {o.shelves}
+                </p>
+              )}
             </div>
           ))}
           <div className="pf-order">
@@ -116,6 +139,7 @@ export function OpenCopy({ s }: { s: Store }) {
                     show(next)
                     throw Error('Прайс изменился. Сверьте новый расчёт.')
                   }
+                  if (!next.project) throw Error('Для этой ссылки недоступно копирование.')
                   const { key } = draftWriter(localStorage, freshKey('d'))(next.project)
                   history.replaceState(
                     { simple: key, simpleRoom: next.project.items.length > 1, keepLayout: true },
@@ -129,7 +153,7 @@ export function OpenCopy({ s }: { s: Store }) {
               Принимаю текущий расчёт · создать свою копию
             </button>
           ) : (
-            <p>Только просмотр</p>
+            <p>Только просмотр состава и сметы</p>
           )}
         </>
       )}

@@ -4,6 +4,9 @@ import { DB, ensure } from './db'
 import { uid, day, hour, token } from './config'
 import { storefront } from './http'
 import { estimate } from './pricing'
+import { generate } from '../src/core/parts'
+import { family, isRack } from '../src/core/catalog'
+import { projectFinishes } from '../src/platform/products'
 import type { Project } from '../src/core/model'
 import type { Quote } from '../src/platform/schema'
 type Transfer = { project: Project; quote: Quote; permission: 'view' | 'copy'; revoke: string }
@@ -76,7 +79,22 @@ export function continuations(app: FastifyInstance, db: DB) {
     if (copy) ensure(saved.permission === 'copy', 'Ссылка только для просмотра', 403)
     const current = estimate(db, c, saved.project)
     return {
-      project: current.project,
+      // A viewing link conveys a summary, never an importable copy or the room geometry.
+      project: copy ? current.project : undefined,
+      summary: current.project.items.map((item) => {
+        const parts = item.asset ? [] : generate(item)
+        return {
+          id: item.id,
+          w: item.w,
+          h: item.h,
+          d: item.d,
+          sections:
+            !item.asset && (family(item) === 'wardrobe' || isRack(item)) ? item.sections.length : 0,
+          finishes: [...projectFinishes(item)],
+          drawers: parts.filter((p) => p.role === 'drawer').length,
+          shelves: parts.filter((p) => p.role === 'shelf').length,
+        }
+      }),
       quote: current.quote,
       previous: saved.quote,
       expires: row.expires,
