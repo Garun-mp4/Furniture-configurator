@@ -7,6 +7,7 @@
     "start": "tsx server/start.ts",
     "forma": "tsx server/cli.ts",
     "worker": "tsx server/worker.ts",
+    "check:pilot": "tsx tests/pilot-load.ts",
     "check:lights": "node tests/light-browser.mjs",
     "study:lights": "node scripts/light-study.mjs",
     "study:trace": "node scripts/path-study.mjs",

@@ -270,7 +270,27 @@ test('Безналичная оплата, уникальная выписка, 
   await op.call(credit, { ...transfer, amount: 1 }, 409)
   await op.call(credit, transfer)
   const until = f.db.company(a.id).paid_until
+  const document = uid(),
+    bytes = Buffer.from('%PDF-1.4\n% synthetic access fixture\n%%EOF')
+  f.db.run(
+    'INSERT INTO financial_documents VALUES(?,?,?,?,?,?,?)',
+    document,
+    a.id,
+    p.id,
+    'invoice',
+    'test.pdf',
+    bytes,
+    f.db.now,
+  )
+  const download = await f.app.inject({
+    url: '/api/' + path + '/document/' + document,
+    headers: { cookie: a.cookie, host: f.db.cfg.url.host },
+  })
+  assert.equal(download.statusCode, 200)
+  assert.deepEqual(download.rawPayload, bytes)
+  await b.call(billing(b) + '/document/' + document, undefined, 404)
   await op.call(credit, transfer, 409)
+  assert.equal(f.db.company(a.id).paid_until, until)
   await setupBank(b)
   assert.equal(f.db.company(b.id).review, 'pending')
   const other = await b.call(billing(b) + '/pay', { ...d, request: uid() })

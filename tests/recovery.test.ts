@@ -92,6 +92,7 @@ test('Две фабрики, стол GLB, три зачёта, оплата и 
     })
     await a.call(a.path + '/members', { action: 'remove', id: clerk.id })
     await a.call(a.path + '/members', { action: 'revoke', id: invite.id })
+    const recoveryStart = performance.now()
     const restored = await restore(cfg, snapshot.file, dir('copy'))
     const target = { ...cfg, dir: dir('copy'), file: restored.file }
     assert.equal(restored.projects, 3)
@@ -132,6 +133,7 @@ test('Две фабрики, стол GLB, три зачёта, оплата и 
       isolated.close()
     }
     const restart = new DB(target)
+    console.log('Restore and activation ms', Math.round(performance.now() - recoveryStart))
     const app = await server(restart)
     try {
       assert.equal(access(restart, restart.company(a.id)).used, 3)

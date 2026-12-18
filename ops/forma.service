@@ -1,0 +1,30 @@
+[Unit]
+Description=Forma single node
+After=network-online.target
+RequiresMountsFor=/var/lib/forma /mnt/forma-backup
+ConditionPathIsMountPoint=/mnt/forma-backup
+
+[Service]
+Type=simple
+User=forma
+Group=forma
+WorkingDirectory=/opt/forma/current
+EnvironmentFile=/etc/forma/node.env
+Environment=HOST=127.0.0.1 PORT=3080 TRUST_PROXY=loopback
+ExecStart=/usr/bin/node --import tsx server/start.ts
+Restart=on-failure
+TimeoutStopSec=90
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateDevices=true
+ReadWritePaths=/var/lib/forma /mnt/forma-backup
+CapabilityBoundingSet=
+RestrictSUIDSGID=true
+TasksMax=128
+MemoryMax=3G
+
+[Install]
+WantedBy=multi-user.target

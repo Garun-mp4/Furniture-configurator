@@ -6,6 +6,7 @@ import { family, fixedItem, normalize, resizeSections, capacity } from '../core/
 import { connectEditor, type EditorContext } from '../core/commerce'
 import { finishes, uid, type Project, type Item, type Finish } from '../core/model'
 import { api, message } from './api'
+import { Contacts } from './Intake'
 import { Checkout } from './Checkout'
 import { Field, Select, Feedback } from './common'
 import {
@@ -195,7 +196,7 @@ export async function openEditor(root: HTMLElement, s: Store, saved?: Saved) {
   document.body.style.margin = '0'
   await import('../main')
   prices()
-  if (site.limited)
+  if (!site.preview && !site.accepting)
     note('Сейчас доступны просмотр, примерка и сохранение. Приём проектов приостановлен.')
 }
 
@@ -326,6 +327,7 @@ function Simple({
             <a href={s.base || '/'}>К каталогу</a>
           )}
         </div>
+        {!site.preview && !site.accepting && <Contacts site={site} />}
         <p>Расчёт без 3D · габариты указаны в миллиметрах.</p>
         <div className="pf-split">
           <section className="pf-card pf-stack">

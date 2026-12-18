@@ -30,6 +30,7 @@ import {
   type Quote,
 } from './schema'
 import { catalog, normalize } from '../core/catalog'
+import { Contacts } from './Intake'
 import { palette } from './products'
 import { finishes, type Finish, type Item } from '../core/model'
 import { axisNames, axes, dimension, productItem, roomWith } from './products'
@@ -922,6 +923,7 @@ export function Shop({ store: s, canvas }: { store: Store; canvas?: CanvasContro
       style={style}
     >
       {canvas?.editor}
+      {!site.preview && !site.accepting && !canvas && <Contacts site={site} />}
       {site.preview && !canvas && (window.self === window.top || site.examples) && (
         <div className="pf-preview">
           {site.examples

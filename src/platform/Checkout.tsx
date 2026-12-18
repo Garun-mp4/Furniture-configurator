@@ -6,6 +6,7 @@ import { labelAmount, type Quote, type Zone } from './schema'
 import type { Store } from './shopContext'
 import { api, RequestError, useAction, useCountdown, message } from './api'
 import { Field, Check, Feedback, Select, Text, submit } from './common'
+import { Contacts } from './Intake'
 import { track, tracking } from './tracking'
 
 type Priced = { quote: Quote; signature: string }
@@ -423,12 +424,14 @@ export function Checkout({
           <p role="alert">
             Нет связи с компанией. Ваш проект можно скачать, пока соединение восстанавливается.
           </p>
+          <Contacts site={s.site} />
           <button onClick={exportProject}>Скачать проект</button>
           <button onClick={() => retry(tick + 1)}>Проверить приём</button>
         </>
       ) : !available && !uncertain ? (
         <>
           <p>Приём проектов временно приостановлен. Проект не отправлен.</p>
+          <Contacts site={s.site} />
           <button onClick={exportProject}>Скачать проект</button>
           <button onClick={() => retry(tick + 1)}>Проверить приём</button>
         </>
@@ -454,7 +457,9 @@ export function Checkout({
             <>
               <p>
                 Компания свяжется с вами для уточнения размеров и точной стоимости. Телефон нужен для
-                подтверждения запроса.
+                подтверждения запроса. Код из SMS подтверждает только номер. В конце отдельно отправьте
+                проект, выбранный город, телефон и указанные вами имя и комментарий в «{s.site.name}».{' '}
+                {s.site.responseTime && 'Срок ответа · ' + s.site.responseTime}
               </p>
               <Select
                 label="Где установить или доставить мебель"
