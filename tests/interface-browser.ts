@@ -112,6 +112,7 @@ try {
     ['/s/' + shop.slug, 'shop'],
   ]) {
     await p.goto(origin + path)
+    if (name === 'business') await p.getByRole('button', { name: 'Обучение', exact: true }).click()
     if (name === 'business' || name === 'register')
       await p.getByRole('button', { name: 'Пропустить' }).click()
     await p.locator('h1,h2').first().waitFor()

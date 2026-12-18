@@ -180,7 +180,9 @@ try {
   assert.equal(db.value('SELECT count(*) FROM quota'), 1)
   assert.equal(db.value('SELECT count(*) FROM projects'), 1)
   assert.equal(db.value("SELECT json_extract(quote,'$.total') FROM projects"), 15700)
-  assert.equal(db.value<string>("SELECT json_extract(detail,'$.variant') FROM leads"), 'form')
+  assert.equal(db.value<string>("SELECT json_extract(detail,'$.actual') FROM leads"), 'form')
+  assert.equal(db.value<string>("SELECT json_extract(detail,'$.variant') FROM leads"), 'configurator')
+  assert.equal(db.value<string>("SELECT json_extract(detail,'$.fallback') FROM leads"), 'direct-form')
   assert.equal(db.value<string>('SELECT source FROM leads'), 'manager')
   assert(!(await page.evaluate(() => JSON.stringify(localStorage).includes('79101234'))))
   console.log(

@@ -7,7 +7,9 @@ import { join } from 'node:path'
 import { DB } from '../server/db'
 import { platform } from './platform-fixture'
 import { minute, uid } from '../server/config'
-import { saleDraft } from './requests'
+import { saleDraft, saleReady } from './requests'
+import { server } from '../server/http'
+import { forgetLead } from '../server/erasure'
 
 test('К8 В8 · назначение, смена режима, повторная отправка и результаты группы', async (t) => {
   const f = await platform()
@@ -62,6 +64,13 @@ test('К8 В8 · назначение, смена режима, повторна
     ],
   )
   assert.equal(r.excluded, 1)
+  assert.deepEqual(r.losses, { entered: 1, noQuote: 0, noLead: 0 })
+  for (const modes of [['visit'], ['editor', 'quote', 'quote']]) {
+    const session = uid()
+    for (const kind of modes)
+      await visitor.call(a.shop + '/event', { track: { session, projectId: uid() }, kind })
+  }
+  assert.deepEqual((await a.call(a.path + '/report')).losses, { entered: 3, noQuote: 1, noLead: 1 })
   assert.equal(r.fallback[0].sessions, 1)
   assert.equal(r.outcome.response.median, 15)
   assert.equal(r.outcome.preparation.median, 23)
@@ -74,16 +83,35 @@ test('К8 В8 · назначение, смена режима, повторна
   assert(!JSON.stringify(r).includes(data.phone))
 })
 
-test('010 · обновление копии схемы 009 с историческим событием', async () => {
+test('010 и 011 · копия схемы 009, прежняя цена, ссылки, права и правка после перезапуска', async () => {
   const root = mkdtempSync(join(tmpdir(), 'forma-upgrade-'))
   try {
     const f = await platform(join(root, 'test.sqlite'))
     const cfg = f.db.cfg
+    const a = await f.company(1),
+      b = await f.company(2)
+    const input = await saleReady(f, a, '+79002221488')
+    const lead = await f.client().call(a.shop + '/submit', input)
+    const base = a.path + '/leads/' + lead.number
+    const link = await a.call(base + '/share', { id: lead.project, days: 2 })
+    const key = link.url.split('#')[1]
     try {
-      const a = await f.company(1)
+      // Model a previously published catalog with no approvals and a pre-fix signed total.
+      f.db.run(
+        "UPDATE releases SET snapshot=json_remove(snapshot,'$.approvals','$.site.included') WHERE company=?",
+        a.id,
+      )
+      f.db.run(
+        "UPDATE projects SET quote=json_set(json_remove(quote,'$.pending'),'$.total',18500,'$.items[0].amount',18500,'$.items[0].lines',json(?)) WHERE id=?",
+        JSON.stringify([
+          { name: 'Изделие', value: 13500 },
+          { name: 'Доплата за отделку · Орех', value: 5000 },
+        ]),
+        lead.project,
+      )
       await a.call(a.shop + '/event', { kind: 'editor', track: { session: uid(), projectId: uid() } })
       f.db.sql.exec(
-        "DROP TABLE operating_costs;ALTER TABLE events DROP COLUMN actual;ALTER TABLE events DROP COLUMN fallback;ALTER TABLE events DROP COLUMN experiment;DELETE FROM migrations WHERE name='010-funnel.sql';",
+        "DROP TABLE rehearsals;DELETE FROM migrations WHERE name='011-rehearsal.sql';DROP TABLE operating_costs;ALTER TABLE events DROP COLUMN actual;ALTER TABLE events DROP COLUMN fallback;ALTER TABLE events DROP COLUMN experiment;DELETE FROM migrations WHERE name='010-funnel.sql';",
       )
     } finally {
       await f.close()
@@ -92,7 +120,50 @@ test('010 · обновление копии схемы 009 с историче�
     try {
       assert.equal(db.value('SELECT experiment FROM events'), 0)
       assert.equal(db.value('SELECT count(*) FROM operating_costs'), 0)
+      assert.equal(db.value('SELECT count(*) FROM rehearsals'), 0)
       assert.equal(db.value('PRAGMA integrity_check'), 'ok')
+      const app = await server(db)
+      try {
+        const call = async (path: string, body?: object, cookie = '', status = 200) => {
+          const r = await app.inject({
+            url: '/api/' + path,
+            method: body ? 'POST' : 'GET',
+            headers: { host: cfg.url.host, cookie, 'x-forma': '1' },
+            payload: body,
+          })
+          assert.equal(r.statusCode, status, path)
+          return r.json()
+        }
+        const original = await call('project', { key })
+        assert.equal(original.quote.total, 18500)
+        assert.equal(original.quote.pending, undefined)
+        await call(base, undefined, b.cookie, 403)
+        const owner = await call(base, undefined, a.cookie)
+        assert.equal(owner.projects[0].quote.total, 18500)
+        await call(
+          a.path + '/site',
+          { action: 'rollback', source: original.quote.release, revision: 2 },
+          a.cookie,
+          422,
+        )
+        assert.equal((await call(a.shop + '/site')).release, original.quote.release)
+        const copy = await call(
+          base + '/version',
+          { project: original.project, source: lead.project },
+          a.cookie,
+        )
+        const next = await call(a.path + '/project/' + copy.id, undefined, a.cookie)
+        assert.equal(next.quote.total, 13500)
+        assert.equal((await call('project', { key })).quote.total, 18500)
+        const offer = await call(base + '/share', { id: copy.id, days: 2, offer: true }, a.cookie)
+        const offerKey = offer.url.split('#')[1]
+        assert.equal((await call('offer', { key: offerKey })).quote.total, 13500)
+        db.tx(() => forgetLead(db, a.id, lead.number, a.owner, 'test'))
+        await call('offer', { key: offerKey }, '', 410)
+        await call('project', { key }, '', 410)
+      } finally {
+        await app.close()
+      }
     } finally {
       db.close()
     }

@@ -8,7 +8,7 @@ export const capture = async (p) =>
       ),
     ),
   )
-export async function sameView(before, after) {
+export async function sameView(before, after, manual = false) {
   const [a, b] = await Promise.all(
     [before, after].map((img) => sharp(img).removeAlpha().raw().toBuffer({ resolveWithObject: true })),
   )
@@ -21,5 +21,11 @@ export async function sameView(before, after) {
     peak = Math.max(peak, d)
   }
   console.log('Pixel differences', changed, peak)
-  assert(peak <= 3 && changed <= a.info.width * a.info.height * 0.001, 'View changed')
+  // A touch rotation may leave a handful of resampled edge pixels at DPR 1.
+  // Allow the higher edge delta only for very sparse changes and an identical camera.
+  const pixels = a.info.width * a.info.height
+  assert(
+    (peak <= 3 && changed <= pixels * 0.001) || (manual && peak <= 32 && changed <= pixels * 0.0001),
+    'View changed',
+  )
 }

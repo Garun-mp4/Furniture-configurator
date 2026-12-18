@@ -569,17 +569,22 @@ function App() {
       }
     >
       {!s.full && <Header />}
-      {commerce && !commerce.manager && !commerce.store.site.preview && !s.guide && !s.full && (
-        <div className="pf-scene-total">
-          {s.mobile && !!s.p.items.length && (
-            <button onClick={() => set({ dialog: 'Смета' })}>Смета · {totalLabel(s.p)}</button>
-          )}
-          {s.preview && <span>Примерка вне сметы</span>}
-          {(s.p.items.length > 0 || s.preview) && (
-            <button onClick={() => commerce?.simple(s.p, s.preview)}>Без 3D</button>
-          )}
-        </div>
-      )}
+      {commerce &&
+        !commerce.manager &&
+        !commerce.readonly &&
+        !commerce.store.site.preview &&
+        !s.guide &&
+        !s.full && (
+          <div className="pf-scene-total">
+            {s.mobile && !!s.p.items.length && (
+              <button onClick={() => set({ dialog: 'Смета' })}>Смета · {totalLabel(s.p)}</button>
+            )}
+            {s.preview && <span>Примерка вне сметы</span>}
+            {(s.p.items.length > 0 || s.preview) && (
+              <button onClick={() => commerce?.simple(s.p, s.preview)}>Без 3D</button>
+            )}
+          </div>
+        )}
       <main>
         {!s.full && showNav && <Nav />}
         <div className="stage">

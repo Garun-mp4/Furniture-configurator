@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { DB, ensure, decode } from './db'
+import { activity } from './leads'
+import { webhookHeaders } from './jobs'
+import { DB, ensure, decode, equal } from './db'
 import { member } from './identity'
 import { integrations, safeAddress, recipient, channelId } from './jobs'
 import { token, day } from './config'
@@ -11,11 +13,56 @@ import { projectFinishes } from '../src/platform/products'
 
 const base = '/api/team/:company'
 export function reports(app: FastifyInstance, db: DB) {
+  // Canonical, domain-separated callback. CRM never sets the company's financial fields.
+  app.post('/api/crm/status', async (req) => {
+    const id = z.string().regex(/^[a-f0-9]{32}$/)
+    const { company, lead, project, status, time } = z
+      .object({
+        company: id,
+        lead: id,
+        project: id,
+        status: z.enum(['accepted', 'contacted', 'scheduled', 'closed']),
+        time: z.int(),
+      })
+      .parse(req.body)
+    const c = db.company(company)
+    const cfg = integrations(db, company)
+    const signature = webhookHeaders(
+      cfg.secret || '',
+      ['status', company, lead, project, status].join('.'),
+      time,
+    )['X-Forma-Signature']
+    ensure(
+      cfg.crm &&
+        cfg.webhook &&
+        cfg.secret &&
+        !c.blocked &&
+        Math.abs(time - db.now) <= 300000 &&
+        equal(signature, String(req.headers['x-forma-signature'] || '')),
+      'Ответ не подтверждён',
+      403,
+    )
+    ensure(
+      db.one('SELECT id FROM projects WHERE company=? AND lead=? AND id=?', company, lead, project),
+      'Нет такой версии',
+      404,
+    )
+    const duplicate = db
+      .all("SELECT data FROM activity WHERE company=? AND lead=? AND type='crm'", company, lead)
+      .some((a) => {
+        const v = db.open<{ status: string; project: string }>(a.data, 'lead:' + lead)
+        return v.status === status && v.project === project
+      })
+    if (!duplicate)
+      activity(db, company, lead, 'crm', 'crm', { status, project, version: project.slice(0, 8) })
+    return { ok: true }
+  })
   app.get(base + '/connections', async (req) => {
     const { c } = member(db, req, ['owner'])
-    const { webhook, chat } = integrations(db, c.id)
+    const { webhook, chat, crm } = integrations(db, c.id)
     return {
       webhook,
+      crm: !!crm,
       chat,
       telegram: db.cfg.local || !!db.cfg.telegram,
       history: db.all(
@@ -27,11 +74,12 @@ export function reports(app: FastifyInstance, db: DB) {
   app.post(base + '/connections', async (req) => {
     const { c, user } = member(db, req, ['owner'])
     ensure(!c.blocked, 'Доступ ограничен', 403)
-    const { webhook, chat, rotate } = z
+    const { webhook, chat, rotate, crm } = z
       .object({
         webhook: z.string().max(512),
         chat: z.string().regex(/^(?:-?\d{5,20})?$/),
         rotate: z.boolean(),
+        crm: z.boolean().default(false),
       })
       .parse(req.body)
     const current = integrations(db, c.id)
@@ -53,11 +101,12 @@ export function reports(app: FastifyInstance, db: DB) {
     const secret = changed ? token() : current.secret
     db.run(
       'UPDATE companies SET integrations=? WHERE id=?',
-      db.seal({ webhook, secret, chat }, 'webhook:' + c.id),
+      db.seal({ webhook, secret, chat, crm: !!webhook && crm }, 'webhook:' + c.id),
       c.id,
     )
     db.audit(c.id, user.id, 'connections.update', c.id, 'Изменены уведомления', {
       webhook: !!webhook,
+      crm: !!webhook && crm,
       telegram: !!chat,
       rotate: changed,
     })
@@ -159,6 +208,20 @@ export function reports(app: FastifyInstance, db: DB) {
       return result
     }
     const distinct = (arr: typeof rows) => new Set(arr.map((x) => x.session)).size
+    // Cohort by session within the selected period. Events can arrive out of order.
+    const entered = new Set<string>(),
+      quoted = new Set<string>(),
+      accepted = new Set<string>()
+    for (const e of rows) {
+      if (e.kind === 'visit' || e.kind === 'editor') entered.add(e.session)
+      if (e.kind === 'quote') quoted.add(e.session)
+      if (e.kind === 'accepted') accepted.add(e.session)
+    }
+    const losses = { entered: entered.size, noQuote: 0, noLead: 0 }
+    for (const session of entered) {
+      if (!quoted.has(session)) losses.noQuote++
+      else if (!accepted.has(session)) losses.noLead++
+    }
     const experiment = c.published
     const assigned = new Map<string, string>()
     for (const e of rows)
@@ -269,6 +332,7 @@ export function reports(app: FastifyInstance, db: DB) {
     const cache = new Map<number, string>()
     const fmt = new Intl.DateTimeFormat('sv-SE', { timeZone: timezone, dateStyle: 'short' })
     return {
+      losses,
       totals: count(rows),
       sessions: distinct(rows),
       projects: new Set(rows.filter((e) => e.kind === 'quote' || e.kind === 'add').map((e) => e.project))

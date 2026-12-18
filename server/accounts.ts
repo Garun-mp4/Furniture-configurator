@@ -616,7 +616,7 @@ function companyDashboard(db: DB, req: FastifyRequest) {
       +owner,
     ),
     links: db.all(
-      "SELECT id,kind,created,expires FROM links WHERE company=? AND revoked IS NULL AND expires>? AND (kind='preview' AND ? OR kind='project' AND ?)",
+      "SELECT id,kind,created,expires FROM links WHERE company=? AND revoked IS NULL AND expires>? AND (kind='preview' AND ? OR kind IN ('project','offer') AND ?)",
       c.id,
       db.now,
       +edit,

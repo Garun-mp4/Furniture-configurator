@@ -23,7 +23,7 @@ import {
   dimension,
   type Models,
 } from '../src/platform/products'
-import { priceLine, release, type Snapshot } from './pricing'
+import { quote, priceLine, release, type Snapshot } from './pricing'
 import { emailSchema, phoneSchema } from './identity'
 import { member } from './identity'
 import { token, uid, day } from './config'
@@ -42,6 +42,7 @@ export function activeAssets(site: Draft) {
   for (const p of site.products)
     if (p.status === 'available') {
       media.add(p.photo)
+      for (const sample of p.samples ?? []) media.add(sample.photo)
       media.add(p.asset)
       for (const v of p.variants) if (v.enabled) media.add(v.asset)
     }
@@ -160,7 +161,7 @@ export function validateSite(
       site.icon,
       site.cover,
       site.headerIcon?.file || '',
-      ...site.products.map((p) => p.photo),
+      ...site.products.flatMap((p) => [p.photo, ...(p.samples ?? []).map((x) => x.photo)]),
     ].every(image)
   )
     problem('Для логотипа, обложек и фото выберите изображения', 'site')
@@ -513,7 +514,13 @@ export function publish(
   })
   return id
 }
-export function link(db: DB, c: Company, kind: 'preview' | 'project', target: string, days = 3) {
+export function link(
+  db: DB,
+  c: Company,
+  kind: 'preview' | 'project' | 'offer',
+  target: string,
+  days = 3,
+) {
   const raw = token(),
     id = uid(),
     expires = db.now + days * day
@@ -530,12 +537,16 @@ export function link(db: DB, c: Company, kind: 'preview' | 'project', target: st
   return {
     id,
     expires,
-    url: db.cfg.url.origin + (kind === 'preview' ? '/preview' : '/project') + '#' + raw,
+    url:
+      db.cfg.url.origin +
+      (kind === 'preview' ? '/preview' : kind === 'offer' ? '/project?offer=1' : '/project') +
+      '#' +
+      raw,
   }
 }
-export function resolveLink(db: DB, raw: string, kind: 'preview' | 'project') {
-  const row = db.one<{ id: string; company: string; target: string }>(
-    'SELECT id,company,target FROM links WHERE token=? AND kind=? AND expires>? AND revoked IS NULL',
+export function resolveLink(db: DB, raw: string, kind: 'preview' | 'project' | 'offer') {
+  const row = db.one<{ id: string; company: string; target: string; created: number; expires: number }>(
+    'SELECT id,company,target,created,expires FROM links WHERE token=? AND kind=? AND expires>? AND revoked IS NULL',
     db.hash('link', raw),
     kind,
     db.now,
@@ -547,6 +558,59 @@ export function resolveLink(db: DB, raw: string, kind: 'preview' | 'project') {
 }
 const path = '/api/team/:company'
 export function siteRoutes(app: FastifyInstance, db: DB) {
+  app.get(path + '/rehearsal', async (req) => {
+    const { c } = member(db, req)
+    const row = db.one('SELECT * FROM rehearsals WHERE company=?', c.id)
+    return row ? { ...row, payload: decode(row.payload) } : null
+  })
+  app.post(path + '/rehearsal', async (req) => {
+    const { step, id, revision } = z
+      .object({ step: z.enum(['price', 'sent', 'opened']), id: z.string(), revision: z.int() })
+      .parse(req.body)
+    const { c, user } = member(db, req, step === 'opened' ? ['owner', 'manager'] : ['owner', 'editor'])
+    ensure(access(db, c).edit && revision === c.revision, 'Обновите черновик или проверьте доступ', 409)
+    const draft = decode<Draft>(c.draft)
+    const p = draft.products.find((row) => row.id === id)
+    ensure(p && p.status !== 'archive' && p.priceMode !== 'request', 'Нужно изделие с ценой')
+    const product = { ...p, status: 'available' as const }
+    const { snapshot } = validateSite(db, c, { ...draft, products: [product] })
+    checkProduct(product, snapshot.models)
+    const current = db.one('SELECT * FROM rehearsals WHERE company=?', c.id)
+    const fingerprint = db.hash(
+      'practice:' + c.id,
+      json([
+        product,
+        draft.tariff,
+        draft.delivery,
+        draft.assembly,
+        draft.included,
+        draft.serviceTerms,
+        snapshot.models,
+      ]),
+    )
+    const old = current && JSON.parse(current.payload)
+    if (step !== 'price') {
+      ensure(
+        current?.step === (step === 'sent' ? 'price' : 'sent') && old?.fingerprint === fingerprint,
+        'Каталог изменился. Проверьте цену ещё раз.',
+        409,
+      )
+      db.run(
+        'UPDATE rehearsals SET step=?,actor=?,created=? WHERE company=?',
+        step,
+        user.id,
+        db.now,
+        c.id,
+      )
+    } else {
+      const project = roomWith({ company: c.id, release: 0 } as Showroom, [
+        productItem(product, snapshot.models),
+      ])
+      const payload = json({ id, project, quote: quote(project, snapshot, 0), fingerprint })
+      db.run('INSERT OR REPLACE INTO rehearsals VALUES(?,?,?,?,?)', c.id, user.id, db.now, step, payload)
+    }
+    return { ok: true }
+  })
   app.get(path + '/catalogs', async (req) => {
     const { c } = member(db, req, ['owner', 'editor'])
     const { before } = z

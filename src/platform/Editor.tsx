@@ -55,7 +55,7 @@ function switchMode(s: Store, p: Project, full: boolean) {
       params.delete(k)
     params.set(full ? 'full' : 'simple', '1')
     history.pushState(
-      full ? { formaDraft: key } : { simple: key, simpleRoom: p.items.length > 1 },
+      full ? { formaDraft: key } : { simple: key, simpleRoom: p.items.length > 1, keepLayout: true },
       '',
       s.base + '/edit?' + params + location.hash,
     )
@@ -105,13 +105,7 @@ export async function openEditor(root: HTMLElement, s: Store, saved?: Saved) {
   if (!saved) track(s, 'editor', product?.id, project.room.id, fallback ? 'form' : 'configurator', cause)
   if (fallback) {
     createRoot(root).render(
-      <Simple
-        s={s}
-        initial={initial}
-        project={project}
-        stored={readonly ? saved?.quote : undefined}
-        manager={manager}
-      />,
+      <Simple s={s} initial={initial} project={project} stored={saved?.quote} manager={manager} />,
     )
     return
   }
@@ -182,7 +176,7 @@ export async function openEditor(root: HTMLElement, s: Store, saved?: Saved) {
         s={s}
         project={p}
         manager={manager}
-        stored={readonly ? saved?.quote : undefined}
+        stored={readonly || p === saved?.project ? saved?.quote : undefined}
         onQuote={applyQuote}
       />
     ),
@@ -206,11 +200,12 @@ export async function openEditor(root: HTMLElement, s: Store, saved?: Saved) {
     const { p, preview, dialog } = get()
     // Checkout owns the signed quote while the estimate is open.
     if (readonly || dialog === 'Смета') return
+    if (saved && p === saved.project && context.quote !== saved.quote) applyQuote(p, saved.quote)
     const ac = (controller = new AbortController())
     timer = window.setTimeout(async () => {
       try {
         const requests = [
-          ...(p.items.length ? [p] : []),
+          ...(p.items.length && p !== saved?.project ? [p] : []),
           ...(preview ? [roomWith(site, [{ ...preview, angle: 0, x: 0, z: 0 }])] : []),
         ]
         await Promise.all(
@@ -306,7 +301,18 @@ function Simple({
   const result = useMemo(() => {
     try {
       if (composition) return { p: composition }
-      const p = roomWith(site, [checkItem(item, offer, site.models)])
+      const checked = checkItem(item, offer, site.models)
+      if (history.state?.keepLayout && previous?.data?.items[0]?.id === checked.id) {
+        return {
+          p: checkProject(
+            { ...previous.data, items: [checked] },
+            site.company,
+            site.products,
+            site.models,
+          ),
+        }
+      }
+      const p = roomWith(site, [checked])
       p.room.id = roomId
       return { p }
     } catch (e) {
@@ -381,11 +387,29 @@ function Simple({
         </div>
         {!site.preview && !site.accepting && <Contacts site={site} />}
         <p>Расчёт без 3D · габариты указаны в миллиметрах.</p>
+        {editable && (
+          <details>
+            <summary>Как рассчитать и сохранить проект</summary>
+            <p>
+              Выберите шкаф, введите размеры и раскройте «Наполнение секций». Нажмите «К смете», чтобы
+              увидеть стоимость по позициям и услуги после замера.
+            </p>
+            <p>
+              Можно скачать JSON и открыть его в «Мои проекты и импорт». При сбое связи сохраните файл.
+              Если ответ после отправки не пришёл, повторите отправку в этой же вкладке.
+            </p>
+            <p>
+              Код из SMS подтверждает номер. Проект и контакты уйдут компании только после отдельного
+              нажатия «Отправить проект».
+            </p>
+          </details>
+        )}
         {editable && result.p && (
           <div className="pf-simple-price pf-row between">
             <strong aria-live="polite">
               {price && price.p === result.p
-                ? (price.q.partial ? 'от ' : '≈ ') + labelAmount(price.q.total)
+                ? (price.q.total === null ? '' : price.q.partial ? 'от ' : '≈ ') +
+                  labelAmount(price.q.total)
                 : 'Расчёт…'}
             </strong>
             <button
@@ -421,11 +445,22 @@ function Simple({
                       site.products.map((p) => [p.id, p.name + ' · ' + p.sku]),
                     )}
                   />
+                  {offer.name.length > 28 && <strong>{offer.name}</strong>}
                   <img
                     style={{ objectFit: 'contain', height: 200, width: '100%' }}
                     src={item.asset ? s.media(item.asset, 'poster') : photo(s, offer)}
                     alt={offer.name}
                   />
+                  {offer.samples
+                    ?.filter((x) => x.photo && (x.finish === item.body || x.finish === item.front))
+                    .map((x) => (
+                      <figure key={x.code}>
+                        <img width={80} height={80} src={s.media(x.photo)} alt={finishes[x.finish][0]} />
+                        <figcaption>
+                          Образец {x.code} · {finishes[x.finish][0]}
+                        </figcaption>
+                      </figure>
+                    ))}
                   {offer.variants.length > 0 && (
                     <Select
                       label="Вариант"

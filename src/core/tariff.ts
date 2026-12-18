@@ -32,3 +32,20 @@ export const rates = {
   frame: 620,
   rail: 95,
 }
+export const rateNames: Record<keyof typeof rates, string> = {
+  thickness: 'Базовая толщина, мм',
+  back: 'Коэффициент задника',
+  assembly: 'Коэффициент работ',
+  unit: 'Работа за изделие',
+  rod: 'Штанга',
+  leg: 'Опора',
+  bar: 'Ручка-скоба',
+  knob: 'Ручка-кнопка',
+  slide: 'Раздвижная створка',
+  swing: 'Распашная створка',
+  drawer: 'Ящик',
+  light: 'Подсветка',
+  shelf: 'Полка',
+  frame: 'Рамка',
+  rail: 'Крепёж',
+}

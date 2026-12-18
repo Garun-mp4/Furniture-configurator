@@ -22,7 +22,8 @@ try {
       uploadThroughput: 100000,
     })
     await p.goto(origin + '/business', { waitUntil: 'domcontentloaded' })
-    await p.getByRole('button', { name: 'Пропустить' }).tap()
+    await p.locator('.pf-intro h1').waitFor()
+    assert.equal(await p.getByRole('dialog').count(), 0)
     const wait = async (file: string) =>
       p.waitForFunction((file) => {
         const img = document.querySelector<HTMLImageElement>('.pf-cover img.current')

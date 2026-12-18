@@ -6,6 +6,7 @@ import { resolve } from 'node:path'
 import { z } from 'zod'
 import { DB, ensure, Failure, type Company, decode } from './db'
 import { identityRoutes, teamRoutes } from './accounts'
+import { continuations } from './continuation'
 import { intakeRoutes, leadRoutes } from './leads'
 import { reports } from './reports'
 import { tenantForHost, domainRoutes, primaryUrl } from './domains'
@@ -315,6 +316,7 @@ export async function server(db: DB, root = resolve('dist')) {
   identityRoutes(app, db)
   teamRoutes(app, db)
   siteRoutes(app, db)
+  continuations(app, db)
   intakeRoutes(app, db)
   leadRoutes(app, db)
   reports(app, db)

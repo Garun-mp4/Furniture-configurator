@@ -57,7 +57,7 @@ export function forgetLead(db: DB, company: string, lead: string, actor: string,
       forgetChallenge(db, ch.id)
   }
   db.run(
-    "DELETE FROM links WHERE company=? AND kind='project' AND target IN (SELECT id FROM projects WHERE company=? AND lead=?)",
+    "DELETE FROM links WHERE company=? AND kind IN ('project','offer') AND target IN (SELECT id FROM projects WHERE company=? AND lead=?)",
     company,
     company,
     lead,
@@ -146,6 +146,7 @@ export function forgetCompany(db: DB, c: Company, actor: string) {
     'assets',
     'events',
     'operating_costs',
+    'rehearsals',
     'data_totals',
     'metrics',
   ])

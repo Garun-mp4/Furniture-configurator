@@ -8,6 +8,7 @@ import { zones, zoneSchema, type Zone } from './schema'
 import { uid } from '../core/model'
 import { channels, instructions } from './Channels'
 import { Preview } from './Preview'
+import { Rehearsal } from './Rehearsal'
 import { Addresses } from './Addresses'
 
 export function Home({ w }: { w: Workplace }) {
@@ -17,6 +18,7 @@ export function Home({ w }: { w: Workplace }) {
   const used = usage.bytes / 1048576
   return (
     <div className="pf-stack">
+      <Rehearsal w={w} />
       <div className="pf-metrics pf-home">
         <Metric
           name={c.pageLive || w.draft.publishPage !== false ? 'Витрина' : 'Конфигуратор'}
@@ -538,7 +540,7 @@ export function Publish({
   const latest = issues ?? data.errors
   function request(action: string, source?: number) {
     if (
-      !review &&
+      !(review && (action === 'publish' || action === 'rollback') && review.source === source) &&
       ['publish', 'unpublish', 'rollback', 'contacts'].includes(action) &&
       !confirm(
         action === 'contacts'
@@ -602,8 +604,9 @@ export function Publish({
         <section className="pf-card pf-stack" data-price-review="">
           <h3>Сверьте цены с прайсом фабрики</h3>
           <p>
-            Примеры на границах размеров с базовыми опциями. Сверьте также доплаты и ставки в каталоге.
-            При несовместимости шаблона добавлена отдельная модель.
+            Сравните малый, базовый и максимальный размеры с наполнением в пределах доступного места.
+            Отделка базовая. Другие материалы могут изменить сумму. При несовместимости шаблона добавлена
+            отдельная модель.
           </p>
           {review.rows.map((r) => (
             <article key={r.key} className="pf-card pf-stack">
@@ -615,6 +618,14 @@ export function Publish({
               <small>
                 {r.scenes.join(' · ') || 'Каталог'} · {r.services}
               </small>
+              {r.details.length > 0 && (
+                <details>
+                  <summary>Ставки, доплаты и ограничения</summary>
+                  {r.details.map((d, i) => (
+                    <div key={i}>{d}</div>
+                  ))}
+                </details>
+              )}
               {r.samples.map((v, i) => (
                 <div key={i}>
                   {v.sku} · {{ min: 'Минимум', value: 'База', max: 'Максимум' }[v.side]} ·{' '}
@@ -623,6 +634,8 @@ export function Publish({
                     : v.size +
                       ' мм · секций ' +
                       v.sections +
+                      ' · ' +
+                      v.contents +
                       ' · ' +
                       (v.amount === null
                         ? 'по запросу'
@@ -714,7 +727,7 @@ export function Publish({
       {!compact && <Addresses w={w} />}
       {owner && data.company.published && w.info.local && data.counts?.total === 0 && (
         <section className="pf-stack pf-card">
-          <h3>Отправьте первую тестовую заявку</h3>
+          <h3>Контрольная отправка с расходом места</h3>
           <p>
             Откройте форму покупателя, нажмите «Отправить на расчёт» и выберите зону. Возьмите
             вымышленный номер, которого нет у команды. Запросите код и выполните в папке проекта{' '}

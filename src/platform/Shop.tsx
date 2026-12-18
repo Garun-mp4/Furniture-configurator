@@ -54,6 +54,16 @@ export async function openShop(root: HTMLElement, slug?: string) {
     document.head.append(link)
   }
   const params = new URLSearchParams(location.search)
+  if (slug && params.has('continue')) {
+    const { OpenCopy } = await import('./Continue')
+    const { bindDrafts } = await import('../core/drafts')
+    const { blankProject, checkProject } = await import('./products')
+    bindDrafts(data.company, blankProject(data), (p) =>
+      checkProject(p, data.company, data.products, data.models),
+    )
+    createRoot(root).render(<OpenCopy s={s} />)
+    return
+  }
   const embed = location.pathname.endsWith('/embed')
   const widget = (embed || key) && params.get('widget')
   if (widget) {

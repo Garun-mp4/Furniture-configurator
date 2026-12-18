@@ -6,6 +6,7 @@ import { labelAmount, type Quote, type Zone } from './schema'
 import type { Store } from './shopContext'
 import { api, RequestError, useAction, useCountdown, message } from './api'
 import { Field, Check, Feedback, Select, Text, submit } from './common'
+import { Continue } from './Continue'
 import { Contacts } from './Intake'
 import { track, tracking } from './tracking'
 
@@ -57,7 +58,7 @@ export function Breakdown({ q }: { q: Quote }) {
         <strong>{q.partial ? 'Известная часть' : 'Предварительно'}</strong>
         <strong>{labelAmount(q.total)}</strong>
       </div>
-      {q.partial && <p>Итог неполный. Часть позиций рассчитывается по запросу.</p>}
+      {q.partial && <p>Итог неполный. Уточните у компании стоимость позиций и работ без цены.</p>}
     </div>
   )
 }
@@ -121,12 +122,12 @@ export function Checkout({
     verify('')
     done(undefined)
     task.clear()
-    track(s, 'quote', '', project.room.id)
     if (stored) price({ quote: stored, signature: '' })
     else
       s.estimate(project, controller.signal)
         .then((q) => {
           if (controller.signal.aborted) return
+          if (!manager) track(s, 'quote', '', project.room.id)
           price(q)
           onQuote?.(project, q.quote)
         })
@@ -207,6 +208,7 @@ export function Checkout({
         {error ? (
           <>
             <Feedback error={error} />
+            {!manager && !stored && !simulated && <Contacts site={s.site} offline />}
             <button onClick={() => retry(tick + 1)}>Обновить расчёт</button>
           </>
         ) : (
@@ -384,6 +386,9 @@ export function Checkout({
         </small>
       </div>
       <Breakdown q={current.quote} />
+      {step === 'start' && !stored && !manager && !s.site.preview && (
+        <Continue key={project.room.id} s={s} project={project} />
+      )}
       {changed && changed.signature !== current.signature && (
         <div className="pf-card pf-stack">
           <b>Обновлённая смета · было {labelAmount(current.quote.total)}</b>
@@ -400,7 +405,12 @@ export function Checkout({
         </div>
       )}
       {stored ? (
-        <p>Сохранённая версия проекта. Для изменения обратитесь к компании.</p>
+        <p>
+          Сохранённая версия проекта.{' '}
+          {manager
+            ? 'Измените проект, чтобы рассчитать и сохранить отдельную версию.'
+            : 'Для изменения обратитесь к компании.'}
+        </p>
       ) : manager ? (
         <button
           className="pf-primary"
@@ -424,7 +434,7 @@ export function Checkout({
           <p role="alert">
             Нет связи с компанией. Ваш проект можно скачать, пока соединение восстанавливается.
           </p>
-          <Contacts site={s.site} />
+          <Contacts site={s.site} offline />
           <button onClick={exportProject}>Скачать проект</button>
           <button onClick={() => retry(tick + 1)}>Проверить приём</button>
         </>

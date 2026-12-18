@@ -29,8 +29,9 @@ type Message = {
   expires?: number
   challenge?: string
   invite?: string
+  crm?: { lead: string; project: string; url: string }
 }
-type Integration = { webhook: string; secret: string; chat: string }
+type Integration = { crm?: boolean; webhook: string; secret: string; chat: string }
 export const jobData = <T>(db: DB, j: Job) => db.open<T>(j.payload, 'job:' + j.id)
 export function integrations(db: DB, company: string): Integration {
   const c = db.company(company)
@@ -66,6 +67,7 @@ export function notify(
   link: string,
   owner = false,
   external = false,
+  ref?: { lead: string; project: string },
 ) {
   const c = db.company(company)
   db.notice(company, title, body, link, owner)
@@ -81,7 +83,18 @@ export function notify(
     : null
   const connections = integrations(db, company)
   if (external && connections.webhook)
-    db.enqueue(company, 'webhook', { title, body, channel: channelId(db, company, 'webhook') })
+    db.enqueue(company, 'webhook', {
+      title,
+      body,
+      channel: channelId(db, company, 'webhook'),
+      crm:
+        connections.crm && ref
+          ? {
+              ...ref,
+              url: db.cfg.url.origin + '/app?company=' + company + '&tab=leads#lead-' + ref.lead,
+            }
+          : undefined,
+    })
   if (external && connections.chat)
     db.enqueue(company, 'telegram', { title, body, channel: channelId(db, company, 'telegram') })
   return mail
@@ -105,6 +118,10 @@ export async function safeAddress(url: string) {
     'Адрес должен быть публичным',
   )
   return { url: u, ip: ips[0] }
+}
+export function webhookPayload(db: DB, job: Job) {
+  const { title, body, crm } = jobData<Message>(db, job)
+  return json({ id: job.id, company: job.company, created: job.created, title, body, crm })
 }
 export function webhookHeaders(secret: string, data: string, now: number) {
   const stamp = String(now)
@@ -218,19 +235,7 @@ async function deliver(db: DB, job: Job) {
     }
     case 'webhook': {
       const { webhook, secret } = integrations(db, job.company!)
-      if (webhook)
-        await postSigned(
-          webhook,
-          secret,
-          json({
-            id: job.id,
-            company: job.company,
-            created: job.created,
-            title: data.title,
-            body: data.body,
-          }),
-          db.now,
-        )
+      if (webhook) await postSigned(webhook, secret, webhookPayload(db, job), db.now)
       break
     }
     default:
@@ -259,7 +264,19 @@ function relevant(db: DB, j: Job) {
   }
   if (j.type === 'sms') return !!j.challenge
   if (j.type === 'webhook' || j.type === 'telegram') {
-    const channel = jobData<{ channel?: string }>(db, j).channel
+    const { channel, crm } = jobData<Message & { channel?: string }>(db, j)
+    if (
+      crm &&
+      (!j.company ||
+        !integrations(db, j.company).crm ||
+        !db.one(
+          'SELECT 1 FROM projects WHERE company=? AND id=? AND lead=?',
+          j.company,
+          crm.project,
+          crm.lead,
+        ))
+    )
+      return false
     return (
       !!j.company &&
       !!channel &&

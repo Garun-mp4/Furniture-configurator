@@ -49,7 +49,7 @@ export function BusinessGuide({ info }: { info: Info }) {
           'Нажмите «Создать витрину». Для регистрации нужны почта и пароль. Адрес сайта и ссылку на 3D вы получите в Forma. Свой домен можно подключить позже.',
         ],
       ]}
-      auto={!location.hash}
+      auto={false}
       steps={[
         [
           '.pf-intro h1',

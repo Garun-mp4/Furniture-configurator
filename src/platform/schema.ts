@@ -75,6 +75,20 @@ export const productSchema = z.object({
   template: z.string().refine((k) => k === 'glb' || Object.hasOwn(catalog, k)),
   asset,
   variants: z.array(variantSchema).max(40),
+  samples: z
+    .array(
+      z.object({
+        code: key,
+        finish,
+        photo: asset,
+        roles: z
+          .array(z.enum(['body', 'front']))
+          .min(1)
+          .max(2),
+      }),
+    )
+    .max(28)
+    .optional(),
   fromTemplate: z.boolean().optional(),
   bodyFinishes: z.array(finish).max(14).optional(),
   frontFinishes: z.array(finish).max(14).optional(),

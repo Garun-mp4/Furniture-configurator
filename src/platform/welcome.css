@@ -111,6 +111,14 @@
 .pf-scenes img.current {
   opacity: 1;
 }
+@media (min-width: 834px) {
+  .pf-cover .pf-scenes::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, rgba(0, 0, 0, 0.57) 0%, rgba(0, 0, 0, 0.57) 45%, transparent 68%);
+  }
+}
 .pf-cover-inner {
   position: relative;
   min-height: clamp(550px, 44vw, 790px);
@@ -566,4 +574,10 @@
   .pf .pf-tour .pf-segments button {
     font-size: 13px;
   }
+}
+.pf-example {
+  max-width: 760px;
+  margin: 24px auto;
+  text-align: left;
+  line-height: 1.55;
 }

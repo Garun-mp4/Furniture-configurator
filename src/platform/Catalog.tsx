@@ -2,32 +2,16 @@ import { useState } from 'react'
 import { Archive, ArrowLeft, Copy, Plus, Trash2 } from 'lucide-react'
 import { catalog, limits } from '../core/catalog'
 import { finishKeys, finishes, uid, type Finish } from '../core/model'
-import { rates } from '../core/tariff'
+import { rates, rateNames } from '../core/tariff'
 import { axes, axisNames, palette } from './products'
 import { labelAmount, starter, type Draft, type Product, type QuoteLine } from './schema'
 import { api, date, useAction, useQuery, type Workplace } from './api'
 import { Check, Feedback, Field, Loading, Modal, Select, Text } from './common'
+import { Exchange } from './Exchange'
 import { AssetField } from './Media'
 
 const modes = { fixed: 'Фиксированная цена', parts: 'По деталям', request: 'По запросу' }
 const statuses = { available: 'Доступен', draft: 'Черновик', archive: 'В архиве' }
-const rateNames: Record<keyof typeof rates, string> = {
-  thickness: 'Базовая толщина, мм',
-  back: 'Коэффициент задника',
-  assembly: 'Коэффициент работ',
-  unit: 'Работа за изделие',
-  rod: 'Штанга',
-  leg: 'Опора',
-  bar: 'Ручка-скоба',
-  knob: 'Ручка-кнопка',
-  slide: 'Раздвижная створка',
-  swing: 'Распашная створка',
-  drawer: 'Ящик',
-  light: 'Подсветка',
-  shelf: 'Полка',
-  frame: 'Рамка',
-  rail: 'Крепёж',
-}
 export function FinishPicker({
   value,
   on,
@@ -235,6 +219,7 @@ export function Catalog({ w }: { w: Workplace }) {
     <div className="pf-stack">
       <div className="pf-card pf-stack">
         <h2>Добавить изделие</h2>
+        <Exchange w={w} />
         <p>
           Начните с параметрической конструкции или загрузите готовую модель. У каждой позиции свой
           артикул и цена. Изменения появятся на сайте после публикации.
@@ -695,6 +680,19 @@ export function ProductEditor({
       )}
       <section className="pf-card pf-stack">
         <h2>Отделки и доплаты</h2>
+        {p.samples?.map((sample) => (
+          <p key={sample.code}>
+            {sample.photo && (
+              <img
+                src={'/api/' + w.path + '/media/' + sample.photo + '/web'}
+                width={72}
+                alt={sample.code}
+              />
+            )}{' '}
+            {sample.code} · {finishes[sample.finish][0]} ·{' '}
+            {sample.roles.map((r) => (r === 'body' ? 'корпус' : 'фасад')).join(', ')}
+          </p>
+        ))}
         <FinishPicker
           value={p.finishes}
           on={(finishes) =>

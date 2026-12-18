@@ -30,6 +30,8 @@ type Activity = {
   type: string
   created: number
   data: {
+    status?: string
+    version?: string
     stage?: keyof typeof stages
     note?: string
     name?: string
@@ -93,6 +95,8 @@ function clientSummary(row: Entry) {
         [item.w, item.h, item.d].join(' × ') +
         ' мм · ' +
         materials(item) +
+        ' · секции (полки/ящики) ' +
+        item.sections.map((s) => s.shelves.length + '/' + s.drawers).join(', ') +
         ' · ' +
         labelAmount(line.amount)
       )
@@ -363,6 +367,9 @@ function Card({
   )
 }
 const activityLabels: Record<string, string> = {
+  crm: 'Статус CRM',
+  'offer.measure': 'Запрошен замер',
+  'offer.agree': 'Выбран вариант',
   received: 'Проект принят',
   repeat: 'Повтор с того же номера',
   version: 'Создана копия',
@@ -623,7 +630,43 @@ function Editor({
               max={30}
             />
             <button disabled={w.busy}>Создать ссылку только для чтения</button>
+            <button
+              type="button"
+              disabled={w.busy}
+              onClick={() =>
+                w.run(async () => {
+                  const r = await api<{ url: string }>(base + '/share', {
+                    id: row.id,
+                    days,
+                    offer: true,
+                  })
+                  link(r.url)
+                  refresh()
+                })
+              }
+            >
+              Предложение для печати и согласования
+            </button>
           </form>
+          {l.projects.length > 1 && (
+            <details>
+              <summary>Сравнить версии с выбранной</summary>
+              {l.projects
+                .filter((other) => other.id !== row.id)
+                .map((other) => (
+                  <article key={other.id}>
+                    <strong>
+                      {other.id.slice(0, 8)} → {row.id.slice(0, 8)} · {labelAmount(other.quote.total)} →{' '}
+                      {labelAmount(row.quote.total)}
+                    </strong>
+                    <div className="pf-split">
+                      <p style={{ whiteSpace: 'pre-line' }}>{clientSummary(other)}</p>
+                      <p style={{ whiteSpace: 'pre-line' }}>{clientSummary(row)}</p>
+                    </div>
+                  </article>
+                ))}
+            </details>
+          )}
           {url && (
             <div className="pf-stack">
               <a href={url} target="_blank" rel="noopener noreferrer">
@@ -684,7 +727,18 @@ function Editor({
         {l.activity.map((a) => (
           <div className="pf-item" key={a.id}>
             <div>
-              <b>{activityLabels[a.type] || a.type}</b>
+              <b>
+                {activityLabels[a.type] || a.type} {a.data.version}{' '}
+                {a.data.status &&
+                  (
+                    {
+                      accepted: 'Принято',
+                      contacted: 'Связались',
+                      scheduled: 'Встреча',
+                      closed: 'Закрыто',
+                    } as Record<string, string>
+                  )[a.data.status]}
+              </b>
               <p>
                 {a.data.stage && stages[a.data.stage]} {a.data.note} {a.data.refusal} {a.data.reason}{' '}
                 {a.data.name} {a.data.comment} {a.data.city}

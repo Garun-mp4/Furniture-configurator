@@ -25,6 +25,8 @@
   user-select: none;
 }
 .try-model {
+  max-width: 100%;
+  overflow-wrap: anywhere;
   text-align: left;
   line-height: 1.22;
   cursor: grab;

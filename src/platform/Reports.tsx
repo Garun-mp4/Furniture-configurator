@@ -16,6 +16,7 @@ type Group = {
 }
 type Series = { n: number; total: number | null; median: number | null }
 type Report = {
+  losses: { entered: number; noQuote: number; noLead: number }
   experiment: number | null
   excluded: number
   actual: Group[]
@@ -183,15 +184,18 @@ export function Reports({ w }: { w: Workplace }) {
               {typical(data.outcome.preparation)}.
             </p>
             <p>
-              Фактические поступления по данным менеджера · {labelAmount(data.outcome.received.total)} (
+              Фактические поступления по данным менеджера ·{' '}
+              {data.outcome.received.n ? labelAmount(data.outcome.received.total) : 'не указаны'} (
               {data.outcome.received.n} из {data.outcome.leads}). Маржа ·{' '}
-              {labelAmount(data.outcome.margin.total)} ({data.outcome.margin.n} из {data.outcome.leads}).
-              Это заявки периода, без банковской сверки.
+              {data.outcome.margin.n ? labelAmount(data.outcome.margin.total) : 'не указана'} (
+              {data.outcome.margin.n} из {data.outcome.leads}). Это заявки периода, без банковской
+              сверки.
             </p>
             <p>
               Затраты всей компании за период по дате записи · подключение{' '}
-              {labelAmount(data.expenses.setup)}, поддержка {labelAmount(data.expenses.support)}. Фильтры
-              трафика к расходам не применяются.
+              {data.expenses.setup === null ? 'нет данных' : labelAmount(data.expenses.setup)}, поддержка{' '}
+              {data.expenses.support === null ? 'нет данных' : labelAmount(data.expenses.support)}.
+              Фильтры трафика к расходам не применяются.
             </p>
             {w.data.role === 'owner' && (
               <details>
@@ -235,6 +239,14 @@ export function Reports({ w }: { w: Workplace }) {
           <div className="pf-split">
             <section className="pf-card pf-stack">
               <h2>Действия посетителей</h2>
+              <p>
+                Из {data.losses.entered} сессий с открытием витрины или редактора без сметы осталось{' '}
+                {data.losses.noQuote}. Получили смету без новой заявки · {data.losses.noLead}.
+              </p>
+              <small>
+                Учитываются события внутри периода. Повтор к прежней заявке не создаёт новую. При
+                блокировке событий данные неполные.
+              </small>
               {Object.entries(labels).map(([k, v]) => (
                 <div key={k}>
                   <div className="pf-row between">
@@ -377,6 +389,7 @@ export function Reports({ w }: { w: Workplace }) {
   )
 }
 type Connection = {
+  crm: boolean
   webhook: string
   chat: string
   telegram: boolean
@@ -391,16 +404,23 @@ type Connection = {
 }
 export function Connections({ w }: { w: Workplace }) {
   const q = useQuery<Connection>(w.path + '/connections')
+  const [enableCrm, syncCrm] = useState<boolean>()
   const [pendingHook, set] = useState<string>(),
     [pendingChat, telegram] = useState<string>(),
     [secret, display] = useState('')
   if (!q.data) return <Loading error={q.error} retry={q.refresh} />
   const webhook = pendingHook ?? q.data.webhook
   const chat = pendingChat ?? q.data.chat
-  const changed = webhook !== q.data.webhook || chat !== q.data.chat
+  const crm = enableCrm ?? q.data.crm
+  const changed = webhook !== q.data.webhook || chat !== q.data.chat || crm !== q.data.crm
   function save(rotate = false) {
     w.run(async () => {
-      const r = await api<{ secret: string | null }>(w.path + '/connections', { webhook, chat, rotate })
+      const r = await api<{ secret: string | null }>(w.path + '/connections', {
+        webhook,
+        chat,
+        rotate,
+        crm,
+      })
       display(r.secret || '')
       q.refresh()
     }, 'Настройки сохранены')
@@ -445,9 +465,19 @@ export function Connections({ w }: { w: Workplace }) {
             pattern="[Hh][Tt][Tt][Pp][Ss]://.+"
             patternHint="Адрес должен начинаться с https://"
             value={webhook}
-            on={set}
+            on={(v) => {
+              set(v)
+              syncCrm(false)
+            }}
             placeholder="https://crm.example.com/forma"
           />
+          {webhook && (
+            <label className="pf-check">
+              <input type="checkbox" checked={crm} onChange={(e) => syncCrm(e.target.checked)} />
+              Передавать в CRM идентификаторы заявки и версии, ссылку для сотрудника. Принимать
+              подписанный статус.
+            </label>
+          )}
           <div className="pf-row">
             <button className="pf-primary" disabled={w.busy}>
               Сохранить

@@ -1,6 +1,9 @@
 import { allBlocks, type Product } from '../src/platform/schema'
 import { productItem, checkItem, dimension, axes } from '../src/platform/products'
-import { area, rates } from '../src/core/tariff'
+import { family, normalize, fixedItem, isChest } from '../src/core/catalog'
+import { generate } from '../src/core/parts'
+import { finishes, type Finish } from '../src/core/model'
+import { area, rates, rateNames } from '../src/core/tariff'
 import { DB, ensure, json, type Company } from './db'
 import { priceLine, release, type Snapshot } from './pricing'
 
@@ -56,13 +59,48 @@ export function priceReview(db: DB, c: Company, s: Snapshot) {
           if (side === 'max') product.sections = p.maxSections
         }
         try {
-          const o = checkItem(productItem(product, s.models, v?.id), p, s.models)
+          let model = productItem(product, s.models, v?.id)
+          if (side !== 'value' && !fixedItem(model)) {
+            const full = side === 'max'
+            if (family(model) === 'wardrobe') {
+              model.loft = full && p.loft
+              model.light = full && p.light
+              model.doors = model.doors.map((d) => ({ ...d, mirror: full && p.mirror }))
+              if (!full && p.modes.includes('none')) model.mode = 'none'
+            }
+            if (isChest(model) || model.pedestal)
+              model.heights = Array(full ? p.drawers : Math.min(1, p.drawers)).fill(150)
+            model = normalize({
+              ...model,
+              sections: model.sections.map((sec) => ({
+                ...sec,
+                drawers: full ? p.drawers : 0,
+                shelves: Array(full ? p.shelves : 0).fill(0),
+                rod: full && p.rod,
+              })),
+            })
+          }
+          const o = checkItem(model, p, s.models)
+          const parts = o.asset ? [] : generate(o)
           const line = priceLine(o, p, s)
           return {
             side,
             sku: line.sku,
             size: [o.w, o.h, o.d].join(' × '),
             sections: o.sections.length,
+            contents: o.asset
+              ? '3D-модель'
+              : (['door', 'drawer', 'shelf', 'rod'] as const)
+                  .map(
+                    (role, i) =>
+                      ['створок', 'ящиков', 'полок', 'штанг'][i] +
+                      ' ' +
+                      parts.filter((x) => x.role === role).length,
+                  )
+                  .join(', ') +
+                (o.loft ? ' · антресоль' : '') +
+                (o.light ? ' · подсветка' : '') +
+                (o.doors.some((d) => d.mirror) && o.mode !== 'none' ? ' · зеркало' : ''),
             amount: line.amount,
           }
         } catch (e) {
@@ -80,6 +118,26 @@ export function priceReview(db: DB, c: Company, s: Snapshot) {
       auto: !!p.fromTemplate,
       example: p.priceMode === 'parts' && json(site.tariff) === json({ area, rates }),
       fixed: p.priceMode === 'fixed',
+      details: [
+        ...(p.priceMode === 'parts' && site.tariff
+          ? [
+              'Коэффициент изделия × ' + p.markup,
+              ...Object.entries(site.tariff.area).map(
+                ([m, n]) => finishes[m as Finish][0] + ' · ' + n + ' ₽/м²',
+              ),
+              ...Object.entries(site.tariff.rates).map(
+                ([k, n]) => rateNames[k as keyof typeof rates] + ' · ' + n,
+              ),
+            ]
+          : []),
+        ...Object.entries(p.extras).map(
+          ([m, n]) => 'Доплата · ' + finishes[m as Finish][0] + ' · ' + n + ' ₽',
+        ),
+        ...p.variants.filter((v) => v.extra).map((v) => 'Вариант ' + v.sku + ' · +' + v.extra + ' ₽'),
+        ...(p.incompatible ?? []).map(
+          (pair) => 'Несовместимы · ' + finishes[pair.body][0] + ' / ' + finishes[pair.front][0],
+        ),
+      ],
       services: [
         site.zones
           .filter((z) => !z.exclude)

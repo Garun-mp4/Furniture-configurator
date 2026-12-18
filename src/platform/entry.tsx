@@ -21,6 +21,12 @@ import { Skeleton } from './Skeleton'
 import { Loading } from './common'
 
 const path = location.pathname
+// A second private link can replace only the fragment of an already open tab.
+if (
+  path === '/project' ||
+  (new URLSearchParams(location.search).has('continue') && path.endsWith('/form'))
+)
+  window.addEventListener('hashchange', () => location.reload())
 if (path === '/business') document.title = 'Forma для мебельных компаний'
 const root = document.getElementById('root')!
 const splash = createRoot(root.firstElementChild!)
@@ -30,6 +36,11 @@ root.firstElementChild!.removeAttribute('aria-label')
 splash.render(<Skeleton full />)
 async function bootstrap() {
   const shop = document.documentElement.dataset.shop
+  if (path === '/project' && new URLSearchParams(location.search).has('offer')) {
+    const { Proposal } = await import('./Proposal')
+    createRoot(root).render(<Proposal />)
+    return
+  }
   if (path === '/project' || path === '/editor') {
     const { openSaved } = await import('./Editor')
     return openSaved(root)

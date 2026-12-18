@@ -129,6 +129,9 @@ async function tour(count: number) {
 }
 try {
   await page.goto(origin + '/business')
+  await page.locator('.pf-intro h1').waitFor()
+  assert.equal(await page.getByRole('dialog').count(), 0)
+  await click('Обучение')
   await tour(4)
   await page.reload()
   await page.getByText('Создать витрину').waitFor()

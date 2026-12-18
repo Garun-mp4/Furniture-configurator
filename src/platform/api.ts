@@ -36,8 +36,8 @@ export async function api<T = Record<string, never>>(
   const result = await r.json().catch(() => {
     throw new RequestError('Ответ сервера недоступен. Повторите попытку.', r.ok ? 502 : r.status)
   })
-  if (!r.ok || result.error)
-    throw new RequestError(result.error || 'Запрос не выполнен', r.status, result.details)
+  if (!r.ok || result?.error)
+    throw new RequestError(result?.error || 'Запрос не выполнен', r.status, result?.details)
   return result as T
 }
 export function useQuery<T>(path: string, version = 0) {

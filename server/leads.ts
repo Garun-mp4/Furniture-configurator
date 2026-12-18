@@ -295,7 +295,14 @@ function submit(db: DB, company: string, data: Submission) {
         c.published,
         c.policy,
         proof.verified,
-        json({ zone: zone.id, device: track.device, variant: track.variant }),
+        json({
+          zone: zone.id,
+          device: track.device,
+          variant: track.variant,
+          actual: track.actual,
+          fallback: track.fallback,
+          experiment: track.experiment,
+        }),
       )
     } else {
       ensure(
@@ -376,6 +383,7 @@ function submit(db: DB, company: string, data: Submission) {
       'leads#ref-' + reference,
       false,
       true,
+      { lead, project: projectId },
     )
     return result
   })
@@ -679,16 +687,60 @@ export function leadRoutes(app: FastifyInstance, db: DB) {
   })
   app.post(base + '/leads/:lead/share', async (req) => {
     const { c, l, user } = detail(req)
-    const { id, days } = z.object({ id: idSchema, days: z.int().min(1).max(30) }).parse(req.body)
+    const { id, days, offer } = z
+      .object({ id: idSchema, days: z.int().min(1).max(30), offer: z.boolean().default(false) })
+      .parse(req.body)
     ensure(
       db.one('SELECT 1 FROM projects WHERE company=? AND lead=? AND id=?', c.id, l.id, id),
       'Проект не найден',
       404,
     )
     ensure(!c.blocked, 'Доступ ограничен', 403)
-    const result = link(db, c, 'project', id, days)
+    const result = link(db, c, offer ? 'offer' : 'project', id, days)
     activity(db, c.id, l.id, user.id, 'shared', { id, expires: result.expires, link: result.id })
     return result
+  })
+  app.post('/api/offer', async (req) => {
+    const { key, decision } = z
+      .object({ key: z.string().length(43), decision: z.enum(['measure', 'agree']).optional() })
+      .parse(req.body)
+    const { c, row } = resolveLink(db, key, 'offer')
+    req.accounted = c.id
+    const { project, quote, site, lead } = projectData(db, c, row.target)
+    if (decision) {
+      db.limit('offer:' + row.id, 8, hour)
+      const action = 'offer.' + decision
+      db.tx(() => {
+        const seen = db.all(
+          'SELECT data FROM activity WHERE company=? AND lead=? AND type=?',
+          c.id,
+          lead,
+          action,
+        )
+        if (seen.some((a) => db.open<{ link: string }>(a.data, 'lead:' + lead).link === row.id)) return
+        activity(db, c.id, lead, 'customer', action, { link: row.id, version: row.target.slice(0, 8) })
+        db.notice(
+          c.id,
+          'Ответ на предложение',
+          decision === 'agree' ? 'Выбран вариант' : 'Запрошен замер',
+          'leads#lead-' + lead,
+        )
+      })
+      return { ok: true }
+    }
+    return {
+      project,
+      quote,
+      version: row.target.slice(0, 8),
+      created: row.created,
+      expires: row.expires,
+      brand: site.name,
+      phone: site.phone,
+      email: site.email,
+      accent: site.accent,
+      timezone: site.timezone,
+      grant: mediaGrant(db, row.id),
+    }
   })
   app.post('/api/project', async (req) => {
     const { key } = z.object({ key: z.string().length(43) }).parse(req.body)
