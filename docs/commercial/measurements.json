@@ -1,0 +1,568 @@
+{
+  "simulated": true,
+  "entry": {
+    "firstAndReady": "ms",
+    "webgl": "[start ms, duration ms]",
+    "total": "bytes",
+    "baseline": [
+      {
+        "route": "/s/fabric-1",
+        "run": "cold",
+        "first": 313,
+        "ready": 315,
+        "webgl": [],
+        "total": 6557611,
+        "bytes": {
+          "Document": 2793,
+          "Script": 670067,
+          "Stylesheet": 144915,
+          "XHR": 2864,
+          "Other": 585,
+          "Fetch": 12398,
+          "Image": 1599085,
+          "Font": 68592,
+          "Media": 4056312
+        }
+      },
+      {
+        "route": "/s/fabric-1",
+        "run": "warm",
+        "first": 149,
+        "ready": 151,
+        "webgl": [],
+        "total": 238643,
+        "bytes": {
+          "Document": 2793,
+          "Script": 209068,
+          "Stylesheet": 2048,
+          "XHR": 2864,
+          "Other": 585,
+          "Fetch": 12398,
+          "Image": 7521,
+          "Font": 1366
+        }
+      },
+      {
+        "route": "/s/fabric-1/form",
+        "run": "cold",
+        "first": 219,
+        "ready": 220,
+        "webgl": [[130, 10]],
+        "total": 936379,
+        "bytes": {
+          "Document": 2710,
+          "Script": 697844,
+          "Stylesheet": 144915,
+          "XHR": 2864,
+          "Other": 585,
+          "Fetch": 14749,
+          "Image": 4120,
+          "Font": 68592
+        }
+      },
+      {
+        "route": "/s/fabric-1/form",
+        "run": "warm",
+        "first": 174,
+        "ready": 175,
+        "webgl": [[86, 5]],
+        "total": 236801,
+        "bytes": {
+          "Document": 2710,
+          "Script": 211797,
+          "Stylesheet": 2048,
+          "XHR": 2864,
+          "Other": 585,
+          "Fetch": 14749,
+          "Image": 682,
+          "Font": 1366
+        }
+      },
+      {
+        "route": "/s/fabric-1/edit",
+        "run": "cold",
+        "first": 2150,
+        "ready": 2163,
+        "webgl": [
+          [134, 5],
+          [252, 88],
+          [341, 0]
+        ],
+        "total": 2618510,
+        "bytes": {
+          "Document": 2710,
+          "Script": 1600294,
+          "Stylesheet": 193060,
+          "XHR": 3936,
+          "Other": 585,
+          "Fetch": 13432,
+          "Image": 735901,
+          "Font": 68592
+        }
+      },
+      {
+        "route": "/s/fabric-1/edit",
+        "run": "warm",
+        "first": 439,
+        "ready": 462,
+        "webgl": [
+          [86, 5],
+          [138, 3],
+          [141, 0]
+        ],
+        "total": 335027,
+        "bytes": {
+          "Document": 2710,
+          "Script": 224084,
+          "Stylesheet": 2731,
+          "XHR": 2864,
+          "Other": 585,
+          "Fetch": 13432,
+          "Font": 87253,
+          "Image": 1368
+        }
+      },
+      {
+        "route": "/configurator/",
+        "run": "cold",
+        "first": 2236,
+        "ready": 2589,
+        "webgl": [
+          [195, 13],
+          [208, 0]
+        ],
+        "total": 4048288,
+        "bytes": {
+          "Document": 6476,
+          "Script": 1464005,
+          "Stylesheet": 50825,
+          "XHR": 3936,
+          "Image": 2367658,
+          "Font": 154479,
+          "Other": 909
+        }
+      },
+      {
+        "route": "/configurator/",
+        "run": "warm",
+        "first": 624,
+        "ready": 633,
+        "webgl": [
+          [108, 10],
+          [118, 0]
+        ],
+        "total": 45049,
+        "bytes": {
+          "Document": 683,
+          "Script": 25248,
+          "Stylesheet": 1365,
+          "Image": 15022,
+          "Font": 2050,
+          "Other": 681
+        }
+      }
+    ],
+    "integrated": [
+      {
+        "route": "/s/fabric-1",
+        "run": "cold",
+        "first": 421,
+        "ready": 425,
+        "webgl": [],
+        "total": 2515318,
+        "bytes": {
+          "Document": 2778,
+          "Stylesheet": 145941,
+          "Script": 682966,
+          "XHR": 2864,
+          "Other": 585,
+          "Fetch": 12507,
+          "Image": 1599085,
+          "Font": 68592
+        }
+      },
+      {
+        "route": "/s/fabric-1",
+        "run": "warm",
+        "first": 137,
+        "ready": 141,
+        "webgl": [],
+        "total": 240785,
+        "bytes": {
+          "Document": 2778,
+          "Script": 211116,
+          "Stylesheet": 2048,
+          "XHR": 2864,
+          "Other": 585,
+          "Fetch": 12507,
+          "Image": 7521,
+          "Font": 1366
+        }
+      },
+      {
+        "route": "/s/fabric-1/form",
+        "run": "cold",
+        "first": 243,
+        "ready": 245,
+        "webgl": [],
+        "total": 959228,
+        "bytes": {
+          "Document": 2695,
+          "Script": 719560,
+          "Stylesheet": 145941,
+          "XHR": 2864,
+          "Other": 585,
+          "Fetch": 14871,
+          "Image": 4120,
+          "Font": 68592
+        }
+      },
+      {
+        "route": "/s/fabric-1/form",
+        "run": "warm",
+        "first": 134,
+        "ready": 135,
+        "webgl": [],
+        "total": 238956,
+        "bytes": {
+          "Document": 2695,
+          "Script": 213845,
+          "Stylesheet": 2048,
+          "XHR": 2864,
+          "Other": 585,
+          "Fetch": 14871,
+          "Image": 682,
+          "Font": 1366
+        }
+      },
+      {
+        "route": "/s/fabric-1/edit",
+        "run": "cold",
+        "first": 165,
+        "ready": 2168,
+        "webgl": [
+          [131, 5],
+          [332, 3],
+          [336, 0]
+        ],
+        "total": 2638027,
+        "bytes": {
+          "Document": 2695,
+          "Script": 1618678,
+          "Stylesheet": 194086,
+          "XHR": 3936,
+          "Other": 585,
+          "Fetch": 13554,
+          "Image": 735901,
+          "Font": 68592
+        }
+      },
+      {
+        "route": "/s/fabric-1/edit",
+        "run": "warm",
+        "first": 108,
+        "ready": 555,
+        "webgl": [
+          [88, 4],
+          [144, 3],
+          [147, 0]
+        ],
+        "total": 336768,
+        "bytes": {
+          "Document": 2695,
+          "Script": 225450,
+          "Stylesheet": 2731,
+          "XHR": 3132,
+          "Other": 585,
+          "Fetch": 13554,
+          "Font": 87253,
+          "Image": 1368
+        }
+      },
+      {
+        "route": "/configurator/",
+        "run": "cold",
+        "first": 2225,
+        "ready": 2576,
+        "webgl": [
+          [194, 11],
+          [206, 0]
+        ],
+        "total": 4054336,
+        "bytes": {
+          "Document": 6527,
+          "Script": 1470002,
+          "Stylesheet": 50825,
+          "XHR": 3936,
+          "Image": 2367658,
+          "Font": 154479,
+          "Other": 909
+        }
+      },
+      {
+        "route": "/configurator/",
+        "run": "warm",
+        "first": 671,
+        "ready": 681,
+        "webgl": [
+          [110, 12],
+          [123, 0]
+        ],
+        "total": 45732,
+        "bytes": {
+          "Document": 683,
+          "Script": 25931,
+          "Stylesheet": 1365,
+          "Image": 15022,
+          "Font": 2050,
+          "Other": 681
+        }
+      }
+    ],
+    "final_40d7a7f": [
+      {
+        "route": "/s/fabric-1",
+        "run": "cold",
+        "first": 334,
+        "ready": 338,
+        "webgl": [],
+        "total": 2515619,
+        "bytes": {
+          "Document": 2778,
+          "Script": 683119,
+          "Stylesheet": 146089,
+          "XHR": 2864,
+          "Other": 585,
+          "Fetch": 12507,
+          "Image": 1599085,
+          "Font": 68592
+        }
+      },
+      {
+        "route": "/s/fabric-1",
+        "run": "warm",
+        "first": 145,
+        "ready": 146,
+        "webgl": [],
+        "total": 239417,
+        "bytes": {
+          "Document": 2778,
+          "Script": 211116,
+          "Stylesheet": 2048,
+          "XHR": 2864,
+          "Other": 585,
+          "Fetch": 12507,
+          "Image": 6153,
+          "Font": 1366
+        }
+      },
+      {
+        "route": "/s/fabric-1/form",
+        "run": "cold",
+        "first": 229,
+        "ready": 230,
+        "webgl": [],
+        "total": 960312,
+        "bytes": {
+          "Document": 2695,
+          "Script": 720496,
+          "Stylesheet": 146089,
+          "XHR": 2864,
+          "Other": 585,
+          "Fetch": 14871,
+          "Image": 4120,
+          "Font": 68592
+        }
+      },
+      {
+        "route": "/s/fabric-1/form",
+        "run": "warm",
+        "first": 124,
+        "ready": 128,
+        "webgl": [],
+        "total": 238956,
+        "bytes": {
+          "Document": 2695,
+          "Script": 213845,
+          "Stylesheet": 2048,
+          "XHR": 2864,
+          "Other": 585,
+          "Fetch": 14871,
+          "Image": 682,
+          "Font": 1366
+        }
+      },
+      {
+        "route": "/s/fabric-1/edit",
+        "run": "cold",
+        "first": 168,
+        "ready": 2129,
+        "webgl": [
+          [137, 5],
+          [282, 3],
+          [286, 0]
+        ],
+        "total": 2639162,
+        "bytes": {
+          "Document": 2695,
+          "Script": 1619627,
+          "Stylesheet": 194272,
+          "XHR": 3936,
+          "Other": 585,
+          "Fetch": 13554,
+          "Image": 735901,
+          "Font": 68592
+        }
+      },
+      {
+        "route": "/s/fabric-1/edit",
+        "run": "warm",
+        "first": 106,
+        "ready": 531,
+        "webgl": [
+          [87, 4],
+          [145, 47],
+          [192, 0]
+        ],
+        "total": 336768,
+        "bytes": {
+          "Document": 2695,
+          "Script": 225450,
+          "Stylesheet": 2731,
+          "XHR": 3132,
+          "Other": 585,
+          "Fetch": 13554,
+          "Font": 87253,
+          "Image": 1368
+        }
+      },
+      {
+        "route": "/configurator/",
+        "run": "cold",
+        "first": 2191,
+        "ready": 2511,
+        "webgl": [
+          [188, 7],
+          [196, 0]
+        ],
+        "total": 4054387,
+        "bytes": {
+          "Document": 6527,
+          "Script": 1470015,
+          "Stylesheet": 50863,
+          "XHR": 3936,
+          "Image": 2367658,
+          "Font": 154479,
+          "Other": 909
+        }
+      },
+      {
+        "route": "/configurator/",
+        "run": "warm",
+        "first": 650,
+        "ready": 659,
+        "webgl": [
+          [98, 7],
+          [105, 0]
+        ],
+        "total": 45732,
+        "bytes": {
+          "Document": 683,
+          "Script": 25931,
+          "Stylesheet": 1365,
+          "Image": 15022,
+          "Font": 2050,
+          "Other": 681
+        }
+      }
+    ]
+  },
+  "load": {
+    "time": "ms",
+    "peakQueued": 2,
+    "pending": 0,
+    "deliveries": 10,
+    "errors": 0,
+    "before": {
+      "report": {
+        "count": 10,
+        "p50": 237,
+        "p95": 251
+      },
+      "code": {
+        "count": 10,
+        "p50": 242,
+        "p95": 258
+      },
+      "quote": {
+        "count": 50,
+        "p50": 247,
+        "p95": 267
+      },
+      "media": {
+        "count": 10,
+        "p50": 596,
+        "p95": 610
+      },
+      "submit": {
+        "count": 10,
+        "p50": 3,
+        "p95": 5
+      }
+    },
+    "after": {
+      "report": {
+        "count": 10,
+        "p50": 55,
+        "p95": 65
+      },
+      "code": {
+        "count": 10,
+        "p50": 57,
+        "p95": 74
+      },
+      "quote": {
+        "count": 50,
+        "p50": 61,
+        "p95": 78
+      },
+      "media": {
+        "count": 10,
+        "p50": 402,
+        "p95": 426
+      },
+      "submit": {
+        "count": 10,
+        "p50": 3,
+        "p95": 5
+      }
+    },
+    "integrated": {
+      "report": {
+        "count": 10,
+        "p50": 57,
+        "p95": 67
+      },
+      "code": {
+        "count": 10,
+        "p50": 60,
+        "p95": 70
+      },
+      "quote": {
+        "count": 50,
+        "p50": 64,
+        "p95": 74
+      },
+      "media": {
+        "count": 10,
+        "p50": 409,
+        "p95": 470
+      },
+      "submit": {
+        "count": 10,
+        "p50": 3,
+        "p95": 5
+      }
+    }
+  }
+}
